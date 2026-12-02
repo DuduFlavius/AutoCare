@@ -7,6 +7,7 @@ import FeedbackWorkspace from './feedback-workspace';
 import './feedback.css';
 import './filter-select.css';
 import {PremiumDateInput} from './premium-date-input';
+import { relevantResults } from '@/lib/relevant-search';
 import {translateApplicationCopy} from '@/lib/application-language';
 import {useApplicationLocale} from './application-locale';
 import { useEffect, useState, useRef, type FormEvent } from 'react';
@@ -122,8 +123,9 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
     } catch { /* Optional browser preferences. */ }
   }, []);
   const locale=useApplicationLocale();
+  const t = (ro: string, en: string) => locale.startsWith('en') ? en : ro;
   const money=(b:number)=>formatMoney(b,locale);
-const [tab, setTab] = useState('Utilizatori'),
+  const [tab, setTab] = useState('Overview'),
     [overview, setOverview] = useState(initial),
     [users, setUsers] = useState<UsersData | null>(null),
     [audit, setAudit] = useState<Audit | null>(null),
@@ -240,7 +242,7 @@ const [tab, setTab] = useState('Utilizatori'),
         </div>
         {searchInput}
         <nav aria-label="Panou Fondator">
-          {nav.filter(([label])=>label.toLocaleLowerCase().includes(sectionQuery.trim().toLocaleLowerCase())).map(([label, Icon]) => (
+          {relevantResults(nav, sectionQuery, ([label]) => [label, translateApplicationCopy(label, 'en')]).map(([label, Icon]) => (
             <button
               aria-current={tab === label ? 'page' : undefined}
               className={tab === label ? 'active' : ''}
@@ -296,101 +298,60 @@ const [tab, setTab] = useState('Utilizatori'),
           </div>
         )}
         {tab === 'Overview' && (
-          <>
-            <div className="stats founder-stats">
-              {[
-                ['Total utilizatori', overview.users.total],
-                ['Noi în ultimele 30 zile', overview.users.recent],
-                ['Utilizatori Premium activi', overview.totalPremium],
-                ['Conversații deschise', overview.conversations.open || 0],
-              ].map(([label, value]) => (
-                <section className="card stat" key={label}>
-                  <span className="small muted">{label}</span>
-                  <div className="value">{value}</div>
-                </section>
-              ))}
-            </div>
-            <section className="card founder-response">
-              <h3>Suport · primul răspuns</h3>
-              <strong>
-                {overview.responseTime.averageSeconds === null
-                  ? 'Nu există răspunsuri înregistrate'
-                  : Math.ceil(overview.responseTime.averageSeconds / 60) + ' minute în medie'}
-              </strong>
-              <p className="micro">
-                Calculat din {overview.responseTime.answered} conversații cu răspuns real al
-                echipei. Mesajele automate de intrare sunt excluse.
-              </p>
+          <div className="founder-command-overview">
+            <section className="founder-command-summary" aria-label={t('Activitate platformă', 'Platform activity')}>
+              <div className="founder-command-metrics">
+                {([
+                  [Users, t('Utilizatori','Users'), overview.users.total, t(`${overview.users.recent} noi în ultimele 30 de zile`, `${overview.users.recent} new in the past 30 days`), 'Utilizatori'],
+                  [Star, t('Premium activ','Active Premium'), overview.totalPremium, t(`${overview.paidPremium} plătite · ${overview.manualPremium} acordate manual`, `${overview.paidPremium} paid · ${overview.manualPremium} granted manually`), 'Abonamente'],
+                  [MessageSquare, t('Solicitări deschise','Open tickets'), overview.conversations.open || 0, t(`${overview.conversations.completed || 0} rezolvate`, `${overview.conversations.completed || 0} resolved`), 'Chat și suport'],
+                  [Mail, t('Aprobări e-mail','Email approvals'), overview.mailPending, t('În așteptare în Mail Studio','Awaiting approval in Mail Studio'), 'Mail Center'],
+                ] as const).map(([MetricIcon, label, value, detail, destination]) => {
+                  return <button type="button" className="founder-command-metric" key={label} onClick={() => navigate(destination)}>
+                    <span className="founder-command-icon"><MetricIcon size={19}/></span>
+                    <span className="founder-command-label">{label}</span>
+                    <strong>{new Intl.NumberFormat(locale).format(value)}</strong>
+                    <small>{detail}</small>
+                    <ArrowUpRight size={15} aria-hidden="true"/>
+                  </button>;
+                })}
+              </div>
             </section>
-            <div className="grid2">
-              <section className="card">
-                <p className="eyebrow">SURSA ACCESULUI</p>
-                <h3>Premium plătit și manual</h3>
-                <div className="founder-metric-row">
-                  <span>Plătit, activ</span>
-                  <strong>{overview.paidPremium}</strong>
-                </div>
-                <div className="founder-metric-row">
-                  <span>Manual, activ</span>
-                  <strong>{overview.manualPremium}</strong>
-                </div>
-                <p className="micro">
-                  Un utilizator poate avea ambele surse. Totalul unic este {overview.totalPremium};
-                  accesul manual nu reprezintă venit.
-                </p>
-              </section>
-              <section className="card">
-                <p className="eyebrow">ÎNCASĂRI CONFIRMATE</p>
-                <h3>Venituri reale</h3>
-                {overview.revenues.length ? (
-                  overview.revenues.map((r) => (
-                    <div className="founder-revenue" key={r.currency}>
-                      {new Intl.NumberFormat(locale, {
-                        style: 'currency',
-                        currency: r.currency.toUpperCase(),
-                      }).format(r.total / 100)}
-                    </div>
-                  ))
-                ) : (
-                  <div className="founder-revenue">0,00 RON</div>
-                )}
-                <p className="micro">
-                  Doar facturi live cu plată confirmată. Facturile de test și accesul manual sunt
-                  excluse.
-                </p>
-              </section>
-              <section className="card">
-                <h3>Solicitări de suport</h3>
-                {[
-                  ['open', 'Deschise'],
-                  ['completed', 'Rezolvate'],
-                  ['trashed', 'În coș'],
-                ].map(([key, label]) => (
-                  <div key={key} className="founder-conversation-bar">
-                    <div className="between">
-                      <span>{label}</span>
-                      <strong>{overview.conversations[key] || 0}</strong>
-                    </div>
-                    <progress
-                      value={overview.conversations[key] || 0}
-                      max={Math.max(1, ...Object.values(overview.conversations))}
-                    />
+            <div className="founder-command-detail">
+              <section className="founder-command-panel">
+                <header><span className="founder-command-icon"><Star size={18}/></span><h2>{t('Încasări confirmate','Confirmed payments')}</h2></header>
+                {overview.revenues.length ? overview.revenues.map(r => (
+                  <div className="founder-command-money" key={r.currency}>
+                    <span>{r.currency.toUpperCase()}</span>
+                    <strong>{new Intl.NumberFormat(locale, { style:'currency', currency:r.currency.toUpperCase() }).format(r.total / 100)}</strong>
                   </div>
-                ))}
+                )) : <p>{t('Nu există facturi live cu plată confirmată.','No paid live invoices are recorded.')}</p>}
+                <p>{t('Facturile de test și accesul Premium acordat manual sunt excluse.','Test invoices and manually granted Premium access are excluded.')}</p>
               </section>
-              <section className="card founder-overview-note">
-                <Shield size={30} />
-                <h3>Un singur Fondator.</h3>
-                <p className="small muted">
-                  Identitatea este stabilită prin ID-ul contului din configurația serverului.
-                  Rolurile din browser sau profil nu pot suprascrie această regulă.
-                </p>
-                <button onClick={() => navigate('Jurnal de audit')}>
-                  Vezi jurnalul <ArrowUpRight size={14} />
-                </button>
+              <section className="founder-command-panel">
+                <header><span className="founder-command-icon"><MessageSquare size={18}/></span><h2>{t('Solicitări de suport','Support tickets')}</h2></header>
+                {[
+                  ['open', t('Deschise','Open')],
+                  ['completed', t('Rezolvate','Resolved')],
+                  ['trashed', t('În coș','Trash')],
+                ].map(([key, label]) => {
+                  const count = overview.conversations[key] || 0;
+                  return <div key={key} className="founder-command-progress">
+                    <span>{label}</span>
+                    <progress value={count} max={Math.max(1, ...Object.values(overview.conversations))} aria-label={label}/>
+                    <strong>{new Intl.NumberFormat(locale).format(count)}</strong>
+                  </div>;
+                })}
+                <p>{overview.responseTime.averageSeconds === null ? t('Nu există timpi de răspuns înregistrați.', 'No response times are recorded.') : t(
+                  `Primul răspuns al echipei: ${Math.ceil(overview.responseTime.averageSeconds / 60)} min în medie, din ${overview.responseTime.answered} solicitări.`,
+                  `Average first response: ${Math.ceil(overview.responseTime.averageSeconds / 60)} min, from ${overview.responseTime.answered} tickets.`,
+                )}</p>
               </section>
             </div>
-          </>
+            <button type="button" className="founder-command-audit" onClick={() => navigate('Jurnal de audit')}>
+              <LockKeyhole size={18}/><span>{t('Jurnal de audit','Audit log')}</span><ArrowUpRight size={16}/>
+            </button>
+          </div>
         )}
         {userPane && (
           <>

@@ -391,7 +391,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
   const minutes=progress?Math.ceil(progress.seconds/60):!navigating&&route?Math.ceil(route.duration/60):null;
   const remaining=navigating?progress?.distance:route?.distance;
   const eta=progress&&navigating?new Date(Date.now()+progress.seconds*1000).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'}):null;
-  const nextTurn=arrived||routing?undefined:progress?.next;
+  const nextTurn=arrived||routing||!precisePosition?undefined:progress?.next;
   const exit=driveManeuver(nextTurn?.maneuver).exit;
   const sign=nextTurn&&(nextTurn.exits||nextTurn.destinations)
     ? [nextTurn.exits&&t('Ieșire ','Exit ')+nextTurn.exits,nextTurn.ref,nextTurn.destinations].filter(Boolean).join(' · ')
@@ -415,16 +415,16 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
           onClearRecent={()=>replaceRecent([])} onFocusChange={focused=>{setSearchFocused(focused);if(focused)setSearchOpen(false);}} onChoose={point=>choose(point)}/><button type="button" className="sd-destination-settings" hidden={searchFocused} aria-label={t('Destinații și vehicul','Destinations and vehicle')} aria-expanded={searchOpen} onClick={()=>setSearchOpen(v=>!v)}><SlidersHorizontal size={23}/></button></div>}
         {navigating && <div className="rg-guidance-turn" aria-label={t('Următoarea manevră','Next maneuver')}>
           <span className="sd-maneuver-symbol" aria-hidden="true">
-            <DriveManeuverIcon turn={arrived ? {type:'arrive'} : nextTurn?.maneuver} size={43}/>
-            {exit&&<b>{exit}</b>}
+            <DriveManeuverIcon turn={arrived ? {type:'arrive'} : nextTurn?.maneuver} size={42}/>
+            {exit&&<b aria-hidden="true">{exit}</b>}
           </span>
           <div className="sd-maneuver-copy">
-            <strong>{arrived ? t('Ai ajuns', 'You arrived') : progress && !routing ? distance(progress.untilTurn) :
+            <strong className="sd-maneuver-distance">{arrived ? t('Ai ajuns', 'You arrived') : nextTurn && progress ? distance(progress.untilTurn) :
               routing ? t('Se recalculează', 'Rerouting') : offRoute ? t('În afara traseului', 'Off route') :
               precisePosition?t('Urmează traseul', 'Follow the route'):t('GPS indisponibil', 'GPS unavailable')}</strong>
             {!precisePosition && !arrived && <small>{t('Se așteaptă o poziție confirmată', 'Waiting for a confirmed fix')}</small>}
+            {nextTurn?.name&&<span className="sd-maneuver-street" data-user-content>{nextTurn.name}</span>}
             {nextTurn&&<span className="sd-maneuver-instruction" aria-live="polite">{turnText(nextTurn.maneuver, english)}</span>}
-            {nextTurn?.name&&<small className="sd-maneuver-street" data-user-content>{nextTurn.name}</small>}
             {sign&&<small className="sd-road-sign" data-user-content>{sign}</small>}
             {nextTurn&&lanes&&progress&&progress.untilTurn<350&&<div className="sd-turn-lanes" aria-label={t('Benzi recomandate', 'Recommended lanes')}>
               {lanes.map((lane,index)=>{
@@ -446,7 +446,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
         </div>}
         {androidApk && <div className="rg-navigation-speed" data-over-limit={roadSpeed.over} aria-label={t('Viteza GPS','GPS speed')}>
           <strong>{speed ?? '—'}</strong><span>km/h</span>
-          <div className="sd-speed-sign" data-unknown={roadSpeed.limit===null} aria-label={roadSpeed.limit===null?t('Limită de viteză necunoscută','Unknown speed limit'):t(`Limită informativă: ${roadSpeed.limit} km/h. Respectă indicatoarele rutiere.`,`Advisory limit: ${roadSpeed.limit} km/h. Follow road signs.`)}>{roadSpeed.limit??'—'}</div>
+          {roadSpeed.limit!==null&&<div className="sd-speed-sign" aria-label={t(`Limită informativă: ${roadSpeed.limit} km/h. Respectă indicatoarele rutiere.`,`Advisory limit: ${roadSpeed.limit} km/h. Follow road signs.`)}>{roadSpeed.limit}</div>}
         </div>}
         <button className="rg-navigation-audio" type="button" aria-label={audioMode === 'off' ? t('Mod audio: silențios', 'Audio mode: muted') : audioMode === 'alerts' ? t('Mod audio: doar alerte', 'Audio mode: alerts only') : t('Mod audio: ghidare vocală', 'Audio mode: voice guidance')}
           title={audioMode === 'off' ? t('Silențios', 'Muted') : audioMode === 'alerts' ? t('Doar alerte', 'Alerts only') : t('Ghidare vocală', 'Voice guidance')}

@@ -136,6 +136,33 @@ test('AutoCare AI stores scoped history, validates scans and handles provider fa
   assert.deepEqual((await (await getHistory(carId)).json()).turns, []);
 });
 
+test('AI history preferences endpoint preserves flags after reload and rejects an unowned vehicle', async () => {
+  const site = 'http://localhost:3000';
+  const conversationId = crypto.randomUUID();
+  await db().insert(autoAiTurns).values({
+    id:crypto.randomUUID(), userId:ownerId, vehicleId:carId, conversationId, question:'Preferințe', answer:'Răspuns',
+  });
+  const patch = (vehicleId: string, flags: Record<string, unknown>, session = cookie) => PATCH(
+    new Request(site + '/api/v1/auto-assistant/history/preferences', {
+      method:'PATCH',
+      headers:{ Origin:site, Cookie:session, 'Content-Type':'application/json' },
+      body:JSON.stringify({ vehicleId, conversationId, ...flags }),
+    }), { params:Promise.resolve({ path:['auto-assistant','history','preferences'] }) },
+  );
+  assert.equal((await patch(carId, { favorite:true }, '')).status, 401);
+  assert.equal((await patch(foreignCarId, { archived:true })).status, 404);
+  assert.equal((await patch(carId, { favorite:'yes' })).status, 400);
+  const updated = await patch(carId, { favorite:true, archived:true });
+  assert.equal(updated.status, 200);
+  assert.deepEqual((await updated.json()).flags, { favorite:true, archived:true });
+  const history = await GET(new Request(site + '/api/v1/auto-assistant/history?vehicleId=' + carId, {
+    headers:{ Origin:site, Cookie:cookie },
+  }), { params:Promise.resolve({ path:['auto-assistant','history'] }) });
+  assert.equal(history.status, 200);
+  assert.deepEqual((await history.json()).flags[conversationId], { favorite:true, archived:true });
+  await db().delete(autoAiTurns).where(eq(autoAiTurns.conversationId, conversationId));
+});
+
 test('garage totals include history, and primary vehicle is persisted only for an active owned vehicle', async () => {
   const create = (method: string, path: string, payload?: unknown, sessionCookie = cookie) => {
     const request = new Request('http://localhost:3000/api/v1/' + path, {

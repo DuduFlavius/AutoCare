@@ -4,7 +4,7 @@ import { eq, sql } from 'drizzle-orm';
 import { migrate } from '../scripts/migrate';
 import { db, closeLocalDb } from '../src/lib/db';
 import { user, vehicles, autoAiTurns, feedbackItems } from '../src/lib/schema';
-import { askAutoAssistant, autoAssistantHistory, clearAutoAssistantHistory, feedbackAutoAssistant, reportAutoAssistant, renameAiConversation } from '../src/lib/auto-assistant';
+import { askAutoAssistant, autoAssistantHistory, clearAutoAssistantHistory, feedbackAutoAssistant, reportAutoAssistant, renameAiConversation, updateAiConversationFlags } from '../src/lib/auto-assistant';
 import { AI_HISTORY_LIMIT, conversationGroups, conversationSections, assistantLanguageInstruction } from '../src/lib/ai-conversations';
 import { readFile } from 'node:fs/promises';
 delete process.env.DATABASE_URL;
@@ -135,6 +135,28 @@ test('conversation titles survive reload and are scoped to the owner and vehicle
  assert.equal((await autoAssistantHistory(uid,car)).titles[conversationId],'Revizie și documente');
  await clearAutoAssistantHistory(uid,car,[id]);
  assert.equal((await autoAssistantHistory(uid,car)).titles[conversationId],undefined);
+});
+
+test('favorite and archive flags are scoped, independent and cleared with history', async () => {
+ const conversationId = crypto.randomUUID();
+ const id = crypto.randomUUID();
+ await db().insert(autoAiTurns).values({ id, userId:uid, vehicleId:car, conversationId, question:'Preferințe', answer:'Răspuns' });
+ await assert.rejects(() => updateAiConversationFlags(other, car, conversationId, { favorite:true }));
+ await assert.rejects(() => updateAiConversationFlags(other, foreign, conversationId, { archived:true }));
+ await Promise.all([
+  updateAiConversationFlags(uid, car, conversationId, { favorite:true }),
+  updateAiConversationFlags(uid, car, conversationId, { archived:true }),
+ ]);
+ await renameAiConversation(uid, car, conversationId, 'Istoric util');
+ const history = await autoAssistantHistory(uid, car);
+ assert.deepEqual(history.flags?.[conversationId], { favorite:true, archived:true });
+ assert.equal(history.titles[conversationId], 'Istoric util');
+ await updateAiConversationFlags(uid, car, conversationId, { archived:false });
+ assert.equal((await autoAssistantHistory(uid, car)).flags?.[conversationId]?.favorite, true);
+ await clearAutoAssistantHistory(uid, car, conversationId);
+ await db().insert(autoAiTurns).values({ id:crypto.randomUUID(), userId:uid, vehicleId:car, conversationId, question:'Nou', answer:'Nou' });
+ assert.equal((await autoAssistantHistory(uid, car)).flags?.[conversationId], undefined);
+ await clearAutoAssistantHistory(uid, car, conversationId);
 });
 
 test('deleting one conversation removes its entire retained history and title for its owner only', async () => {

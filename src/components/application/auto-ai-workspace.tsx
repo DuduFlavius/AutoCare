@@ -8,8 +8,8 @@ import {ActionMenu} from '../action-menu';
 import {PremiumDateInput} from '@/components/premium-date-input';
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import {  ArrowUpRight, FileScan, MapPin, Sparkles, Trash2, ShieldCheck, Copy, ChevronDown, MessageSquareText, Wrench, CalendarDays, BarChart3, CheckCheck, Square, RotateCcw, ThumbsUp, ThumbsDown, Paperclip, History, CarFront, X, ChevronLeft, ArrowUp, Plus, Search, Pencil, Flag } from 'lucide-react';
-import { AI_HISTORY_LIMIT, conversationGroups, conversationKey, conversationSections, type AiTurn } from '@/lib/ai-conversations';
+import {  ArrowUpRight, FileScan, MapPin, Sparkles, Trash2, ShieldCheck, Copy, ChevronDown, MessageSquareText, Wrench, CalendarDays, BarChart3, CheckCheck, Square, RotateCcw, ThumbsUp, ThumbsDown, Paperclip, History, CarFront, X, ChevronLeft, ArrowUp, Plus, Search, Pencil, Flag, Star, Archive, ArchiveRestore } from 'lucide-react';
+import { AI_HISTORY_LIMIT, conversationGroups, conversationKey, conversationSections, type AiConversationFlags, type AiTurn } from '@/lib/ai-conversations';
 import { streamLines } from '@/lib/ai-stream';
 import type { dashboard } from '@/lib/service';
 import { useApplicationLanguage, useApplicationLocale } from '../application-locale';
@@ -120,7 +120,12 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, displa
   const [partialAnswer, setPartialAnswer] = useState('');
   const [atBottom, setAtBottom] = useState(true);
   const [historyQuery, setHistoryQuery] = useState('');
-  const historySections = conversationSections(relevantResults(groups,historyQuery,group=>[group.title]));
+  const [flags, setFlags] = useState<Record<string, AiConversationFlags>>({});
+  const [historyView, setHistoryView] = useState<'active' | 'favorites' | 'archived'>('active');
+  const historyGroups = groups.filter(group => historyView === 'archived'
+    ? flags[group.id]?.archived
+    : !flags[group.id]?.archived && (historyView !== 'favorites' || flags[group.id]?.favorite));
+  const historySections = conversationSections(relevantResults(historyGroups, historyQuery, group => [group.title]));
 
   const sectionNames = {
     today: t('Astăzi', 'Today'), yesterday: t('Ieri', 'Yesterday'),
@@ -184,14 +189,15 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, displa
     historyRequest.current = controller;
     const initial = !historyReady.current;
     try {
-      const data: { turns: Turn[]; titles?: Record<string, string> } = await request(
+      const data: { turns: Turn[]; titles?: Record<string, string>; flags?: Record<string, AiConversationFlags> } = await request(
         'auto-assistant/history?vehicleId=' + encodeURIComponent(vehicleId), { signal: controller.signal },
       );
       if (controller.signal.aborted || action.current) return;
       const refreshed = conversationGroups(data.turns);
       setTurns(data.turns);
       setTitles(data.titles ?? {});
-      if (initial && !activeConversation) setActiveConversation(refreshed[0]?.id ?? crypto.randomUUID());
+      setFlags(data.flags ?? {});
+      if (initial && !activeConversation) setActiveConversation(refreshed.find(group => !data.flags?.[group.id]?.archived)?.id ?? crypto.randomUUID());
       if (selectedGroup && !refreshed.some(group => group.id === selectedGroup.id)) newConversation(false);
       historyReady.current = true;
     } catch (cause) {
@@ -333,12 +339,27 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, displa
     });
   }
 
+  function changeConversationFlags(id: string, patch: AiConversationFlags) {
+    void run(async signal => {
+      const result: { flags: AiConversationFlags } = await request(
+        'auto-assistant/history/preferences', { ...json('PATCH', { vehicleId, conversationId:id, ...patch }), signal },
+      );
+      setFlags(previous => ({ ...previous, [id]: result.flags }));
+      if (patch.archived && activeConversation === id) newConversation(false);
+      setNotice(patch.archived === true ? t('Conversație arhivată.', 'Conversation archived.')
+        : patch.archived === false ? t('Conversație restaurată.', 'Conversation restored.')
+        : result.flags.favorite ? t('Adăugată la favorite.', 'Added to favorites.')
+        : t('Eliminată din favorite.', 'Removed from favorites.'));
+    });
+  }
+
   async function removeConversation(id: string) {
     if (action.current || !await requestConfirmation(t('Ștergi această conversație? Mesajele ei vor fi șterse definitiv.', 'Delete this conversation? Its messages will be permanently deleted.'))) return;
     void run(async signal => {
       await request('auto-assistant/history', { ...json('DELETE', { vehicleId, conversationId: id }), signal });
       setTurns(previous => previous.filter(turn => conversationKey(turn) !== id));
       setTitles(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => key !== id)));
+      setFlags(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => key !== id)));
       if (activeConversation === id) newConversation(false);
       if (rename?.id === id) setRename(null);
       setNotice(t('Conversația a fost ștearsă.', 'Conversation deleted.'));
@@ -375,12 +396,13 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, displa
   }
 
   const suggestions = [
-    { icon: BarChart3, label: t('Analizează cheltuielile', 'Analyze my expenses'), detail: t('Costuri și economii', 'Costs and savings'), question: t('Analizează cheltuielile mașinii mele și explică unde pot reduce costurile.', 'Analyze my vehicle expenses and explain where I could save.'), mode: 'finance' as Mode },
-    { icon: CalendarDays, label: t('Următoarea revizie', 'Next maintenance'), detail: t('Termene și kilometri', 'Dates and mileage'), question: t('Când trebuie să fac următoarea revizie, pe baza datelor salvate?', 'When is my next maintenance due, based on my saved records?'), mode: 'maintenance' as Mode },
-    { icon: FileScan, label: t('Verifică documentele', 'Check my documents'), detail: t('Valabilitate și expirări', 'Validity and expiry dates'), question: t('Verifică documentele salvate pentru mașina mea. Ce expiră în curând?', 'Check my saved vehicle documents. What expires soon?'), mode: 'chat' as Mode },
-    { icon: Wrench, label: t('O problemă tehnică', 'A technical problem'), detail: t('Înțelege simptomele', 'Understand the symptoms'), question: t('Ajută-mă să înțeleg o problemă tehnică la mașină. Ce detalii îți trebuie?', 'Help me understand a technical issue with my car. What details do you need?'), mode: 'chat' as Mode },
-    { icon: History, label: t('Istoricul service', 'Service history'), detail: t('Lucrări și întreținere', 'Work and maintenance'), question: t('Analizează istoricul service salvat pentru mașina mea.', 'Analyze my saved vehicle service history.'), mode: 'analysis' as Mode },
+    { icon: BarChart3, label: t('Analizează cheltuielile', 'Analyze my expenses'), question: t('Analizează cheltuielile mașinii mele și explică unde pot reduce costurile.', 'Analyze my vehicle expenses and explain where I could save.'), mode: 'finance' as Mode },
+    { icon: CalendarDays, label: t('Următoarea revizie', 'Next maintenance'), question: t('Când trebuie să fac următoarea revizie, pe baza datelor salvate?', 'When is my next maintenance due, based on my saved records?'), mode: 'maintenance' as Mode },
+    { icon: FileScan, label: t('Verifică documentele', 'Check my documents'), question: t('Verifică documentele salvate pentru mașina mea. Ce expiră în curând?', 'Check my saved vehicle documents. What expires soon?'), mode: 'chat' as Mode },
+    { icon: Wrench, label: t('O problemă tehnică', 'A technical problem'), question: t('Ajută-mă să înțeleg o problemă tehnică la mașină. Ce detalii îți trebuie?', 'Help me understand a technical issue with my car. What details do you need?'), mode: 'chat' as Mode },
+    { icon: History, label: t('Istoricul service', 'Service history'), question: t('Analizează istoricul service salvat pentru mașina mea.', 'Analyze my saved vehicle service history.'), mode: 'analysis' as Mode },
   ];
+  const submitQuestion = () => ask(question, suggestions.find(item => item.question === question)?.mode);
   return (
     <div className="ac-ai-layout" data-history={historyOpen}>
       <div className="ac-ai-main" inert={drawerOpen}>
@@ -423,16 +445,16 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, displa
             </li>}
 
           </ol> : <div className="ac-ai-welcome">
-            {!groups.length && !error && (available || preview) ? <EmptyState module="ai"/> :
             <div className="ac-ai-greeting">
-              <h4>{firstName ? t(`Salut, ${firstName}!`, `Hello, ${firstName}!`) : t('Salut!', 'Hello!')}</h4>
-              <p>{t('Cu ce te pot ajuta astăzi?', 'How can I help you today?')}</p>
-            </div>}
-            <div className="ac-ai-suggestions">
-              {suggestions.map(({ icon: Icon, ...item }) => <button key={item.label} type="button" disabled={preview || pending || !available} onClick={() => ask(item.question, item.mode)}>
-                <span className="ac-ai-suggestion-icon"><Icon size={18}/></span>
-                <span><strong>{item.label}</strong><small>{item.detail}</small></span>
-                <ArrowUpRight size={15}/>
+              <span className="ac-ai-welcome-orbit" aria-hidden="true"><Sparkles size={31}/></span>
+              <h4>{t('Cu ce te pot ajuta?', 'How can I help?')}</h4>
+              <p>{firstName ? t(`Salut, ${firstName}! Hai să vedem ce ai nevoie pentru mașina ta.`, `Hi, ${firstName}! Let’s see what you need for your car.`) : t('Întreabă despre costuri, acte sau următoarea revizie.', 'Ask about costs, documents or your next service.')}</p>
+            </div>
+            <div className="ac-ai-suggestions" role="group" aria-label={t('Subiecte sugerate', 'Suggested topics')}>
+              {suggestions.map(({ icon: Icon, ...item }) => <button key={item.label} type="button" disabled={preview || pending || !available} onClick={() => {setQuestion(item.question);input.current?.focus();}}>
+                <Icon size={16} aria-hidden="true"/>
+                <span>{item.label}</span>
+                <ArrowUpRight size={14} aria-hidden="true"/>
               </button>)}
             </div>
           </div>}
@@ -442,10 +464,10 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, displa
           {!atBottom&&<button type="button" className="ac-ai-jump-bottom" onClick={()=>{autoScroll.current=true;setAtBottom(true);const el=messageScroll.current;if(el)el.scrollTo({top:el.scrollHeight,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}}><ChevronDown size={16}/>{t('Ultimul mesaj','Latest message')}</button>}
           {notice && <p className="ac-ai-notice" role="status">{notice}</p>}
           {error && <p className="ac-ai-inline-error" role="alert">{error}</p>}
-          <form className="ac-ai-composer" onSubmit={event => { event.preventDefault(); ask(question); }}>
+          <form className="ac-ai-composer" onSubmit={event => { event.preventDefault(); submitQuestion(); }}>
             <input ref={fileInput} type="file" className="ac-ai-file-input" accept="application/pdf,image/png,image/jpeg" aria-label={t('Scanează un document', 'Scan a document')} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) extract(file); }}/>
             <button className="ac-ai-attach" type="button" title={t('Scanează PDF sau imagine · maximum 2 MB', 'Scan PDF or image · maximum 2 MB')} aria-label={t('Scanează un document sau o imagine', 'Scan a document or image')} disabled={preview || pending || !available} onClick={() => fileInput.current?.click()}><Paperclip size={19}/></button>
-            <textarea ref={input} aria-label={t('Întrebarea ta', 'Your question')} placeholder={t('Scrie un mesaj…', 'Write a message…')} rows={1} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); ask(question); } }} minLength={1} maxLength={600} value={question} onChange={event => setQuestion(event.target.value)} required disabled={preview || pending || !available}/>
+            <textarea ref={input} aria-label={t('Întrebarea ta', 'Your question')} placeholder={t('Scrie un mesaj…', 'Write a message…')} rows={1} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); submitQuestion(); } }} minLength={1} maxLength={600} value={question} onChange={event => setQuestion(event.target.value)} required disabled={preview || pending || !available}/>
             {pending&&pendingQuestion?<button className="ac-ai-send" type="button" aria-label={t('Oprește generarea','Stop generating')} onClick={()=>{action.current?.abort();setNotice(t('Generarea a fost oprită. Poți reîncerca.','Generation stopped. You can retry.'));}}><Square size={19}/></button>:<button className="ac-ai-send" type="submit"  aria-label={t('Trimite mesajul', 'Send message')} disabled={preview || pending || loading || !available || !question.trim()}><ArrowUp size={22}/></button>}
           </form>
 
@@ -473,6 +495,11 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, displa
             <Search size={16}/>
             <input type="search" value={historyQuery} onChange={event => setHistoryQuery(event.target.value)} aria-label={t('Caută în istoric', 'Search history')} placeholder={t('Caută în istoric', 'Search history')}/>
           </label>
+          <div className="ac-ai-history-views" role="group" aria-label={t('Filtru conversații', 'Filter conversations')}>
+            {([
+              ['active', t('Recente', 'Recent')], ['favorites', t('Favorite', 'Favorites')], ['archived', t('Arhivate', 'Archived')],
+            ] as const).map(([view, label]) => <button type="button" key={view} aria-pressed={historyView === view} onClick={() => setHistoryView(view)}>{label}</button>)}
+          </div>
           {rename && <form className="ac-ai-rename" onSubmit={saveTitle}>
             <label htmlFor="ac-ai-history-rename">{t('Titlul conversației', 'Conversation title')}</label>
             <input id="ac-ai-history-rename" autoFocus value={rename.title} maxLength={72} onFocus={event => event.currentTarget.select()} onChange={event => setRename({ ...rename, title: event.target.value })} required/>
@@ -497,11 +524,13 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, displa
                   if (drawerOpen) closeHistory();
                   setError('');
                 }}>
-                  <MessageSquareText size={15} aria-hidden="true"/>
+                  {flags[group.id]?.favorite ? <Star size={15} fill="currentColor" aria-hidden="true"/> : <MessageSquareText size={15} aria-hidden="true"/>}
                   <strong>{group.title}</strong>
                 </button>
                 <ActionMenu portalContainer={historyDrawer} disabled={pending} label={t(`Opțiuni pentru „${group.title}”`, `Options for “${group.title}”`)}>
                   <button type="button" onClick={() => setRename({ id: group.id, title: group.title })}><Pencil size={17}/>{t('Redenumește conversația', 'Rename conversation')}</button>
+                  <button type="button" onClick={() => changeConversationFlags(group.id, { favorite:!flags[group.id]?.favorite })}><Star size={17}/>{flags[group.id]?.favorite ? t('Scoate din favorite','Remove from favorites') : t('Adaugă la favorite','Add to favorites')}</button>
+                  <button type="button" onClick={() => changeConversationFlags(group.id, { archived:!flags[group.id]?.archived })}>{flags[group.id]?.archived ? <ArchiveRestore size={17}/> : <Archive size={17}/>} {flags[group.id]?.archived ? t('Restaurează conversația','Restore conversation') : t('Arhivează conversația','Archive conversation')}</button>
                   <button type="button" className="ac-action-danger" onClick={() => void removeConversation(group.id)}><Trash2 size={17}/>{t('Șterge conversația', 'Delete conversation')}</button>
                 </ActionMenu>
               </li>)}</ul>

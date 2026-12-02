@@ -8,7 +8,7 @@ import { localDate } from './config';
 import { upcomingMaintenance } from './application-home';
 import { generateAi, streamAi, type AiStream } from './ai-provider';
 import { financeOverview, financeSignals, isFinancialEntry } from './finance-overview';
-import { AI_HISTORY_LIMIT, aiTitlesKey, assistantLanguageInstruction } from './ai-conversations';
+import { AI_HISTORY_LIMIT, aiFlagsKey, aiTitlesKey, assistantLanguageInstruction, type AiConversationFlags } from './ai-conversations';
 import { autoAssistantConfigured } from './auto-assistant-config';
 import { createFeedback } from './feedback';
 
@@ -30,15 +30,19 @@ export async function autoAssistantHistory(uid: string, vehicleId: string) {
   await activeVehicle(uid, vehicleId);
   const turns = await db().select({ id: autoAiTurns.id, question: autoAiTurns.question, answer: autoAiTurns.answer, createdAt: autoAiTurns.createdAt, conversationId: autoAiTurns.conversationId, feedback: autoAiTurns.feedback })
     .from(autoAiTurns).where(turnsFor(uid, vehicleId)).orderBy(desc(autoAiTurns.createdAt), desc(autoAiTurns.id)).limit(AI_HISTORY_LIMIT);
-  const key = aiTitlesKey(uid);
-  const [saved] = await db().select({ value: settings.value }).from(settings).where(eq(settings.key, key));
-  const stored = saved?.value as Record<string,string> | undefined;
-  const titles = Object.fromEntries(turns.flatMap(turn => {
-    const id = turn.conversationId ?? 'legacy:' + turn.createdAt.toISOString().slice(0,10);
-    const title = stored?.[vehicleId + ':' + id];
-    return title ? [[id,title]] : [];
-  }));
-  return { turns: turns.reverse(), titles };
+  const stored = await db().select({ key:settings.key, value:settings.value }).from(settings)
+    .where(inArray(settings.key, [aiTitlesKey(uid), aiFlagsKey(uid)]));
+  const savedTitles = stored.find(row => row.key === aiTitlesKey(uid))?.value as Record<string, string> | undefined;
+  const savedFlags = stored.find(row => row.key === aiFlagsKey(uid))?.value as Record<string, AiConversationFlags> | undefined;
+  const ids = new Set(turns.map(turn => turn.conversationId ?? 'legacy:' + turn.createdAt.toISOString().slice(0, 10)));
+  const titles: Record<string, string> = {};
+  const flags: Record<string, AiConversationFlags> = {};
+  for (const id of ids) {
+    const key = vehicleId + ':' + id;
+    if (savedTitles?.[key]) titles[id] = savedTitles[key];
+    if (savedFlags?.[key]) flags[id] = savedFlags[key];
+  }
+  return { turns: turns.reverse(), titles, ...(Object.keys(flags).length ? { flags } : {}) };
 }
 
 export async function clearAutoAssistantHistory(uid: string, vehicleId: string, selection?: string | string[]) {
@@ -49,37 +53,57 @@ export async function clearAutoAssistantHistory(uid: string, vehicleId: string, 
     const selected = typeof selection === 'string' ? turnsInConversation(selection)
       : selection && inArray(autoAiTurns.id, selection);
     await tx.delete(autoAiTurns).where(and(turnsFor(uid, vehicleId), selected));
-    const key=aiTitlesKey(uid);
-    const [saved]=await tx.select({value:settings.value}).from(settings).where(eq(settings.key,key));
-    if(!saved)return;
+    const stored = await tx.select({ key:settings.key, value:settings.value }).from(settings)
+      .where(inArray(settings.key, [aiTitlesKey(uid), aiFlagsKey(uid)]));
+    if (!stored.length) return;
     if (conversationId) {
-      const value = { ...saved.value as Record<string, string> };
-      delete value[vehicleId + ':' + conversationId];
-      await tx.update(settings).set({ value }).where(eq(settings.key, key));
+      for (const row of stored) {
+        const value = { ...row.value as Record<string, unknown> };
+        delete value[vehicleId + ':' + conversationId];
+        await tx.update(settings).set({ value }).where(eq(settings.key, row.key));
+      }
       return;
     }
-    const remaining=await tx.select({conversationId:autoAiTurns.conversationId,createdAt:autoAiTurns.createdAt}).from(autoAiTurns).where(turnsFor(uid,vehicleId));
-    const keep=new Set(remaining.map(turn=>vehicleId+':'+(turn.conversationId??'legacy:'+turn.createdAt.toISOString().slice(0,10))));
-    const value=Object.fromEntries(Object.entries(saved.value as Record<string,string>).filter(([id])=>!id.startsWith(vehicleId+':')||keep.has(id)));
-    await tx.update(settings).set({value}).where(eq(settings.key,key));
+    const remaining = await tx.select({ conversationId:autoAiTurns.conversationId, createdAt:autoAiTurns.createdAt }).from(autoAiTurns).where(turnsFor(uid, vehicleId));
+    const keep = new Set(remaining.map(turn => vehicleId + ':' + (turn.conversationId ?? 'legacy:' + turn.createdAt.toISOString().slice(0, 10))));
+    for (const row of stored) {
+      const value = Object.fromEntries(Object.entries(row.value as Record<string, unknown>).filter(([id]) => !id.startsWith(vehicleId + ':') || keep.has(id)));
+      await tx.update(settings).set({ value }).where(eq(settings.key, row.key));
+    }
   });
   return { ok: true };
 }
 
-export async function renameAiConversation(uid: string, vehicleId: string, conversationId: string, title: string) {
+async function saveConversationSetting<T>(uid: string, vehicleId: string, conversationId: string, key: string, update: (previous?: T) => T | undefined) {
   await activeVehicle(uid, vehicleId);
   return db().transaction(async tx => {
-    await tx.select({ id:user.id }).from(user).where(eq(user.id,uid)).for('update');
-    const [exists] = await tx.select({ id:autoAiTurns.id }).from(autoAiTurns)
+    await tx.select({ id:user.id }).from(user).where(eq(user.id, uid)).for('update');
+    const [existing] = await tx.select({ id:autoAiTurns.id }).from(autoAiTurns)
       .where(and(turnsFor(uid, vehicleId), turnsInConversation(conversationId))).limit(1);
-    if (!exists) throw new AppError(404,'Conversația nu a fost găsită.');
-    const key = aiTitlesKey(uid);
-    const [saved] = await tx.select({ value:settings.value }).from(settings).where(eq(settings.key,key));
-    const entries = Object.entries((saved?.value ?? {}) as Record<string,string>).filter(([id])=>id!==vehicleId+':'+conversationId).slice(-499);
-    const value = Object.fromEntries([...entries,[vehicleId+':'+conversationId,title]]);
-    await tx.insert(settings).values({key,value}).onConflictDoUpdate({target:settings.key,set:{value}});
-    return { title };
+    if (!existing) throw new AppError(404, 'Conversația nu a fost găsită.');
+    const [saved] = await tx.select({ value:settings.value }).from(settings).where(eq(settings.key, key));
+    const id = vehicleId + ':' + conversationId;
+    const value = { ...(saved?.value ?? {}) as Record<string, T> };
+    const next = update(value[id]);
+    delete value[id];
+    const bounded = Object.fromEntries(Object.entries(value).slice(-499));
+    if (next !== undefined) bounded[id] = next;
+    await tx.insert(settings).values({ key, value:bounded }).onConflictDoUpdate({ target:settings.key, set:{ value:bounded } });
+    return next;
   });
+}
+
+export async function renameAiConversation(uid: string, vehicleId: string, conversationId: string, title: string) {
+  await saveConversationSetting(uid, vehicleId, conversationId, aiTitlesKey(uid), () => title);
+  return { title };
+}
+
+export async function updateAiConversationFlags(uid: string, vehicleId: string, conversationId: string, patch: AiConversationFlags) {
+  const flags = await saveConversationSetting<AiConversationFlags>(uid, vehicleId, conversationId, aiFlagsKey(uid), previous => {
+    const next = { ...previous, ...patch };
+    return next.favorite || next.archived ? next : undefined;
+  });
+  return { flags: flags ?? {} };
 }
 
 export async function feedbackAutoAssistant(uid: string, vehicleId: string, turnId: string, feedback: number | null) {

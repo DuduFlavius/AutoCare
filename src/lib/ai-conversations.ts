@@ -3,6 +3,8 @@ export type AiTurn = { id: string; question: string; answer: string; createdAt: 
 export const AI_HISTORY_LIMIT = 200;
 export function conversationKey(turn: AiTurn) { return turn.conversationId || 'legacy:' + turn.createdAt.slice(0, 10); }
 export const aiTitlesKey = (uid: string) => 'auto-ai-titles:' + uid;
+export const aiFlagsKey = (uid: string) => 'auto-ai-flags:' + uid;
+export type AiConversationFlags = { favorite?: boolean; archived?: boolean };
 export function conversationGroups(turns: AiTurn[], titles: Record<string,string> = {}) {
   const groups = new Map<string, { id: string; title: string; updatedAt: string; turns: AiTurn[] }>();
   for (const turn of turns) {

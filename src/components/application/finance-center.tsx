@@ -123,9 +123,9 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
   };
   let offset = 0;
   const slices = selection.categories.filter(item => item.bani > 0).map(item => {
-    const stop = offset + item.bani / historyTotal * 100;
-    const slice = `${categoryColor(item.name)} ${offset}% ${stop}%`;
-    offset = stop;
+    const share = item.bani / historyTotal * 100;
+    const slice = { name: item.name, color: categoryColor(item.name), share, offset };
+    offset += share;
     return slice;
   });
   const date = (value: string | null) => value ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value + 'T12:00:00Z')) : '—';
@@ -203,8 +203,12 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
             </svg>
             <div className="signature-finance-axis" aria-hidden="true">{[0,Math.floor(chart.length/2),chart.length-1].map(index=><span key={index}>{chart[index]?.label}</span>)}</div>
           </div>
-          <p className="ac-finance-legend"><span>{t('Perioada curentă', 'Current period')}</span><span>{t('Perioada comparată', 'Comparison period')}</span></p>
-          <p className="ac-finance-point" aria-live="polite"><strong>{shown.label}</strong> · {details(shown.current)} / {details(shown.previous)}</p><small>{t('Comparație cu perioada precedentă completă. Lipsa înregistrărilor nu confirmă lipsa cheltuielilor.','Compared with the previous full period. Missing records do not confirm zero spending.')}</small>
+          <dl className="signature-comparison-readout" aria-live="polite">
+            <div><dt>{t('Perioada selectată', 'Selected period')}</dt><dd>{shown.label}</dd></div>
+            <div data-series="current"><dt>{t('Perioada curentă', 'Current period')}</dt><dd>{details(shown.current)}</dd></div>
+            <div data-series="reference"><dt>{t('Perioada comparată', 'Comparison period')}</dt><dd>{details(shown.previous)}</dd></div>
+          </dl>
+          <small>{t('Comparație cu perioada precedentă completă. Lipsa înregistrărilor nu confirmă lipsa cheltuielilor.','Compared with the previous full period. Missing records do not confirm zero spending.')}</small>
         </> : <p>{t('Graficele comparative sunt disponibile în Premium.', 'Comparison charts are available in Premium.')}</p>}
       </section>}
       {section==='budgets'&&<FinanceBudget key={budgetCar?.id ?? 'empty'} vehicle={budgetCar} accountId={data.profile.userId} amount={budgetCar ? data.financeBudgets[budgetCar.id] ?? null : null} used={budgetUsage} premium={data.premium} preview={preview} money={money} onRefresh={onRefresh} />}
@@ -215,8 +219,13 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
     {section==='categories'&&data.premium&&<section className="ac-finance-categories ac-finance-card" aria-labelledby="ac-category-title">
       <h3 id="ac-category-title" className="ac-category-heading">{t('Cheltuieli pe categorii','Expenses by category')}</h3>
       <div className="ac-category-donut">
-        <div className="ac-category-ring" aria-hidden="true" style={slices.length ? {background: `conic-gradient(${slices.join(', ')})`} : undefined}/>
-        <div><span>{t('Total selecție','Selection total')}</span><strong>{money(historyTotal).replaceAll("\u00a0"," ")}</strong></div>
+        <svg className="ac-category-ring" viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="51" fill="none" stroke="var(--color-border)" strokeWidth="12"/>
+          {slices.map(slice => <circle key={slice.name} cx="60" cy="60" r="51" pathLength="100"
+            fill="none" stroke={slice.color} strokeWidth="12" strokeDasharray={`${slice.share} 100`}
+            strokeDashoffset={-slice.offset} transform="rotate(-90 60 60)"/>)}
+        </svg>
+        <div><span>{t('Total selecție','Selection total')}</span><strong>{historyKnown.length ? money(historyTotal).replaceAll("\u00a0"," ") : '—'}</strong></div>
       </div>
       {selection.categories.length ? <ul className="ac-category-list">
         {selection.categories.map(item => {

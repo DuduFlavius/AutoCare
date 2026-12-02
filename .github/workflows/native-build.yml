@@ -1,7 +1,7 @@
 name: Native GPS builds
 on:
   push:
-    branches: [feature/autocare-native-gps-20261104, feature/autocare-ai-integrated, audit/rca-gps-play-20261117, release/smartdrive-61, release/play-readiness, release/signature-forms, release/signature-3-final, release/enterprise-audit, release/supreme-5]
+    branches: [feature/autocare-native-gps-20261104, feature/autocare-ai-integrated, audit/rca-gps-play-20261117, release/smartdrive-61, release/play-readiness, release/signature-forms, release/signature-3-final, release/enterprise-audit, release/supreme-5, feature/signature-experience-10]
     # Recheck native packaging when the Android-backed dashboard changes.
     paths: ["mobile/**", "src/components/dashboard.tsx", "package-lock.json", ".github/workflows/native-build.yml"]
   pull_request:

@@ -24,7 +24,7 @@ import {languagePreferenceKey, userLanguage} from '@/lib/user-language';
 import { financeGroup, financeGroups, isFinancialEntry } from '@/lib/finance-overview';
 import { isPlannedService } from '@/lib/planned-service';
 import { localDate } from '@/lib/config';
-import { aiModes, askAutoAssistant, autoAssistantHistory, clearAutoAssistantHistory, feedbackAutoAssistant, reportAutoAssistant, renameAiConversation, scanAutoDocument } from '@/lib/auto-assistant';
+import { aiModes, askAutoAssistant, autoAssistantHistory, clearAutoAssistantHistory, feedbackAutoAssistant, reportAutoAssistant, renameAiConversation, scanAutoDocument, updateAiConversationFlags } from '@/lib/auto-assistant';
 import { autoPointCategories } from '@/lib/auto-points';
 import { loadAutoPoints } from '@/lib/auto-points-server';
 import {automaticTripBatch} from '@/lib/automatic-trips';
@@ -243,6 +243,13 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
         await rate(uid,'auto-assistant-history-title',30);
         const { vehicleId, conversationId, title } = z.object({vehicleId:uuid,conversationId:historyId, title:z.string().trim().min(1).max(72)}).parse(await body(req));
         return json(await renameAiConversation(uid, vehicleId, conversationId, title));
+      }
+      if (route === 'auto-assistant/history/preferences' && method === 'PATCH') {
+        await rate(uid, 'auto-assistant-history-title', 30);
+        const { vehicleId, conversationId, ...flags } = z.object({
+          vehicleId:uuid, conversationId:historyId, favorite:z.boolean().optional(), archived:z.boolean().optional(),
+        }).strict().refine(value => value.favorite !== undefined || value.archived !== undefined).parse(await body(req));
+        return json(await updateAiConversationFlags(uid, vehicleId, conversationId, flags));
       }
       if (route === 'auto-assistant/history' && method === 'DELETE') {
         const selection = z.union([
