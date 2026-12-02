@@ -231,12 +231,15 @@ export default function MailCenter() {
   const selectedCount = segment ? segmentCount ?? 0 : selectedRecipients.length;
   const hasAudience = selectedCount > 0;
   const needsEnglish = languageMode==='en'||languageMode==='both';
-  const messageReady = subject.trim().length >= 3 && message.trim().length >= 10 && (!needsEnglish||englishReady);
+  const romanianReady = subject.trim().length >= 3 && message.trim().length >= 10;
+  const messageReady = languageMode==='en'?englishReady:romanianReady&&(!needsEnglish||englishReady);
   const audienceView = section === 'audiences' || section === 'compose' && step === 1;
   const visibleUsers = relevantResults(audienceUsers.filter(user=>!selectedOnly||selectedRecipients.includes(user.id)),
     search,user=>[user.name,user.email]);
   const selectableUsers = visibleUsers.filter(user => !user.reason && !selectedRecipients.includes(user.id));
-  const draft = {id:draftId,template,category,communicationType,templateLabel,categoryLabel,subject,message,ctaLabel,ctaPath,design,
+  const draft = {id:draftId,template,category,communicationType,templateLabel,categoryLabel,
+    subject:languageMode==='en'&&!romanianReady?englishSubject:subject,
+    message:languageMode==='en'&&!romanianReady?englishMessage:message,ctaLabel,ctaPath,design,
     ...(segment?{segment}:{recipients:selectedRecipients}),englishContent,...(languageMode==='account'?{}:{languageMode})};
   const canDraft = !busy && !security && hasAudience && messageReady;
   const selectedName = data?.users.find((u) => u.id === selectedRecipients[0])?.name || 'prietene';
@@ -489,6 +492,7 @@ export default function MailCenter() {
             sunt excluși. Preferințele se verifică din nou înaintea trimiterii.
           </p>
           </details>
+          {languageMode!=='en'&&<>
           <label>
             {t('Subiect','Subject')}
             <SearchSuggestions maxLength={180} value={subject} disabled={saved||busy}
@@ -496,6 +500,7 @@ export default function MailCenter() {
               onValue={value=>{setSubject(value);setPreview(null);}}/>
           </label>
           <MailRichText formatLabel={t('Formatare','Formatting')} label={t('Mesaj','Message')} value={message} onChange={setMessage} onFormat={()=>setFormatted(x=>!x)} enabled={formatted} disabled={saved||busy}/>
+          </>}
           <details className="mail-english-editor" open={needsEnglish||undefined}><summary>{t('Versiune în engleză pentru destinatarii EN','English version for EN recipients')}</summary>
             <p>{t('Șabloanele standard se traduc automat. Pentru textul propriu, completează aici versiunea în engleză. Fără această versiune, mesajul propriu rămâne în limba în care l-ai scris.','Standard templates are localized automatically. For your own text, write the English version here. Without it, custom text is sent in the language you wrote.')}</p>
             <label>Subject · EN<input value={englishSubject} maxLength={180} disabled={saved||busy} onChange={e=>{setEnglishSubject(e.target.value);setPreview(null);}}/></label>
