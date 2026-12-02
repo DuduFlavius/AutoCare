@@ -2,7 +2,7 @@
 import { relevantResults } from '@/lib/relevant-search';
 
 import { useState } from 'react';
-import { ArrowUpRight, BookOpen, Headphones, LifeBuoy, MessageCircle, MessageSquarePlus, Search } from 'lucide-react';
+import { ArrowLeft, MoreHorizontal, ArrowUpRight, BookOpen, Headphones, LifeBuoy, MessageCircle, MessageSquarePlus, Search } from 'lucide-react';
 import { useApplicationLanguage } from '../application-locale';
 import SupportChat, { type Availability } from '../support-chat';
 import './reference-support.css';
@@ -15,12 +15,13 @@ const articles = [
   ['Notificări', 'Notifications', 'Cum aleg ce notificări primesc?', 'How do I choose my notifications?', 'Deschide Setări → Notificări și email și activează canalele și mementourile de care ai nevoie.', 'Open Settings → Notifications & email and select the channels and reminders you need.'],
 ];
 
-export function RacingSupport({ role, accountId, preview, onFeedback, initialThread }: { role: string; accountId?: string; initialThread?:string; preview: boolean; onFeedback: () => void }) {
+export function RacingSupport({ role, accountId, preview, onFeedback, onBack, initialThread }: { role: string; accountId?: string; initialThread?:string; preview: boolean; onFeedback: () => void; onBack: () => void }) {
   const language = useApplicationLanguage();
   const en = language === 'en';
   const t = (ro: string, english: string) => en ? english : ro;
   const [tab, setTab] = useState<'chat' | 'requests' | 'faq'>('chat');
   const [query, setQuery] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
   const [newRequest, setNewRequest] = useState(0);
   const [availability, setAvailability] = useState<Availability>();
   const staff = ['assistant', 'admin', 'founder', 'superadmin'].includes(role);
@@ -31,7 +32,12 @@ export function RacingSupport({ role, accountId, preview, onFeedback, initialThr
   };
   const visibleArticles = relevantResults(articles,query,article=>article);
 
-  return <section className="ac-support-page ac-reference-support sc-signature" data-customer={!staff || undefined}>
+  return <section className="ac-support-page ac-reference-support sc-signature" data-customer={!staff || undefined} data-menu-open={menuOpen || undefined}>
+    <header className="sc-board-mobile">
+      <button type="button" onClick={onBack} aria-label={t('Înapoi la Acasă','Back to Home')}><ArrowLeft size={20}/></button>
+      <strong>{t('Suport','Support')}</strong>
+      <button type="button" aria-label={t('Secțiuni suport','Support sections')} aria-expanded={menuOpen} aria-controls="sc-board-navigation" onClick={()=>setMenuOpen(open=>!open)}><MoreHorizontal size={22}/></button>
+    </header>
     <details className="sc-board-overview" open={staff || undefined}>
       <summary><Headphones size={17} aria-hidden="true"/>{t('Echipa AutoCare','AutoCare team')}
         {!staff && availability && <span>{states[availability.state]}</span>}
@@ -49,7 +55,7 @@ export function RacingSupport({ role, accountId, preview, onFeedback, initialThr
       {staff && role === 'founder' && <a href="/admin?support=inbox" className="sc-studio-link">{t('Deschide Panoul Fondator', 'Open Founder Studio')} <ArrowUpRight size={16} /></a>}
     </header>
     </details>
-    <nav className="sc-navigation" aria-label={t('Secțiuni suport', 'Support sections')}>
+    <nav className="sc-navigation" id="sc-board-navigation" onClick={()=>setMenuOpen(false)} aria-label={t('Secțiuni suport', 'Support sections')}>
       <button type="button" aria-pressed={tab === 'chat'} onClick={() => {setTab('chat');if(!staff)setNewRequest(value=>value+1);}}><MessageSquarePlus size={17} />{staff ? t('Inbox echipă', 'Team inbox') : t('Trimite o solicitare', 'Send a request')}</button>
       {!staff && <button type="button" aria-pressed={tab === 'requests'} onClick={() => setTab('requests')}><MessageCircle size={17} />{t('Conversațiile mele', 'My conversations')}</button>}
       <button type="button" aria-pressed={tab === 'faq'} onClick={() => setTab('faq')}><BookOpen size={17} />{t('Centrul de ajutor', 'Help center')}</button>
