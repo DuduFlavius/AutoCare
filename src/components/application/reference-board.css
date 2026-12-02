@@ -7,21 +7,24 @@ html body .app-shell.ac-reference-theme {
   --workspace-canvas: var(--color-bg);
   --color-button: var(--board-green);
 }
-.ac-reference-theme :is(.rg-home-reference,.rg-ai-page,.sc-signature,.rg-garage-page) {
+.ac-reference-theme :is(.rg-ai-page,.sc-signature,.rg-garage-page) {
   --color-primary-ink: #087052;
   --color-primary-soft: var(--board-mint);
 }
-html body .ac-workspace.ac-reference-theme .rg-sidebar.sidebar {
+html body .ac-workspace.ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-sidebar.sidebar {
   background: linear-gradient(160deg,#103c32,var(--board-deep) 68%) !important;
 }
-html body .ac-workspace.ac-reference-theme .rg-sidebar .ws-navigation a[aria-current=page] {
+html body .ac-workspace.ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-sidebar .ws-navigation a[aria-current=page] {
   background: #0a624a !important;
   border-color: #3a8b72 !important;
   box-shadow: none !important;
 }
-html body .ac-workspace.ac-reference-theme .rg-sidebar .ws-navigation a[aria-current=page] :is(svg,span) {color:white !important}
-html body .ac-workspace.ac-reference-theme .rg-sidebar .rg-membership {
+html body .ac-workspace.ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-sidebar .ws-navigation a[aria-current=page] :is(svg,span) {color:white !important}
+html body .ac-workspace.ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-sidebar .rg-membership {
   background: #14483b !important;
+}
+html body .app-shell.ac-reference-theme[data-workspace-section=Dashboard] {
+  --color-button: var(--brand-petrol);
 }
 .ac-reference-theme .rg-home-reference {gap:12px}
 .ac-reference-theme .rg-home-welcome {min-height:0;padding:16px 0 8px}
@@ -40,9 +43,9 @@ html body .ac-workspace.ac-reference-theme .rg-sidebar .rg-membership {
 .ac-reference-theme .rg-home-snapshot>button>.rg-home-metric-label {
   display:flex;align-items:center;gap:6px;color:var(--color-muted);font-size:.77rem;line-height:1.3;
 }
-.rg-home-metric-label svg {flex:none;color:var(--board-green)}
-.rg-home-snapshot>button:nth-child(2) .rg-home-metric-label svg {color:#b3434a}
-.rg-home-snapshot>button:nth-child(4) .rg-home-metric-label svg {color:#90600e}
+.rg-home-metric-label svg {flex:none;color:var(--color-primary-ink)}
+.ac-reference-theme .rg-home-snapshot>.rg-home-odometer {background:var(--brand-petrol);border-color:var(--brand-petrol)}
+.ac-reference-theme .rg-home-snapshot>.rg-home-odometer :is(.rg-home-metric-label,svg,strong,small) {color:var(--color-on-primary)}
 .ac-reference-theme .rg-home-snapshot>button>strong {color:var(--color-text);font-size:clamp(1.05rem,2cqw,1.58rem);letter-spacing:-.025em;line-height:1.2}
 .rg-home-snapshot>button>small {color:var(--color-primary-ink);font-weight:650;font-size:.72rem}
 .rg-home-donut {display:grid;grid-template-columns:minmax(86px,1fr) minmax(0,1.1fr);align-items:center;gap:12px}
@@ -58,7 +61,7 @@ html body .ac-workspace.ac-reference-theme .rg-sidebar .rg-membership {
   .rg-home-activity {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 .rg-home-trend-range {display:block;margin-top:3px;color:var(--color-muted);font-weight:600}
-.ac-reference-theme .rg-home-insights .rg-signature-plot {--plot-ink:#16845c}
+.ac-reference-theme .rg-home-insights .rg-signature-plot {--plot-ink:var(--color-primary-ink)}
 .rg-signature-plot[data-compact] {gap:4px}
 .rg-signature-plot[data-compact] .rg-signature-chart-readout {padding:4px 7px;min-height:0;background:transparent;border:0}
 .rg-signature-plot[data-compact] .rg-signature-chart-readout strong {font-size:.83rem;color:var(--plot-ink)}
@@ -142,27 +145,27 @@ html body .ac-reference-theme .sd-live-cockpit[data-native-fullscreen=true] .sd-
 }
 
 @media(max-width:900px) {
-  html body .ac-workspace.ac-reference-theme .rg-app-header {background:var(--board-deep)!important}
+  html body .ac-workspace.ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-app-header {background:var(--board-deep)!important}
   .ac-reference-theme .rg-mobile-back {display:grid;place-items:center;min-width:40px;min-height:44px;padding:0;border:0;background:transparent;color:#f4fff8}
   .ac-reference-theme .rg-mobile-back:focus-visible {outline-color:#a6e4cc}
-  .ac-reference-theme .rg-app-header .rg-m-brand>svg {color:#b4edda!important}
-  html body .ac-workspace.ac-reference-theme .rg-app-header .rg-mobile-controls>button {
+  .ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-app-header .rg-m-brand>svg {color:#b4edda!important}
+  html body .ac-workspace.ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-app-header .rg-mobile-controls>button {
     background:#123d32;color:#f4fff8;border-color:#365b51;
   }
-  html body .ac-workspace.ac-reference-theme .rg-mobile-dock>a.active {color:#087052!important}
-  html body .ac-workspace.ac-reference-theme .rg-mobile-dock>button.rg-dock-add svg {
+  html body .ac-workspace.ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-mobile-dock>a.active {color:#087052!important}
+  html body .ac-workspace.ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-mobile-dock>button.rg-dock-add svg {
     background:#087354!important;border-color:#f5fbf7!important;
   }
 
   .ac-reference-theme .rg-home-reference[data-populated=true] {
-    background:linear-gradient(180deg,var(--board-deep),#0b382e 188px,transparent 380px);
+    background:linear-gradient(180deg,var(--brand-petrol-dark),var(--brand-petrol) 188px,transparent 380px);
     border-radius:14px;
   }
   .ac-reference-theme .rg-home-reference .rg-home-welcome {padding:4px 0 0}
   .ac-reference-theme .rg-home-reference[data-populated=true] .rg-home-welcome {
-    padding:13px 10px 0;background:var(--board-deep);border-radius:14px 14px 0 0;
+    padding:13px 10px 0;background:var(--brand-petrol-dark);border-radius:14px 14px 0 0;
   }
-  .ac-reference-theme .rg-home-reference[data-populated=true] .rg-home-welcome :is(h1,p) {color:#effbf5}
+  .ac-reference-theme .rg-home-reference[data-populated=true] .rg-home-welcome :is(h1,p) {color:var(--color-on-primary)}
   .ac-reference-theme .rg-home-reference[data-populated=true] .rg-home-vehicle {margin-inline:8px}
   .ac-reference-theme .rg-home-snapshot>button {min-height:80px;padding:10px}
   .ac-reference-theme .rg-home-insights .rg-signature-chart-drawing {height:156px}

@@ -9,7 +9,7 @@ import {useApplicationLanguage, useApplicationLocale} from '../application-local
 import {ExpenseStepChart} from './expense-step-chart';
 import {SignatureDonut} from './signature-plot';
 
-const colors = ['#148463', '#438cb1', '#986aa2', '#a37930', '#778f46', '#6375af'];
+const colors = ['var(--brand-petrol)', '#438cb1', '#986aa2', '#a37930', '#778f46', '#6375af'];
 type Period = '6' | '12' | 'all';
 
 function rangeStart(today: string, months: number) {

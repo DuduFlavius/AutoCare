@@ -1,11 +1,11 @@
 .ac-reference-theme .rg-home-workbench .rg-home-expenses {
-  background: linear-gradient(150deg, color-mix(in srgb, var(--color-surface) 94%, #149b73), var(--color-surface) 65%);
-  border-color: color-mix(in srgb, var(--color-border) 72%, #148463);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--color-surface) 94%, var(--brand-petrol-accent)), var(--color-surface) 65%);
+  border-color: color-mix(in srgb, var(--color-border) 72%, var(--brand-petrol));
 }
 .rg-home-expenses-title {display:flex;align-items:center;gap:10px;min-width:0}
 .rg-home-expenses-title>span {
   display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:11px;
-  background:#e0f3eb;color:#08694c;
+  background:var(--color-primary-soft);color:var(--color-primary-ink);
 }
 .rg-home-expenses .rg-home-expenses-header button {font-weight:650;color:var(--color-primary-ink)}
 .rg-home-expense-summary {
@@ -28,10 +28,9 @@
   color:var(--color-text);font-size:.76rem;font-weight:650;
 }
 .rg-home-workbench .rg-home-expense-periods button[aria-pressed=true] {
-  background:#087354;color:white;
+  background:var(--brand-petrol);color:var(--color-on-primary);
 }
 .rg-home-expenses .rg-signature-chart-readout {padding-inline:0}
-.rg-home-expenses .rg-signature-chart-grid {--plot-ink:#16845c}
 .rg-home-expenses .rg-signature-chart-dates[data-positioned] {margin-inline:0}
 .rg-home-expenses .rg-signature-chart-dates[data-positioned]>span:first-child {inset-inline-start:0!important;transform:none}
 .rg-home-expenses .rg-signature-chart-dates[data-positioned]>span:last-child {inset-inline: auto 0!important;transform:none}
