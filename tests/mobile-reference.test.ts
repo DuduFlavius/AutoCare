@@ -14,7 +14,10 @@ const document={id:'doc',vehicleId:car.id,kind:'document',category:'ITP',title:'
 const data={profile:{timezone:'UTC'},vehicles:[car],records:[document],attachments:[],premium:true,notifications:[]} as unknown as Awaited<ReturnType<typeof dashboard>>;
 test('mobile home and document vault show owner data, no stock BMW or pretend validity',()=>{
  const home=renderToStaticMarkup(createElement(MobileCockpit,{data,selectedVehicle:car.id,onSelectVehicle:noop,navigate:noop,onVehicle:noop,onCreate:noop,onRecord:noop,onNextService:noop,money:bani=>String(bani/100),exchangeNote:''}));
- assert.match(home,/User vehicle/);assert.match(home,/OWNER/);assert.match(home,/12[.,]345/);assert.doesNotMatch(home,/<img|BMW|100%/);
+ assert.match(home,/User vehicle/);assert.match(home,/OWNER/);assert.match(home,/12[.,]345/);assert.doesNotMatch(home,/<img|BMW/);
+ // One recorded expense owns the full distribution. The document status still has no made-up validity.
+ assert.match(home,/Distribuția cheltuielilor.*<span>ITP<\/span><strong>100%<\/strong>/);
+ assert.doesNotMatch(home.slice(home.indexOf('rg-home-attention')),/100%/);
  const vault=renderToStaticMarkup(createElement(DocumentVault,{data,vehicleId:'',onVehicle:noop,onEdit:noop,onCreate:noop,onArchive:noop,onRestore:noop,onHistory:noop,onUpload:async()=>{},onDeleteFile:noop,preview:true,busy:false}));
  assert.match(vault,/Termen necunoscut/);assert.match(vault,/Adaugă data de expirare/);assert.doesNotMatch(vault,/api\/v1\/files\//);assert.doesNotMatch(vault,/status=&|vehicleId=&|<img|BMW/);
  assert.match(vault,/kind=document/);assert.match(vault,/CSV/);assert.match(vault,/PDF/);
