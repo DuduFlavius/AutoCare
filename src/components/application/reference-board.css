@@ -78,7 +78,7 @@ html body .ac-reference-theme .rg-ai-page .ac-ai-heading {
   background:var(--board-deep);color:#f3fff9;border-bottom:0;border-radius:0
 }
 html body .ac-reference-theme .rg-ai-page .ac-ai-heading :is(h3,h3 span,.ac-ai-online) {color:#f3fff9}
-html body .ac-reference-theme .rg-ai-page .ac-ai-heading :is(.ac-ai-back,.ac-ai-header-actions>button,.ac-ai-brand-icon) {
+html body .ac-reference-theme .rg-ai-page .ac-ai-heading :is(.ac-ai-back,.ac-ai-header-actions>button,.ac-ai-brand-icon,.ac-ai-actions-menu>summary) {
   background:#164639;border-color:#416e60;color:#effff6;box-shadow:none
 }
 html body .ac-reference-theme .rg-ai-page .ac-ai-user-row>div {
@@ -153,9 +153,7 @@ html body .ac-reference-theme .sd-live-cockpit[data-native-fullscreen=true] .sd-
   html body .ac-workspace.ac-reference-theme .rg-mobile-dock>button.rg-dock-add svg {
     background:#087354!important;border-color:#f5fbf7!important;
   }
-  html body .app-shell.ac-workspace.ac-studio.ac-reference-theme #workspace-main.workspace-dashboard {
-    padding-top:calc(76px + env(safe-area-inset-top,0px))!important;
-  }
+
   .ac-reference-theme .rg-home-reference[data-populated=true] {
     background:linear-gradient(180deg,var(--board-deep),#0b382e 188px,transparent 380px);
     border-radius:14px;
@@ -189,9 +187,9 @@ html body .ac-reference-theme .sd-live-cockpit[data-native-fullscreen=true] .sd-
     display:flex;align-items:center;gap:8px;min-height:48px;padding:0 6px;
     background:var(--board-deep);color:#effbf5;border-radius:12px 12px 0 0;
   }
-  .ac-reference-theme .sc-board-mobile strong {flex:1}
+  .ac-reference-theme .sc-board-mobile strong {flex:1;color:#effbf5!important}
   .ac-reference-theme .sc-board-mobile>button {
-    display:grid;place-items:center;min-width:42px;min-height:44px;background:transparent;color:inherit;border:0;padding:0;
+    display:grid;place-items:center;min-width:42px;min-height:44px;background:transparent!important;color:#effbf5!important;border:0!important;padding:0;
   }
   .ac-reference-theme .sc-signature[data-customer] {gap:6px}
   .ac-reference-theme .sc-signature[data-customer]:not([data-menu-open]) > :is(.sc-board-overview,.sc-navigation) {display:none}
@@ -200,5 +198,17 @@ html body .ac-reference-theme .sd-live-cockpit[data-native-fullscreen=true] .sd-
   }
   html body .ac-reference-theme .sc-signature[data-menu-open] .sc-navigation button {
     min-height:40px;font-size:.75rem;padding:5px 8px;text-align:start;
+  }
+}
+
+@layer autocare-workspace {
+  @media(max-width:900px) {
+    html body .app-shell.ac-workspace.ac-studio.ac-reference-theme[data-workspace-section=Dashboard] main.main#workspace-main {
+      padding-top:calc(76px + env(safe-area-inset-top,0px))!important;
+    }
+    html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .sc-board-mobile strong {color:#effbf5!important}
+    html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .sc-board-mobile>button {
+      background:transparent!important;color:#effbf5!important;border:0!important
+    }
   }
 }
