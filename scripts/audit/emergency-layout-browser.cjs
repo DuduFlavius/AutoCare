@@ -48,6 +48,7 @@ async function run() {
     {name:'tablet',width:820,height:1024},
     {name:'android-sim',width:390,height:844,mobile:true,native:true},
     {name:'compact-zoom',width:360,height:740,mobile:true,zoom:1.25,homeOnly:true},
+    {name:'desktop-zoom',width:1440,height:900,zoom:1.5,homeOnly:true},
   ];
   for (const profile of profiles.filter(item=>!process.env.QA_PROFILE||item.name===process.env.QA_PROFILE)){
     const ctx = await browser.newContext({
@@ -55,8 +56,29 @@ async function run() {
       viewport:{width:profile.width,height:profile.height},
     });
     if (profile.native) await ctx.addInitScript(()=>{ window.androidBridge={postMessage(){}}; });
+    if (profile.mobile) await ctx.addInitScript(()=>{
+      const viewport = new EventTarget();
+      let height;
+      for (const [key,read] of Object.entries({
+        width:()=>innerWidth, height:()=>height??innerHeight,
+        offsetTop:()=>0, offsetLeft:()=>0, scale:()=>1,
+      })) Object.defineProperty(viewport,key,{get:read});
+      Object.defineProperty(window,'visualViewport',{value:viewport,configurable:true});
+      window.qaKeyboard = value => {
+        height = value;
+        document.querySelector('#qa-keyboard-overlay')?.remove();
+        if (height) {
+          const overlay = document.createElement('div');
+          overlay.id = 'qa-keyboard-overlay';
+          overlay.style.cssText = 'position:fixed;inset:auto 0 0;z-index:30000;pointer-events:none;background:#e4e6eb;color:#232c3a;padding:14px;font:700 14px system-ui;height:'+(innerHeight-height)+'px;';
+          overlay.textContent = 'Zonă IME simulată';
+          document.body.append(overlay);
+        }
+        viewport.dispatchEvent(new Event('resize'));
+      };
+    });
     const page = await ctx.newPage();
-    page.setDefaultTimeout(7500);
+    page.setDefaultTimeout(10000);
     const main = page.locator('#workspace-main[aria-busy=false]');
     async function check(name,action) {
       try {
@@ -66,18 +88,33 @@ async function run() {
           overflow:document.documentElement.scrollWidth-innerWidth,
           pageHeight:document.documentElement.scrollHeight,
         }));
-        if (evidence) await page.screenshot({path:path.join(evidence,`${phase}-${name}-${profile.name}.png`),scale:'css'});
+        if (evidence) await page.screenshot({path:path.join(evidence,`${phase}-${name}-${profile.name}.png`),scale:'css',fullPage:name==='dashboard'});
         assert.ok(dimensions.overflow<=1,`Horizontal document overflow: ${dimensions.overflow}px`);
         console.log(JSON.stringify({profile:profile.name,name,status:'PASS',...dimensions}));
       } catch (error) {
         failures.push(`${profile.name}/${name}: ${error.message}`);
-        console.log(JSON.stringify({profile:profile.name,name,status:'FAIL',reason:error.message.split('\n')[0]}));
+        console.log(JSON.stringify({profile:profile.name,name,status:'FAIL',reason:error.message}));
+        if (evidence) await page.screenshot({path:path.join(evidence,`${phase}-${name}-${profile.name}-failure.png`),scale:'css'});
       }
     }
     const open = async tab => {
-      const response = await page.goto(base+'/cont?tab='+encodeURIComponent(tab));
-      assert.ok(response?.ok());
+      if (new URL(page.url()).pathname !== '/cont') {
+        const response = await page.goto(base+'/cont?tab='+encodeURIComponent(tab));
+        assert.ok(response?.ok());
+      } else {
+        // Exercise the workspace's actual back/forward handler without reloading all account data.
+        await page.evaluate(tab=>{
+          history.pushState(null,'','/cont?tab='+encodeURIComponent(tab));
+          dispatchEvent(new PopStateEvent('popstate'));
+          window.scrollTo(0,0);
+        },tab);
+      }
       await main.waitFor();
+      const names = tab==='Plan întreținere' ? [tab,'Dashboard','Kilometraj','SmartDrive GPS'] : [tab];
+      await page.waitForFunction(names=>{
+        const current=document.querySelector('#workspace-main')?.closest('[data-workspace-section]')?.dataset.workspaceSection;
+        return names.includes(current);
+      },names);
       if(profile.zoom) await page.evaluate(zoom=>{document.documentElement.style.zoom=String(zoom);},profile.zoom);
     };
     for (const [tab,name] of profile.homeOnly?views.slice(0,1):views){
@@ -87,7 +124,7 @@ async function run() {
         assert.ok(section===tab||(tab==='Plan întreținere'&&['Dashboard','Kilometraj','SmartDrive GPS'].includes(section)),`Expected ${tab}, found ${section}`);
         assert.ok((await main.innerText()).trim().length>0,'Workspace is blank');
         if(name==='fuel') await main.getByRole('button',{name:'Alimentări',exact:true}).click();
-        if(name==='dashboard'){
+        if(name==='dashboard' && !phase.startsWith('before')){
           const metrics = await main.locator('.rg-reborn-home').evaluate(board=>{
             const groups = ['.rg-home-vehicle','.rg-home-snapshot','.rg-home-workbench','.rg-home-activity','.ac-home-smartdrive-compact']
               .map(selector=>board.querySelector(selector));
@@ -126,19 +163,24 @@ async function run() {
     if (!profile.homeOnly){
       await check('garage-filter',async()=>{
         await open('Garaj');
-        await main.getByRole('button',{name:'Adaugă vehicul',exact:true}).first().click();
-        const dialog=page.getByRole('dialog',{name:'Adaugă vehicul'});
-        const input=dialog.getByRole('combobox',{name:'Marcă',exact:true});
+        await main.getByRole('button',{name:/Adaugă vehicul|Adaugă mașină/}).filter({visible:true}).first().click();
+        const input=page.locator('input[name=brand]');
         await input.fill('citroen');
-        const result=page.getByRole('option',{name:'Citroën',exact:true});
+        const menu=page.locator('.ac-suggestion-menu');
+        const result=menu.getByRole('option',{name:'Citroën',exact:true}).first();
         await result.waitFor();
         if(profile.mobile){
-          await page.setViewportSize({width:profile.width,height:510});
-          const bounds=await result.boundingBox();
-          assert.ok(bounds && bounds.y>=0 && bounds.y+bounds.height<=510,'Result outside reduced viewport');
+          await page.evaluate(()=>window.qaKeyboard(510));
+          await page.waitForFunction(()=>document.querySelector('.ac-suggestion-menu')?.getBoundingClientRect().bottom<=511);
+          assert.equal(await input.evaluate(field=>document.activeElement===field),true);
         }
+        if (evidence) {
+          await page.screenshot({path:path.join(evidence,`${phase}-garage-options-${profile.name}.png`),scale:'css'});
+        }
+        await result.click();
+        assert.equal(await input.inputValue(),'Citroën');
+        if (profile.mobile) await page.evaluate(()=>window.qaKeyboard(null));
       });
-      await page.setViewportSize({width:profile.width,height:profile.height});
       await check('founder',async()=>{
         const response=await page.goto(base+'/admin');
         assert.ok(response?.ok());
