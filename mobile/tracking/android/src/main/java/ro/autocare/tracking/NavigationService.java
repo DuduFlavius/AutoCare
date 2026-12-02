@@ -12,23 +12,25 @@ public final class NavigationService extends Service implements LocationListener
     static volatile Session session;
     static NavigationService running; // Accessed on the main thread.
     private NavigationVoice voice;
-    private String announced = "";
-    private int announcedStep = -1;
-    private int announcedDistance = Integer.MAX_VALUE;
+    private final NavigationAnnouncements announcements = new NavigationAnnouncements();
 
     static final class Session {
         final String owner;
         final String destination;
         final NavigationProgress.Step[] steps;
         final boolean english;
+        final double[] remainingByStep;
+        int arrivalFixes;
+        long lastArrivalFix;
         volatile Location lastPosition;
         int step;
-        volatile boolean muted = true;
+        volatile NavigationAnnouncements.Mode mode = NavigationAnnouncements.Mode.OFF;
 
         Session(String owner, String destination, NavigationProgress.Step[] steps, boolean english) {
             this.owner = owner;
             this.destination = destination;
             this.steps = steps;
+            this.remainingByStep = NavigationProgress.remainingByStep(steps);
             this.english = english;
         }
     }
@@ -79,11 +81,7 @@ public final class NavigationService extends Service implements LocationListener
                 voice = new NavigationVoice(this, current.english);
             } else voice.stop();
             running = this;
-            if (shown == null || !shown.destination.equals(current.destination)) {
-                announced = "";
-                announcedStep = -1;
-                announcedDistance = Integer.MAX_VALUE;
-            }
+            if (shown != current) announcements.reset();
             shown = current;
             lastMessage = "";
             locations = getSystemService(LocationManager.class);
@@ -99,50 +97,68 @@ public final class NavigationService extends Service implements LocationListener
         Session current = session;
         if (current == null || current != shown) return;
         current.lastPosition = new Location(location);
+        if (announcements.arrived()) { arrive(current); return; }
         long age = SystemClock.elapsedRealtimeNanos() - location.getElapsedRealtimeNanos();
         if (!location.hasAccuracy() || location.getAccuracy() > 50 || age < 0 || age > 8_000_000_000L) {
+            current.arrivalFixes = 0;
             if (voice != null) voice.stop();
             update(current.english ? "Waiting for accurate GPS" : "Se așteaptă un semnal GPS precis");
             return;
         }
-        NavigationProgress.Result progress = NavigationProgress.at(current.steps, current.step, location.getLatitude(), location.getLongitude());
-        if (progress.gap() > Math.max(65, location.getAccuracy() * 2)) {
+        double bearing = location.hasSpeed() && location.getSpeed() >= 2 && location.hasBearing() ? location.getBearing() : Double.NaN;
+        NavigationProgress.Result progress = NavigationProgress.at(current.steps, current.step, location.getLatitude(),
+            location.getLongitude(), bearing, current.remainingByStep);
+        if (progress.gap() > Math.max(65, location.getAccuracy() * 2) || progress.step() > current.step + 2) {
+            current.arrivalFixes = 0;
             if (voice != null) voice.stop();
             update(current.english ? "Off route. Open AutoCare to reroute." : "Ai ieșit de pe traseu. Deschide AutoCare pentru recalculare.");
             return;
         }
-        if (progress.gap() < 40) current.step = progress.step();
-        if (progress.remaining() < 35 && progress.gap() < 30) {
-            update(current.english ? "You arrived" : "Ai ajuns");
-            announce(current, "arrival:" + current.destination, current.english ? "You have arrived." : "Ai ajuns la destinație.");
-            return;
+        if (progress.gap() <= Math.min(22, location.getAccuracy() + 6))
+            current.step = progress.step();
+        boolean nearEnd = false;
+        if (location.getAccuracy() <= 25 && progress.remaining() <= 35 && progress.gap() <= 25) {
+            double[][] last = current.steps[current.steps.length - 1].coordinates();
+            double[] endpoint = last[last.length - 1];
+            float[] distanceToEnd = new float[1];
+            Location.distanceBetween(location.getLatitude(), location.getLongitude(), endpoint[1], endpoint[0], distanceToEnd);
+            nearEnd = distanceToEnd[0] <= 40;
+        }
+        long timestamp = location.getElapsedRealtimeNanos();
+        if (!nearEnd) current.arrivalFixes = 0;
+        else if (timestamp > current.lastArrivalFix) {
+            if (timestamp - current.lastArrivalFix > 6_000_000_000L) current.arrivalFixes = 0;
+            current.lastArrivalFix = timestamp;
+            if (++current.arrivalFixes >= 2) { arrive(current); return; }
         }
         String instruction = progress.next().isEmpty() ? (current.english ? "Continue to destination" : "Continuă spre destinație") : progress.next();
-        if (announcedStep != current.step) {
-            if (voice != null) voice.stop();
-            announcedStep = current.step;
-            announcedDistance = Integer.MAX_VALUE;
-        }
-        int meters = progress.untilTurn() <= 45 ? 0 : progress.untilTurn() <= 220 ? 200 : progress.untilTurn() <= 520 ? 500 : -1;
-        if (meters >= 0 && meters < announcedDistance && !progress.next().isEmpty()) {
+        if (announcements.moveToStep(current.step) && voice != null) voice.stop();
+        NavigationAnnouncements.Turn turn = announcements.advance(progress.untilTurn(), location.hasSpeed() ? location.getSpeed() : 0);
+        if (current.mode == NavigationAnnouncements.Mode.FULL && turn != null && !progress.next().isEmpty()) {
+            int meters = turn.meters();
             String sentence = meters == 0 ? instruction : (current.english ? "In " : "Peste ") + meters
                 + (current.english ? " meters, " : " de metri, ") + instruction;
-            if (announce(current, current.destination + ":" + current.step + ":" + instruction + ":" + meters, sentence)) announcedDistance = meters;
+            if (voice != null && voice.speak(sentence)) announcements.markTurn(turn);
         }
         update(instruction + " · " + (Math.round(progress.untilTurn() / 10) * 10) + " m");
     }
 
-    private boolean announce(Session current, String key, String sentence) {
-        if (current.muted || announced.equals(key) || voice == null || !voice.speak(sentence)) return false;
-        announced = key;
-        return true;
+    private void arrive(Session current) {
+        if (announcements.reachDestination() && voice != null) voice.stop();
+        update(current.english ? "You arrived" : "Ai ajuns");
+        if (announcements.canAnnounceArrival(current.mode) && voice != null &&
+            voice.speak(current.english ? "You have arrived." : "Ai ajuns la destinație.")) announcements.markArrival();
     }
 
-    boolean setAudio(Session current, boolean muted, boolean test) {
+    boolean setAudio(Session current, NavigationAnnouncements.Mode mode, boolean test, String event) {
         if (shown != current || voice == null) return false;
-        current.muted = muted;
-        if (muted) voice.stop();
-        return !test || voice.speak(current.english ? "AutoCare voice guidance is ready." : "Ghidarea vocală AutoCare este pregătită.");
+        if (mode != current.mode && mode != NavigationAnnouncements.Mode.FULL) voice.stop();
+        current.mode = mode;
+        if (test) return voice.speak(current.english ? "AutoCare voice guidance is ready." : "Ghidarea vocală AutoCare este pregătită.");
+        if ("arrival".equals(event)) arrive(current);
+        if ("reroute".equals(event) && mode != NavigationAnnouncements.Mode.OFF && !announcements.arrived())
+            voice.speak(current.english ? "Rerouting." : "Traseul se recalculează.");
+        return true;
     }
 
     private void update(String message) {

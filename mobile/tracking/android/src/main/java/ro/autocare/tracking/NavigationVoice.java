@@ -40,13 +40,14 @@ final class NavigationVoice {
         engine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             @Override public void onStart(String id) {}
             @Override public void onDone(String id) { main.post(() -> release(id)); }
+            @Override public void onStop(String id, boolean interrupted) { main.post(() -> release(id)); }
             @Override public void onError(String id) { main.post(() -> release(id)); }
         });
         ready = true;
     }
 
     boolean speak(String text) {
-        if (!ready || closed) return false;
+        if (!ready || closed || audio == null) return false;
         stop();
         int granted = focus != null ? audio.requestAudioFocus(focus)
             : audio.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);

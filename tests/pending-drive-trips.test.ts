@@ -59,3 +59,21 @@ test('a backend-confirmed trip can be recognized after reopening even if the nat
  assert.equal(wasDriveConfirmed('b',first.id,storage),false);
  assert.equal(wasDriveConfirmed('a',second.id,storage),false);
 });
+
+test('20 consecutive trip outbox saves keep one copy after retries and reopenings',()=>{
+ const storage=disk();
+ let odometer=90000;
+ for(let index=0;index<20;index++){
+  const trip={...first,id:'round-'+index,distanceMeters:2000,expectedOdometer:odometer};
+  queuePendingDrive('a',trip,storage);
+  queuePendingDrive('a',trip,storage);
+  assert.deepEqual(readPendingDrives('a',{...storage}),[trip]);
+  assert.deepEqual(readPendingDrives('b',storage),[]);
+  odometer+=2;
+  rememberDriveConfirmation('a',trip.id,storage);
+  removePendingDrive('a',trip.id,odometer,storage);
+  assert.equal(wasDriveConfirmed('a',trip.id,storage),true);
+  assert.deepEqual(readPendingDrives('a',{...storage}),[]);
+ }
+ assert.equal(odometer,90040);
+});

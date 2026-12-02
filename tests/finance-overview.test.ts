@@ -62,3 +62,18 @@ test('mobile timeline periods reconcile and never fill missing months with inven
  assert.equal(financeTimeline(rows,'2026-03-10',1).totalBani,400);
  assert.equal(financeTimeline(rows,'2026-03-10',null).totalBani,500);
 });
+
+test('fleet cost per kilometer suppresses an invalid odometer even on a vehicle with no costs', () => {
+  const input = [
+    row('a', { date: '2026-02-01', odometer: 1100, amountBani: 10000 }),
+    row('b', { date: '2026-02-01', odometer: 1000 }),
+    row('c', { vehicleId: 'other', date: '2026-01-01', odometer: 200000 }),
+    row('d', { vehicleId: 'other', date: '2026-02-01', odometer: 100 }),
+  ];
+  const fleet = financeOverview(input, '2026-04-10');
+  assert.equal(fleet.yearBani, 10000);
+  assert.equal(fleet.km, 100);
+  assert.equal(fleet.costPerKm, null);
+  const individual = financeOverview(input, '2026-04-10', 'car');
+  assert.equal(individual.costPerKm, 1);
+});

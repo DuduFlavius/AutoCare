@@ -16,23 +16,30 @@ export function summarize(
     month: `${year}-${String(i + 1).padStart(2, '0')}`,
     bani: 0,
   }));
-  const categories: Record<string, number> = {};
+  const categories = new Map<string, number>();
   for (const r of selected) {
     const m = Number(r.date!.slice(5, 7)) - 1;
     monthly[m].bani += r.amountBani;
-    categories[r.category] = (categories[r.category] || 0) + r.amountBani;
+    categories.set(r.category, (categories.get(r.category) ?? 0) + r.amountBani);
   }
   const mileage = new Map<string, number[]>();
-  for (const r of [...selected].sort((a,b)=>(a.date||'').localeCompare(b.date||'')))
-    if (r.odometer != null) {
-      const a = mileage.get(r.vehicleId) || [];
-      a.push(r.odometer);
-      mileage.set(r.vehicleId, a);
-    }
+  const ordered = [...selected].sort((a, b) => a.date!.localeCompare(b.date!) || (a.odometer ?? -1) - (b.odometer ?? -1));
+  for (const row of ordered) {
+    if (row.odometer == null) continue;
+    const readings = mileage.get(row.vehicleId) ?? [];
+    readings.push(row.odometer);
+    mileage.set(row.vehicleId, readings);
+  }
+  const withCost = new Set(selected.filter(row => row.amountBani > 0).map(row => row.vehicleId));
   let km = 0;
-  let mileageComplete=true;
-  for(const id of new Set(selected.filter(r=>r.amountBani>0).map(r=>r.vehicleId))){const values=mileage.get(id)||[];if(values.length<2||values.some((value,index)=>index>0&&value<values[index-1])||values[values.length-1]<=values[0])mileageComplete=false;}
-  for (const a of mileage.values()) if (a.length >= 2) km += Math.max(...a) - Math.min(...a);
+  let mileageComplete = true;
+  for (const vehicleId of new Set([...mileage.keys(), ...withCost])) {
+    const readings = mileage.get(vehicleId) ?? [];
+    const distance = readings.length >= 2 ? readings[readings.length - 1] - readings[0] : 0;
+    const consistent = !readings.some((value, index) => index > 0 && value < readings[index - 1]);
+    if (!consistent || (withCost.has(vehicleId) && distance <= 0)) mileageComplete = false;
+    if (consistent && distance > 0) km += distance;
+  }
   const annualBani = selected.reduce((a, r) => a + r.amountBani, 0);
   return {
     annualBani,
@@ -40,7 +47,7 @@ export function summarize(
       .filter((r) => r.date?.startsWith(month))
       .reduce((a, r) => a + r.amountBani, 0),
     monthly,
-    categories,
+    categories: Object.fromEntries(categories),
     costPerKm: mileageComplete && km > 0 ? annualBani / 100 / km : null,
     km,
   };

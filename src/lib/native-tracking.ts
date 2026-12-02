@@ -26,15 +26,17 @@ export type NativeTrip = {
   points: GPSFix[];
   lastPosition?: GPSFix;
 };
+export type NavigationAudioMode = 'off' | 'alerts' | 'full';
+type NavigationVoiceEvent = 'arrival' | 'reroute';
 type NativeNavigationStep = { coordinates: [number, number][]; meters: number; instruction: string };
 export type NativeDocumentFile = { name: string; mime: string; data: string };
 interface TrackingPlugin {
   saveDocument(input: NativeDocumentFile): Promise<{ saved: boolean }>;
   shareDocument(input: NativeDocumentFile): Promise<void>;
   navigationRequest(input:Record<string,unknown>):Promise<{data:unknown}>;
-  navigationStart(input: { ownerId: string; destination: string; english: boolean; steps: NativeNavigationStep[]; muted: boolean }): Promise<void>;
+  navigationStart(input: { ownerId: string; destination: string; english: boolean; steps: NativeNavigationStep[]; muted: boolean; mode: NavigationAudioMode }): Promise<void>;
   navigationSnapshot(input: { ownerId: string }): Promise<unknown>;
-  navigationAudio(input: { ownerId: string; muted: boolean; test: boolean }): Promise<void>;
+  navigationAudio(input: { ownerId: string; muted: boolean; mode: NavigationAudioMode; test: boolean; event?: NavigationVoiceEvent }): Promise<void>;
   navigationStop(input: { ownerId: string }): Promise<void>;
   installAndroidUpdate(input: {url: string; version: string; versionCode: number}): Promise<void>;
   recognizeDestination(input: {english: boolean}): Promise<{text: string}>;
@@ -144,8 +146,8 @@ export const nativeNavigation = {
   available: () => hasNativeTracking() && Capacitor.getPlatform() === 'android',
   async search(query:string,latitude:number,longitude:number){if(!nativeNavigation.available())throw Error('SmartDrive GPS este disponibil exclusiv în aplicația Android.');const response=await plugin.navigationRequest({kind:'search',query,latitude,longitude});return parseRoadDestinations(response.data,latitude,longitude,query);},
   async directions(start:{latitude:number;longitude:number},end:{latitude:number;longitude:number},accuracy:number){if(!nativeNavigation.available())throw Error('SmartDrive GPS este disponibil exclusiv în aplicația Android.');const response=await plugin.navigationRequest({kind:'route',start,end,accuracy});return parseDrivingRoutes(response.data);},
-  async start(ownerId: string, destination: string, english: boolean, steps: NativeNavigationStep[], muted: boolean) {
-    await plugin.navigationStart({ ownerId, destination: destination.slice(0, 200), english, steps, muted });
+  async start(ownerId: string, destination: string, english: boolean, steps: NativeNavigationStep[], mode: NavigationAudioMode) {
+    await plugin.navigationStart({ ownerId, destination: destination.slice(0, 200), english, steps, mode, muted: mode !== 'full' });
   },
   async snapshot(ownerId: string) {
     return z.object({
@@ -153,8 +155,8 @@ export const nativeNavigation = {
       position: point.extend({ heading: z.number().optional(), speed: z.number().optional() }).optional(),
     }).parse(await plugin.navigationSnapshot({ ownerId }));
   },
-  async audio(ownerId: string, muted: boolean, test = false) {
-    await plugin.navigationAudio({ownerId,muted,test});
+  async audio(ownerId: string, mode: NavigationAudioMode, test = false, event?: NavigationVoiceEvent) {
+    await plugin.navigationAudio({ ownerId, mode, muted: mode !== 'full', test, event });
   },
   async stop(ownerId: string) {
     await plugin.navigationStop({ ownerId });

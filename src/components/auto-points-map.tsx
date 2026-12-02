@@ -7,7 +7,7 @@ import { MapPin,Volume2,VolumeX,ChevronDown,X,SlidersHorizontal,ArrowLeft,MoreHo
 import { useEffect, useLayoutEffect, useMemo, useRef, useState,type ReactNode } from 'react';
 import { autoPointCategories, defaultAutoPointsArea, type AutoPoint, type MapArea } from '@/lib/auto-points';
 import { browserGPSFix, latestGPSFix, segmentMeters, type GPSFix } from '@/lib/gps-tracking';
-import { guidanceFix, initialGuidanceObservation, navigationProgress, observeGuidance, rerouteDue, routeDisplayFix, type Coordinate, type DrivingRoute } from '@/lib/road-navigation';
+import { guidanceFix, initialGuidanceObservation, navigationProgress, observeGuidance, rerouteDue, routeDisplayFix, type Coordinate, type DrivingRoute, type RouteCameraMatch } from '@/lib/road-navigation';
 import {parseSavedDestinations,rememberDestination,destinationIdentity,type SavedDestination} from '@/lib/drive-destinations';
 import {useRoadSpeed} from './use-road-speed';
 import {gpsTelemetry} from '@/lib/gps-status';
@@ -19,7 +19,7 @@ import type { RouteVariant } from '@/lib/road-map';
 import { DriveManeuverIcon } from './drive-maneuver-icon';
 import DriveRoutePreview from './drive-route-preview';
 import {driveRouting} from '@/lib/drive-routing';
-import { nativeMethodMissing, nativeNavigation } from '@/lib/native-tracking';
+import { nativeMethodMissing, nativeNavigation, type NavigationAudioMode } from '@/lib/native-tracking';
 import NearbyDrivePlaces from './nearby-drive-places';
 import DriveDestinationSearch from './drive-destination-search';
 import { getDevicePosition } from '@/lib/device-location';
@@ -56,10 +56,18 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
   const [nativePosition, setNativePosition] = useState<GPSFix | null>(null);
   const position = latestGPSFix(latestGPSFix(latestGPSFix(location.position, oneShotPosition), nativePosition),session?.position??null);
   const requestLocate=session?.locate||location.locate;
-  const [audioMode, setAudioMode] = useState<'off' | 'alerts' | 'full'>('off');
-  const muted = audioMode !== 'full';
-  const currentMute = useRef(true);
-  const [nativeVoice,setNativeVoice]=useState(false);
+  const [audioMode, setAudioMode] = useState<NavigationAudioMode>('full');
+  const currentAudio = useRef<NavigationAudioMode>('full');
+  const audioKey = 'autocare-smartdrive-audio:' + ownerId;
+  useEffect(() => {
+    let mode: NavigationAudioMode = 'full';
+    try {
+      const saved = localStorage.getItem(audioKey);
+      if (saved === 'off' || saved === 'alerts') mode = saved;
+    } catch { /* Device settings are optional. */ }
+    currentAudio.current = mode;
+    setAudioMode(mode);
+  }, [audioKey]);
   const [voiceError,setVoiceError]=useState("");
   const [details,setDetails]=useState(false);
   const [searchOpen,setSearchOpen]=useState(false);
@@ -253,10 +261,10 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
   }
   const routeStart = route?.geometry.coordinates[0];
   const destinationName = destination?.name;
-  wantsNavigation.current = navigating && !arrived;
+  wantsNavigation.current = navigating;
   useEffect(() => {
     if (!nativeNavigation.available() || preview) return;
-    if (!navigating || arrived || !route) {
+    if (!navigating || !route) {
       setBackground('idle');
       setNativePosition(null);
       void nativeNavigation.stop(ownerId).catch(() => {});
@@ -268,7 +276,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
       coordinates: step.geometry.coordinates, meters: step.distance,
       instruction: [turnText(step.maneuver, english), step.name].filter(Boolean).join(' · ').slice(0, 200),
     })));
-    void nativeNavigation.start(ownerId, destinationName || t('Navigație AutoCare', 'AutoCare navigation'), english, steps, currentMute.current)
+    void nativeNavigation.start(ownerId, destinationName || t('Navigație AutoCare', 'AutoCare navigation'), english, steps, currentAudio.current)
       .then(() => {
         if (!wantsNavigation.current) { void nativeNavigation.stop(ownerId).catch(() => {}); return; }
         if (live) { subscribed = true; setBackground('active'); }
@@ -294,7 +302,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [navigating, arrived, route, destinationName, english, ownerId, preview]);
+  }, [navigating, route, destinationName, english, ownerId, preview]);
 
   const searchPosition = position && position.accuracy <= 500 && Date.now() - position.timestamp < 20000 ? position : null;
   const anchor = guidanceAnchor.current;
@@ -332,6 +340,9 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
   }, [navigating, progress, precisePosition, position, stepIndex]);
   const lanes = progress?.next?.intersections?.find(intersection => intersection.lanes?.some(lane => lane.valid))?.lanes;
   const positionSegment = displayPosition !== precisePosition ? progress?.segmentKey : undefined;
+  const cameraMatch = useMemo<RouteCameraMatch | undefined>(() => positionSegment && route && progress
+    ? { route, index: progress.index, segment: progress.segment, coordinate: progress.coordinate }
+    : undefined, [positionSegment, route, progress]);
   const chooseNearby = (point: AutoPoint) => choose({
     latitude: point.latitude, longitude: point.longitude,
     name: point.name || (english ? autoPointCategories[point.category].english : autoPointCategories[point.category].label),
@@ -350,27 +361,33 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
   };
   const voiceText=progress?.next?[turnText(progress.next.maneuver,english),progress.next.name].filter(Boolean).join(' · '):'';
   useEffect(()=>{
-    if(nativeVoice||muted||!navigating||!progress||progress.untilTurn>300||progress.gap>45||!voiceText||!('speechSynthesis' in window))return;
+    if(androidApk||preview||audioMode!=='full'||!navigating||!progress||progress.untilTurn>300||progress.gap>45||!voiceText||!('speechSynthesis' in window))return;
     const key=progress.index+':'+voiceText;if(spoken.current===key)return;
     spoken.current=key;speak(voiceText);
 
-  },[nativeVoice,muted,navigating,progress?.index,progress?.untilTurn,progress?.gap,voiceText,english]);
-  useEffect(()=>{if((muted||!navigating)&&'speechSynthesis' in window)window.speechSynthesis.cancel();return()=>{if('speechSynthesis' in window)window.speechSynthesis.cancel()}},[muted,navigating]);
-  useEffect(()=>{
-    if(background!=='active'||!navigating){setNativeVoice(false);return;}
-    let live=true;
-    const timer=window.setTimeout(()=>{
-      void nativeNavigation.audio(ownerId,muted).then(()=>{
-        if(live){setNativeVoice(true);window.speechSynthesis?.cancel();}
-      }).catch(error=>{if(live&&!nativeMethodMissing(error)&&!muted)setVoiceError(english?'Android voice is still initializing.':'Vocea Android este în curs de inițializare.');});
-    },350);
-    return()=>{live=false;window.clearTimeout(timer);};
-  },[background,navigating,muted,ownerId,english]);
+  },[androidApk,preview,audioMode,navigating,progress?.index,progress?.untilTurn,progress?.gap,voiceText,english]);
   useEffect(() => {
-    if (!navigating || audioMode === 'off' || preview || (audioMode === 'full' && nativeVoice)) return;
-    if (arrived) speak(t('Ai ajuns la destinație.', 'You have arrived.'));
-    else if (routing && offRoute) speak(t('Se recalculează traseul.', 'Rerouting.'));
-  }, [arrived, routing, offRoute, navigating, audioMode, preview]);
+    if ((audioMode === 'off' || !navigating) && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  }, [audioMode, navigating]);
+  useEffect(() => {
+    if (!navigating || preview) return;
+    const event = arrived ? 'arrival' : routing && offRoute ? 'reroute' : undefined;
+    if (androidApk) {
+      if (background !== 'active') return;
+      let live = true;
+      const timer = window.setTimeout(() => {
+        void nativeNavigation.audio(ownerId, audioMode, false, event).then(() => {
+          if (live) setVoiceError('');
+        }).catch(() => {
+          if (live) setVoiceError(t('Vocea Android nu a putut fi configurată. Deschide setările de voce sau actualizează aplicația.', 'Android voice could not be configured. Open voice settings or update the app.'));
+        });
+      }, event ? 0 : 350);
+      return () => { live = false; window.clearTimeout(timer); };
+    }
+    if (audioMode !== 'off' && event) speak(event === 'arrival'
+      ? t('Ai ajuns la destinație.', 'You have arrived.')
+      : t('Se recalculează traseul.', 'Rerouting.'));
+  }, [arrived, routing, offRoute, navigating, audioMode, preview, androidApk, background, ownerId, english]);
   const minutes=progress?Math.ceil(progress.seconds/60):!navigating&&route?Math.ceil(route.duration/60):null;
   const remaining=navigating?progress?.distance:route?.distance;
   const eta=progress&&navigating?new Date(Date.now()+progress.seconds*1000).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'}):null;
@@ -387,7 +404,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
           initialArea={defaultAutoPointsArea} onAreaChange={setArea} onLocate={preview?undefined:requestLocate}
           locating={findingLocation||location.waiting} locationError={locationError||location.error}
           autoPoints={navigating || !searchOpen ? undefined : nearby} onAutoPoint={id => { const point = nearby.find(result => result.id === id); if (point) chooseNearby(point); }}
-          positionSegment={positionSegment} mappedRoads={roadSpeed.roads} untilTurn={progress?.untilTurn} plannedRoute={route?.geometry.coordinates} alternateRoutes={alternatives} onSelectRoute={selectRoute} destination={destination} routeStart={routeStart} onDestination={selecting?choose:undefined}/>
+          positionSegment={positionSegment} cameraMatch={cameraMatch} mappedRoads={roadSpeed.roads} untilTurn={progress?.untilTurn} plannedRoute={route?.geometry.coordinates} alternateRoutes={alternatives} onSelectRoute={selectRoute} destination={destination} routeStart={routeStart} onDestination={selecting?choose:undefined}/>
         {nativeScreen&&<>{!navigating&&<button type="button" className="rg-navigation-back" aria-label={t('Înapoi în AutoCare','Back to AutoCare')} onClick={onExit}><ArrowLeft size={20}/></button>}<details className="rg-navigation-tools"><summary aria-label={t('Meniu SmartDrive','SmartDrive menu')}><MoreHorizontal size={20}/></summary><div><button type="button" onClick={()=>onView?.('history')}><History size={17}/>{t('Istoric trasee','Trip history')}</button><button type="button" onClick={()=>onView?.('bluetooth')}><Bluetooth size={17}/>Bluetooth</button><label className="sd-speed-preference">{t('Avertizare limită de viteză','Speed limit warning')}
           <select value={roadSpeed.mode} onChange={event=>void roadSpeed.changeMode(event.target.value as typeof roadSpeed.mode)}>
             <option value="off">{t('Dezactivată','Off')}</option><option value="visual">{t('Vizuală','Visual')}</option><option value="sound">{t('Vizuală și sonoră','Visual and sound')}</option>
@@ -435,7 +452,8 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
           title={audioMode === 'off' ? t('Silențios', 'Muted') : audioMode === 'alerts' ? t('Doar alerte', 'Alerts only') : t('Ghidare vocală', 'Voice guidance')}
           onClick={() => {
             const next = audioMode === 'off' ? 'full' : audioMode === 'full' ? 'alerts' : 'off';
-            currentMute.current = next !== 'full'; setAudioMode(next); setVoiceError(''); spoken.current = '';
+            currentAudio.current = next; setAudioMode(next); setVoiceError(''); spoken.current = '';
+            if (!preview) try { localStorage.setItem(audioKey, next); } catch { /* Keep this session's selection. */ }
           }}>
           {audioMode === 'off' ? <VolumeX size={22}/> : <Volume2 size={22}/>}
           {audioMode === 'alerts' && <span aria-hidden="true">!</span>}
@@ -460,7 +478,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
       </section>
       <aside className="rg-navigation-sidebar" data-open={searchOpen||details} ref={routeCard}>
         <header><span>SMARTDRIVE</span><h2>{navigating ? t('Detalii traseu', 'Route details') : t('Unde mergem?','Where to?')}</h2><button type="button" aria-label={t('Închide panoul','Close panel')} onClick={()=>{setSearchOpen(false);setDetails(false);}}><X size={20}/></button></header>
-        {navigating&&audioMode==='full'&&background==='active'&&<button type="button" onClick={()=>void nativeNavigation.audio(ownerId,muted,true).then(()=>setVoiceError('')).catch(()=>setVoiceError(t('Vocea nu este disponibilă. Verifică motorul vocal și limba din setările Android.','Voice is unavailable. Check the speech engine and language in Android settings.')))}>{t('Testează vocea','Test voice')}</button>}
+        {navigating&&audioMode!=='off'&&background==='active'&&<button type="button" onClick={()=>void nativeNavigation.audio(ownerId,audioMode,true).then(()=>setVoiceError('')).catch(()=>setVoiceError(t('Vocea nu este disponibilă. Verifică motorul vocal și limba din setările Android.','Voice is unavailable. Check the speech engine and language in Android settings.')))}>{t('Testează vocea','Test voice')}</button>}
         {navigating&&voiceError&&<p role="status">{voiceError}</p>}
         {navigating && speed != null && speed < 5 &&<button type="button" onClick={()=>stopGuidance(true)}>{t('Schimbă destinația','Change destination')}</button>}
         {!navigating&&!destination&&lastDestination.current&&<button type="button" onClick={()=>{const point=lastDestination.current;if(point)choose(point,true);}}>{t('Reia navigația','Resume navigation')}</button>}

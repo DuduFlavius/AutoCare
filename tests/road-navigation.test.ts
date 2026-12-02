@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { navigationProgress, routeDisplayFix, type DrivingRoute, type RoadStep } from '../src/lib/road-navigation';
+import { navigationProgress, routeCameraPath, routeDisplayFix, type DrivingRoute, type RoadStep } from '../src/lib/road-navigation';
 import { findRoadDestinations } from '../src/lib/road-geocoding';
 import { parseAutoPoints } from '../src/lib/auto-points';
 
@@ -68,4 +68,25 @@ test('route matching only adjusts a close, aligned fix for display', () => {
   }
   assert.equal(routeDisplayFix(fix, {...match, index: 3}, 0), fix);
   assert.equal(routeDisplayFix(fix, {...match, gap: 14}, 0), fix);
+});
+
+
+test('camera follows an actual 90-degree corner without cutting it, drawing extra distance or bridging GPS gaps', () => {
+  const corner: DrivingRoute = {
+    ...route,
+    legs: [{ steps: [
+      step([21,45], [21.001,45], 'depart'),
+      step([21.001,45], [21.001,45.001], 'turn'),
+    ] }],
+  };
+  const from = { longitude: 21.0009, latitude: 45, accuracy: 5, speed: 9, heading: 90, timestamp: 1000 };
+  const to = { longitude: 21.001, latitude: 45.00007, accuracy: 5, speed: 9, heading: 0, timestamp: 3000 };
+  const a = { ...navigationProgress(corner, from, 0, from), route: corner };
+  const b = { ...navigationProgress(corner, to, 0, to), route: corner };
+  const path = routeCameraPath(from, to, a, b);
+  assert.deepEqual(path, [[21.0009,45],[21.001,45],[21.001,45],[21.001,45.00007]]);
+  assert.equal(routeCameraPath(from, { ...to, breakBefore: true }, a, b), null);
+  assert.equal(routeCameraPath(from, to, a, { ...b, route }), null);
+  assert.equal(routeCameraPath(from, to, a, { ...b, index: 3 }), null);
+  assert.equal(routeCameraPath({ ...from, latitude: 45.0001 }, to, a, b), null);
 });

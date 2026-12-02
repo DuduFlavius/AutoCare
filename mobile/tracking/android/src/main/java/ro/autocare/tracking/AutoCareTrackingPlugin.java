@@ -335,7 +335,7 @@ public class AutoCareTrackingPlugin extends Plugin {
                 steps[i] = new NavigationProgress.Step(points, meters, instruction);
             }
             NavigationService.Session active = new NavigationService.Session(owner, destination, steps, Boolean.TRUE.equals(call.getBoolean("english")));
-            active.muted = Boolean.TRUE.equals(call.getBoolean("muted", true));
+            active.mode = NavigationAnnouncements.Mode.from(call.getString("mode"), Boolean.TRUE.equals(call.getBoolean("muted", true)));
             if (previous != null) active.lastPosition = previous.lastPosition;
             NavigationService.session = active;
             Intent service = new Intent(getContext(), NavigationService.class);
@@ -375,7 +375,9 @@ public class AutoCareTrackingPlugin extends Plugin {
                 call.reject("Pornește navigația pentru a testa vocea.");
                 return;
             }
-            if (!service.setAudio(active, Boolean.TRUE.equals(call.getBoolean("muted")), Boolean.TRUE.equals(call.getBoolean("test")))) {
+            NavigationAnnouncements.Mode mode = NavigationAnnouncements.Mode.from(
+                call.getString("mode"), Boolean.TRUE.equals(call.getBoolean("muted", true)));
+            if (!service.setAudio(active, mode, Boolean.TRUE.equals(call.getBoolean("test")), call.getString("event"))) {
                 call.reject("Vocea nu este disponibilă. Verifică limba și motorul vocal în setările Android.");
                 return;
             }

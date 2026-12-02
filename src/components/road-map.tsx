@@ -10,6 +10,7 @@ import {drivingBearing,drivingView,drivingInsets,cameraSettlingTime} from '@/lib
 import {defaultMapLight,mapIsDay,readMapLight,type MapLightSettings} from '@/lib/smartdrive-light';
 import {matchRecordedRoadLink} from '@/lib/recorded-road-match';
 import {segmentMeters} from '@/lib/gps-tracking';
+import {routeCameraPath, type RouteCameraMatch} from '@/lib/road-navigation';
 import {measuredTransition,interpolateFix,interpolateAngle,cameraTurnProgress,prepareRoadInterpolation} from '@/lib/gps-animation';
 import type { GPSFix } from '@/lib/gps-tracking';
 import { alternateRouteGeometry, roadMapStyle, plannedRouteBounds, visualTrackGeometry, streetOnlyStyle, tripBounds, type RouteVariant } from '@/lib/road-map';
@@ -40,8 +41,10 @@ export default function RoadMapView({
   onDestination,
   untilTurn,
   positionSegment,
+  cameraMatch,
 }: {
   positionSegment?: string;
+  cameraMatch?: RouteCameraMatch;
   untilTurn?: number;
   points: GPSFix[];
   mappedRoads?: readonly SpeedRoad[];
@@ -312,6 +315,7 @@ export default function RoadMapView({
       map.current = null;
     };
   }, [english, history, opened]);
+  const priorRouteMatch = useRef<RouteCameraMatch | undefined>(undefined);
   const previousPositionSegment = useRef<string | undefined>(undefined);
   const turnDistance = useRef(untilTurn);
   turnDistance.current = untilTurn;
@@ -349,6 +353,8 @@ export default function RoadMapView({
     const previousFix=cameraPosition.current;
     const aligned = positionSegment !== undefined && positionSegment === previousPositionSegment.current;
     previousPositionSegment.current = positionSegment;
+    const previousMatch = priorRouteMatch.current;
+    priorRouteMatch.current = cameraMatch;
     const initialHeading=(!alreadyTracking||!previousFix)&&p.speed!=null&&p.speed>=1.5&&p.heading!=null&&Number.isFinite(p.heading)&&p.heading>=0&&p.heading<360;
     const bearing=active?(initialHeading?p.heading!:drivingBearing(previousFix,p,cameraBearing.current)):0;
     cameraPosition.current=p;cameraBearing.current=bearing;
@@ -378,8 +384,9 @@ export default function RoadMapView({
       Math.abs(padding.top-initialTop)+Math.abs(padding.bottom-initialBottom)>1;
     const travel=segmentMeters(from,target);
     const positionDuration=travel>.04?(duration||(!reducedMotion&&previousFix?.timestamp===p.timestamp?400:0)):0;
-    const path=active&&positionDuration&&previousFix&&latestRoads.current?.length
-      ? matchRecordedRoadLink({...from,timestamp:previousFix.timestamp},target,latestRoads.current)
+    const path = active && positionDuration && previousFix
+      ? routeCameraPath({...from, timestamp: previousFix.timestamp}, target, previousMatch, cameraMatch)
+        ?? (latestRoads.current?.length ? matchRecordedRoadLink({...from,timestamp:previousFix.timestamp},target,latestRoads.current) : null)
       : null;
     const sampleRoad=path&&path.length>1?prepareRoadInterpolation(path):null;
     const cameraDuration=cameraSettlingTime(positionDuration,angle,lensChanged,reducedMotion);
@@ -422,7 +429,7 @@ export default function RoadMapView({
     animationFrame.current=window.requestAnimationFrame(draw);
     updateRoadPositionMarker(marker.current?.getElement(),active,p,latest.current);
     marker.current?.getElement().style.setProperty('--gps-bearing','0deg');
-      }, [position, english, history, active, loading, perspective, cameraRevision, positionSegment, effective, visible]);
+      }, [position, english, history, active, loading, perspective, cameraRevision, positionSegment, cameraMatch, effective, visible]);
   useEffect(() => {
     if(!visible||loading||contextLost.current||trackUpdate.current!==null)return;
     trackUpdate.current=window.setTimeout(()=>{

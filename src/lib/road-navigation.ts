@@ -86,6 +86,43 @@ export function navigationProgress(route: DrivingRoute, position: Coordinate, fr
   };
 }
 
+export type RouteCameraMatch = { route: DrivingRoute; index: number; segment: number; coordinate: Coordinate };
+
+/** A short, forward path between two trusted matches, for drawing the marker only. */
+export function routeCameraPath(from: GPSFix, to: GPSFix, previous: RouteCameraMatch | undefined, next: RouteCameraMatch | undefined) {
+  if (!previous || !next || previous.route !== next.route || to.breakBefore ||
+      to.timestamp <= from.timestamp || to.timestamp - from.timestamp > 5000 ||
+      segmentMeters(from, previous.coordinate) > 3 || segmentMeters(to, next.coordinate) > 3 ||
+      next.index < previous.index || next.index > previous.index + 1 ||
+      (next.index === previous.index && next.segment <= previous.segment)) return null;
+  const indexed = routeIndices.get(next.route);
+  const first = indexed?.[previous.index]?.segments;
+  const last = indexed?.[next.index]?.segments;
+  if (!first?.[previous.segment] || !last?.[next.segment]) return null;
+
+  const middle = next.index === previous.index
+    ? first.slice(previous.segment, next.segment).map(segment => segment.end)
+    : [...first.slice(previous.segment).map(segment => segment.end),
+       last[0].start, ...last.slice(0, next.segment).map(segment => segment.end)];
+  if (middle.length > 24) return null;
+  if (next.index !== previous.index) {
+    const [lon,lat] = first.at(-1)!.end;
+    const [nextLon,nextLat] = last[0].start;
+    if (segmentMeters({ longitude: lon, latitude: lat }, { longitude: nextLon, latitude: nextLat }) > 3) return null;
+  }
+
+  const path = [[from.longitude, from.latitude], ...middle, [to.longitude, to.latitude]];
+  let length = 0;
+  for (let i = 1; i < path.length; i++) {
+    const [lon, lat] = path[i - 1];
+    const [nextLon, nextLat] = path[i];
+    length += segmentMeters({ longitude: lon, latitude: lat }, { longitude: nextLon, latitude: nextLat });
+  }
+  const direct = segmentMeters(from, to);
+  const speed = Math.max(from.speed ?? 0, to.speed ?? 0);
+  return length <= Math.min(150, direct * 1.8 + 5, speed * (to.timestamp - from.timestamp) / 1000 * 1.7 + 12) ? path : null;
+}
+
 export function guidanceFix(fix: GPSFix | null, now: number): fix is GPSFix {
   return !!fix && Number.isFinite(fix.timestamp) && fix.timestamp <= now + 1500 && now - fix.timestamp <= 8000 &&
     Number.isFinite(fix.accuracy) && fix.accuracy > 0 && fix.accuracy <= 50 &&
