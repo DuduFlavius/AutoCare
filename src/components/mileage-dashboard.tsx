@@ -111,7 +111,7 @@ export default function MileageDashboard({cars,primaryId,timezone,preview,onUpda
       <div className="rg-mileage-command-actions">
         <Gauge aria-hidden="true" size={40}/>
         <InlineMileageEditor key={car.id} vehicleId={car.id} currentKm={car.odometer} preview={preview} onSaved={refresh} triggerLabel={t('Actualizează kilometraj','Update mileage')}/>
-        <button type="button" disabled={invalid} onClick={()=>setPdf({url:url+'?'+new URLSearchParams({format:'pdf',language:en?'en':'ro',...(start&&{from:start}),...(end&&{to:end})}),name:t('Raport kilometraj','Mileage report'),mime:'application/pdf',nativeShare:true,downloadName:'autocare-kilometraj.pdf'})}><Download size={17}/>{t('Exportă raport PDF','Export PDF report')}</button>
+        <button type="button" className="rg-mileage-export" aria-label={t('Exportă raport PDF','Export PDF report')} disabled={invalid} onClick={()=>setPdf({url:url+'?'+new URLSearchParams({format:'pdf',language:en?'en':'ro',...(start&&{from:start}),...(end&&{to:end})}),name:t('Raport kilometraj','Mileage report'),mime:'application/pdf',nativeShare:true,downloadName:'autocare-kilometraj.pdf'})}><Download size={17}/><span>{t('Exportă raport PDF','Export PDF report')}</span></button>
       </div>
     </header>
     <div className="rg-mileage-navigation">

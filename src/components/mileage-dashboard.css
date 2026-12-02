@@ -30,7 +30,7 @@
 .rg-mileage-command > div { min-width:0;display:grid;justify-items:start;gap:6px; }
 .rg-mileage-command .ac-filter-select { width:min(270px,100%); color:var(--color-text); }
 .rg-mileage-odometer-label { font-size:.8rem;margin-block-start:5px; }
-.rg-mileage-odometer {font-size:clamp(1.75rem,5vw,3.8rem);line-height:1.04;letter-spacing:-.05em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+.rg-mileage-command strong.rg-mileage-odometer {color:var(--color-on-primary,#fff)!important;font-size:clamp(1.75rem,5vw,3.8rem);line-height:1.04;letter-spacing:-.05em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
 .rg-mileage-command small {display:flex;align-items:center;gap:5px;font-size:.74rem; }
 .rg-mileage-command .rg-mileage-command-actions { justify-items:end; }
 .rg-mileage-command-actions > svg {opacity:.72;}
@@ -62,7 +62,8 @@
 @media(max-width:460px){
   .rg-mileage-command {grid-template-columns:minmax(0,1fr);}
   .rg-mileage-command .rg-mileage-command-actions {display:flex;flex-wrap:wrap;align-items:center;}
-  .rg-mileage-command-actions > svg {display:none;}
+  .rg-mileage-command-actions > svg,.rg-mileage-export span {display:none;}
+  .rg-mileage-command-actions .rg-mileage-export {min-width:44px;}
   .rg-mileage-tabs button {padding-inline:7px;}
   .rg-mileage-metrics dt svg {display:none;}
 }
