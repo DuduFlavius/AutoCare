@@ -11,29 +11,28 @@ const base='http://127.0.0.1:3038';
  const artifacts=await mkdtemp(join(tmpdir(),'autocare-chart-layout-'));
  const browser=await chromium.launch({executablePath:process.env.AUTOCARE_BROWSER_EXECUTABLE,args:['--disable-dev-shm-usage']});
  try {
-  for(const [width,height,mobile,native] of [[1440,900,false,false],[390,740,true,false],[320,640,true,false],[740,390,true,false],[390,740,true,true],[320,640,true,true],[740,390,true,true]]){
-   const context=await browser.newContext({...mobile?devices['Pixel 7']:{},viewport:{width,height},acceptDownloads:true});
-   const req=context.request,headers={Origin:base,'x-real-ip':'198.51.100.'+(width%79+20)};
-   const post = async (path, data) => {
-    const response = await req.post(base + path, { headers, data });
+  const fixture = await browser.newContext();
+  const post = async (path, data) => {
+    const response = await fixture.request.post(base + path, { headers:{Origin:base}, data });
     assert.ok(response.ok(), response.status() + ' ' + await response.text());
     return response.json();
-   };
-   await post('/api/auth/sign-in/email',{email:'alpha@example.invalid',password:process.env.QA_FIXTURE_PASSWORD});
-   const car=await post('/api/v1/vehicles',{brand:'Citroën',model:'C5',plate:'TM'+width+(native?'AP':'QA'),year:2021,fuel:'Diesel',odometer:86000});
-   const day=(offset)=>new Date(Date.now()+offset*86400000).toISOString().slice(0,10);
-   for(const [i,n] of [86505,87820,90010].entries())await post('/api/v1/smartdrive/vehicles/'+car.id+'/readings',{date:day(i-4),odometer:n,notes:'Fixture'});
-   await post('/api/v1/records',{kind:'expense',category:'Combustibil',title:'Alimentare test',vehicleId:car.id,date:day(-2),amountBani:48000});
+  };
+  await post('/api/auth/sign-in/email',{email:'alpha@example.invalid',password:process.env.QA_FIXTURE_PASSWORD});
+  const car=await post('/api/v1/vehicles',{brand:'Citroën',model:'C5',plate:'TM426QA',year:2021,fuel:'Diesel',odometer:86000});
+  const day=(offset)=>new Date(Date.now()+offset*86400000).toISOString().slice(0,10);
+  for(const [i,n] of [86505,87820,90010].entries())
+    await post('/api/v1/smartdrive/vehicles/'+car.id+'/readings',{date:day(i-4),odometer:n,notes:'Fixture'});
+  await post('/api/v1/records',{kind:'expense',category:'Combustibil',title:'Alimentare test',vehicleId:car.id,date:day(-2),amountBani:48000});
+  const storageState=await fixture.storageState();
+  await fixture.close();
+
+  for(const [width,height,mobile,native] of [[1440,900,false,false],[390,740,true,false],[320,640,true,false],[740,390,true,false],[390,740,true,true],[320,640,true,true],[740,390,true,true]]){
+   const context=await browser.newContext({...mobile?devices['Pixel 7']:{},viewport:{width,height},storageState});
    if(native)await context.addInitScript(()=>{window.androidBridge={postMessage(){}};});
    const page=await context.newPage();
    await page.goto(base+'/cont?tab=Kilometraj');
    const plot=page.locator('.ac-mileage-plot');
    await plot.waitFor();
-   const combo=page.locator('.ac-mileage-header-actions').getByRole('combobox',{name:'Vehicul'});
-   if(width!==1440){
-     await combo.click();
-     await page.locator('.ac-filter-select-menu').getByRole('option',{name:new RegExp('TM'+width+(native?'AP':'QA'))}).click();
-   }
    await page.waitForFunction(()=>document.querySelector('.ac-mileage-plot')?.querySelectorAll('button').length>=3);
    const audit=await plot.evaluate(plot=>{
     const rect=node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
@@ -59,6 +58,11 @@ const base='http://127.0.0.1:3038';
    assert.equal(await filter.evaluate(e=>{const r=e.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===e;}),true);
    await filter.fill(day(-4));
    assert.equal(await page.locator('.ac-mileage-table tbody tr').count(),1);
+   const archive = page.locator('.ac-mileage-archive');
+   if (!await archive.evaluate(element=>element.open)) await archive.locator('summary').click();
+   const legacyChart = archive.locator('.ac-mileage-chart.rg-chart-surface svg');
+   await legacyChart.waitFor();
+   assert.ok(await legacyChart.evaluate(element=>element.getBoundingClientRect().bottom<=element.parentElement.getBoundingClientRect().bottom));
    await page.goto(base+'/cont?tab=Cheltuieli');
    await page.getByRole('button',{name:'Evoluție',exact:true}).click();
    for(const selector of ['.ac-step-plot','.ac-finance-plot']){
