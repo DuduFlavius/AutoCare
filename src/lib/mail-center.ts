@@ -1,3 +1,4 @@
+import { mailLanguageModes, renderStudioEmail } from './mail-delivery-language';
 import {supportAppDestination} from './app-links';
 import { studioStyles } from './mail-studio-templates';
 import {accountPreferences} from './account-preferences';
@@ -18,7 +19,6 @@ import { AppError, assertActiveAccount, profile } from './service';
 import {
   emailTemplates,
   templateCategory,
-  renderEmail,
   appLink,
   type EmailTemplate,
   type EmailContent,
@@ -84,6 +84,7 @@ const inputSchema = z
     templateLabel:z.string().trim().max(100).optional(),
     categoryLabel:z.string().trim().max(100).optional(),
     englishContent:englishMailSchema.optional(),
+    languageMode:z.enum(mailLanguageModes).optional(),
     design:studioDesignSchema.optional(),
     template: z.enum(templateIds),
     category: z.enum(['transactional', 'promotional']),
@@ -247,6 +248,8 @@ export async function previewMail(uid: string, input: unknown) {
   const data = z
     .object({
       language:z.enum(['ro','en']).optional(),
+      languageMode:z.enum(mailLanguageModes).optional(),
+      englishContent:englishMailSchema.optional(),
       template: z.enum(templateIds),
       name: z.string().max(100).optional(),
       subject: z.string().max(180).optional(),
@@ -260,7 +263,7 @@ export async function previewMail(uid: string, input: unknown) {
     .strict()
     .parse(input);
   try {
-    return renderEmail(data.template, {...data,language:data.language??await userLanguage(uid)});
+    return renderStudioEmail(data.template, {...data,language:data.language??await userLanguage(uid)},data.languageMode,data.englishContent);
   } catch {
     throw new AppError(400, 'Linkul CTA trebuie să fie o adresă din AutoCare.');
   }
@@ -304,6 +307,8 @@ export async function saveCampaign(uid: string, input: unknown) {
   if (templateCategory(data.template) === 'promotional' && data.category !== 'promotional')
     throw new AppError(400, 'Șablonul promoțional necesită categoria promoțională.');
   if (!!data.segment === !!data.recipients.length) throw new AppError(400,'Alege un segment sau selectează destinatari individual.');
+  if ((data.languageMode === 'both' || data.languageMode === 'en') && !data.englishContent)
+    throw new AppError(400, 'Completează subiectul și mesajul în engleză.');
   const fingerprint = createHash('sha256').update(JSON.stringify(data)).digest('hex');
   return db().transaction(async (tx) => {
     await tx.select().from(s.user).where(eq(s.user.id, uid)).for('update');
@@ -341,7 +346,7 @@ export async function saveCampaign(uid: string, input: unknown) {
     });
     if(data.design)await tx.insert(s.settings).values({key:'mail-design:'+data.id,value:data.design});
     if(data.englishContent)await tx.insert(s.settings).values({key:'mail-english:'+data.id,value:data.englishContent});
-    await tx.insert(s.settings).values({ key: 'mail-kind:' + data.id, value: { label: data.communicationType,templateLabel:data.templateLabel,categoryLabel:data.categoryLabel } });
+    await tx.insert(s.settings).values({ key: 'mail-kind:' + data.id, value: { label: data.communicationType,templateLabel:data.templateLabel,categoryLabel:data.categoryLabel,languageMode:data.languageMode } });
     for (let index=0; index<audience.length; index+=250) await tx.insert(s.mailDeliveries).values(
       audience.slice(index,index+250).map((userId) => ({
         id: crypto.randomUUID(),
@@ -365,6 +370,12 @@ async function campaignDesign(id:string) {
   const design=studioDesignSchema.safeParse(row?.value);
   return design.success?design.data:undefined;
 }
+async function campaignLanguageMode(id:string) {
+  const row=(await db().select({value:s.settings.value}).from(s.settings).where(eq(s.settings.key,'mail-kind:'+id)))[0];
+  const parsed=z.object({languageMode:z.enum(mailLanguageModes).optional()}).safeParse(row?.value);
+  return parsed.data?.languageMode ?? 'account';
+}
+
 export async function campaignDetail(uid: string, id: string) {
   await requireMailStaff(uid);
   const campaign = (await db().select().from(s.mailCampaigns).where(eq(s.mailCampaigns.id, id)))[0];
@@ -384,7 +395,7 @@ export async function campaignDetail(uid: string, id: string) {
     .where(eq(s.mailDeliveries.campaignId, id))
     .limit(100);
   const kind = (await db().select().from(s.settings).where(eq(s.settings.key, 'mail-kind:' + id)))[0]?.value as { label?: string;templateLabel?:string;categoryLabel?:string } | undefined;
-  return { campaign, deliveries, englishContent:await campaignEnglish(id), design:await campaignDesign(id), communicationType: kind?.label || 'Informare cont',templateLabel:kind?.templateLabel||'',categoryLabel:kind?.categoryLabel||'' };
+  return { campaign, deliveries, languageMode: await campaignLanguageMode(id), englishContent:await campaignEnglish(id), design:await campaignDesign(id), communicationType: kind?.label || 'Informare cont',templateLabel:kind?.templateLabel||'',categoryLabel:kind?.categoryLabel||'' };
 }
 export type MailTransport = (to: string, content: EmailContent, id: string) => Promise<string>;
 async function lifecycleEventStillValid(userId: string, template: string, context: typeof s.mailDeliveries.$inferSelect.context) {
@@ -457,6 +468,9 @@ export async function deliverCampaign(
       ),
     )
     .limit(2);
+  const [deliveryLanguage,english] = campaign.source === 'manual'
+    ? await Promise.all([campaignLanguageMode(id),campaignEnglish(id)])
+    : ['account' as const,null];
   let accepted = 0;
   await Promise.all(
     candidates.map(async (candidate) => {
@@ -493,8 +507,8 @@ export async function deliverCampaign(
           .update(s.mailDeliveries)
           .set({ recipientEmail: user.email })
           .where(eq(s.mailDeliveries.id, candidate.id));
-        const language=await userLanguage(candidate.userId);
-        const english=language==='en'?await campaignEnglish(campaign.id):null;
+        const language=deliveryLanguage==='en' ? 'en' : deliveryLanguage==='ro'||deliveryLanguage==='both' ? 'ro' : await userLanguage(candidate.userId);
+
         const report = campaign.template === 'monthly_report' && candidate.context.month
           ? await monthlyVehicleReport(candidate.userId, candidate.context.month, language, now) : null;
         if (campaign.template === 'monthly_report' && !report) {
@@ -502,7 +516,7 @@ export async function deliverCampaign(
             .where(eq(s.mailDeliveries.id,candidate.id));
           return;
         }
-        const content = renderEmail(campaign.template as EmailTemplate, {
+        const content = renderStudioEmail(campaign.template as EmailTemplate, {
           name: user.name,
           language,
           subject: campaign.subject,
@@ -511,7 +525,6 @@ export async function deliverCampaign(
           ctaPath: campaign.ctaPath,
           promotional: campaign.category === 'promotional',
           design,
-          ...(english??{}),
           ...(report ?? {}),
           ...(campaign.template==='welcome' ? {links:[
             {label:language==='en'?'Get started with AutoCare':'Descoperă AutoCare',path:language==='en'?'/en/how-it-works':'/cum-functioneaza'},
@@ -528,7 +541,7 @@ export async function deliverCampaign(
             ...(release.proof?.android ? [{ label:language==='en'?'Update the app':'Actualizează aplicația',path:language==='en'?'/en/download':'/descarca' }] : []),
           ] } : {}),
           ...(campaign.category === 'promotional' ? { unsubscribeUrl: unsubscribeLink(candidate.userId, user.email, language === 'en') } : {}),
-        });
+        },deliveryLanguage,english);
         const providerId = await transport(user.email, content, candidate.id);
         await db()
           .update(s.mailDeliveries)

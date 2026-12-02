@@ -647,3 +647,25 @@ test('Mail Studio refuses external campaign delivery on Vercel Preview', async()
     if(original===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=original;
   }
 });
+
+test('founder can send one bilingual message with the same preview and stored delivery mode',async()=>{
+ const englishContent={subject:'Workshop update',message:'English workshop message for our test account.',ctaLabel:'Open your garage'};
+ const draft=input({languageMode:'both', subject:'Noutăți de la atelier',message:'Mesaj de atelier pentru contul de test.',englishContent});
+ await center.saveCampaign(founder,draft);
+ assert.equal((await center.campaignDetail(founder,draft.id)).languageMode,'both');
+ const preview=await center.previewMail(founder,{template:draft.template,languageMode:'both',subject:draft.subject,message:draft.message,ctaLabel:draft.ctaLabel,ctaPath:draft.ctaPath,englishContent});
+ assert.match(preview.text,/Mesaj de atelier/);
+ assert.match(preview.text,/English workshop message/);
+ assert.match(preview.html,/section lang="en"/);
+ assert.equal((preview.html.match(/<html\b/g)??[]).length,1);
+ let calls=0;
+ await center.deliverCampaign(draft.id,async(_to,mail)=>{
+  calls++;
+  assert.equal(mail.subject,preview.subject);
+  assert.match(mail.text,/Mesaj de atelier/);
+  assert.match(mail.text,/English workshop message/);
+  return 'bilingual-test-provider';
+ });
+ assert.equal(calls,1);
+ await assert.rejects(()=>center.saveCampaign(founder,input({languageMode:'both'})),/în engleză/);
+});

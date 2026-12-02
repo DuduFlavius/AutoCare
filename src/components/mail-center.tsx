@@ -15,6 +15,7 @@ import MailRichText from './mail-rich-text';
 import {MailPresetField} from './mail-preset-field';
 import {mailTopic,mailTopics} from '@/lib/mail-topics';
 import { MailSubjectPicker } from './mail-subject-picker';
+import type { MailLanguageMode } from '@/lib/mail-delivery-language';
 import type { MailSubject } from '@/lib/mail-subjects';
 import {signatureTemplateMetadata} from '@/lib/mail-signature-templates';
 import {studioStyles,studioVisuals,type StudioStyle} from '@/lib/mail-studio-templates';
@@ -83,8 +84,11 @@ export default function MailCenter() {
   const locale=useApplicationLocale();
   const en=locale==='en-GB', t=(ro:string,english:string)=>en?english:ro;
   const [englishSubject,setEnglishSubject]=useState(''),[englishMessage,setEnglishMessage]=useState(''),[englishCta,setEnglishCta]=useState('');
+  const [languageMode,setLanguageMode]=useState<MailLanguageMode>('account');
+  const [templateQuery,setTemplateQuery]=useState('');
   const [previewLanguage,setPreviewLanguage]=useState<'ro'|'en'>(en?'en':'ro');
-  const englishContent=englishSubject.trim()||englishMessage.trim()?{subject:englishSubject,message:englishMessage,ctaLabel:englishCta||'Open AutoCare'}:undefined;
+  const englishReady=englishSubject.trim().length>=3&&englishMessage.trim().length>=10;
+  const englishContent=englishReady?{subject:englishSubject,message:englishMessage,ctaLabel:englishCta||'Open AutoCare'}:undefined;
   const [theme,setTheme]=useState<'light'|'dark'>('light');
   const [style,setStyle]=useState<StudioStyle>('signature');
   const [preheader,setPreheader]=useState('');
@@ -109,7 +113,7 @@ export default function MailCenter() {
   const [libraryName, setLibraryName] = useState('');
   const [templateLabel,setTemplateLabel]=useState(''),[categoryLabel,setCategoryLabel]=useState('');
   const [communicationType, setCommunicationType] = useState('Informare cont');
-  const [section, setSection] = useState<StudioSection>('overview');
+  const [section, setSection] = useState<StudioSection>('compose');
   const [gmailStatus, setGmailStatus] = useState<GmailStatus|null>(null);
   const [data, setData] = useState<Overview | null>(null),
     [template, setTemplate] = useState<EmailTemplate>('administrative');
@@ -174,7 +178,9 @@ export default function MailCenter() {
     setCommunicationType(topic?.ro??'Comunicare generală');setCategoryLabel(topic?.ro??'');setTemplateLabel(t.label);
     const preset=signatureTemplateMetadata(id);
     setStyle(defaultStudioStyle(id));setPreheader(preset?.roPreheader??t.body.slice(0,130));setEnglishPreheader(preset?.enPreheader??englishEmailCopy[id]?.body.slice(0,130)??'');setFormatted(false);
-    setEnglishSubject('');setEnglishMessage('');setEnglishCta('');
+    const translation=englishEmailCopy[id];
+    setEnglishSubject(translation?.subject??(translation?'AutoCare — '+translation.title:''));
+    setEnglishMessage(translation?.body??'');setEnglishCta(translation?.cta??'');
     setSubject(t.subject);
     setMessage(t.body);
     setCtaLabel(t.cta);
@@ -224,13 +230,14 @@ export default function MailCenter() {
   const selectedRecipients = saved ? recipients : recipients.filter(id => audienceUsers.some(user => user.id === id && !user.reason));
   const selectedCount = segment ? segmentCount ?? 0 : selectedRecipients.length;
   const hasAudience = selectedCount > 0;
-  const messageReady = subject.trim().length >= 3 && message.trim().length >= 10;
+  const needsEnglish = languageMode==='en'||languageMode==='both';
+  const messageReady = subject.trim().length >= 3 && message.trim().length >= 10 && (!needsEnglish||englishReady);
   const audienceView = section === 'audiences' || section === 'compose' && step === 1;
   const visibleUsers = relevantResults(audienceUsers.filter(user=>!selectedOnly||selectedRecipients.includes(user.id)),
     search,user=>[user.name,user.email]);
   const selectableUsers = visibleUsers.filter(user => !user.reason && !selectedRecipients.includes(user.id));
   const draft = {id:draftId,template,category,communicationType,templateLabel,categoryLabel,subject,message,ctaLabel,ctaPath,design,
-    ...(segment?{segment}:{recipients:selectedRecipients}),englishContent};
+    ...(segment?{segment}:{recipients:selectedRecipients}),englishContent,...(languageMode==='account'?{}:{languageMode})};
   const canDraft = !busy && !security && hasAudience && messageReady;
   const selectedName = data?.users.find((u) => u.id === selectedRecipients[0])?.name || 'prietene';
   useEffect(()=>{
@@ -238,10 +245,8 @@ export default function MailCenter() {
     const controller=new AbortController();
     const timeout=setTimeout(()=>{
       void api('/preview','POST',{
-        language:previewLanguage,template,
-        subject:previewLanguage==='en'&&englishSubject.trim()?englishSubject:subject,
-        message:previewLanguage==='en'&&englishMessage.trim()?englishMessage:message,
-        ctaLabel:previewLanguage==='en'&&englishCta.trim()?englishCta:ctaLabel,
+        language:previewLanguage,languageMode,template,subject,message,ctaLabel,
+        ...(englishReady?{englishContent:{subject:englishSubject,message:englishMessage,ctaLabel:englishCta||'Open AutoCare'}}:{}),
         ctaPath,name:selectedName,promotional:category==='promotional',
         design:{style,preheader,englishPreheader,formatted},previewTheme:theme,
       },controller.signal).then((content:EmailContent)=>{
@@ -249,7 +254,7 @@ export default function MailCenter() {
       }).catch((e:Error)=>{if(!controller.signal.aborted)setPreviewError(e.message);});
     },275);
     return ()=>{clearTimeout(timeout);controller.abort();};
-  },[section,step,previewLanguage,template,subject,message,ctaLabel,ctaPath,selectedName,category,
+  },[section,step,previewLanguage,languageMode,englishReady,template,subject,message,ctaLabel,ctaPath,selectedName,category,
     style,preheader,englishPreheader,formatted,theme,englishSubject,englishMessage,englishCta]);
   if (!data)
     return (
@@ -272,10 +277,22 @@ export default function MailCenter() {
       (!historyEnd || new Date(campaign.createdAt).toLocaleDateString('en-CA') <= historyEnd);
   });
 
-  const gallery = <EmailGallery language={en?'en':'ro'} disabled={busy} onChoose={chooseFromGallery} entries={[
+  const templateEntries = [
     ...Object.entries(data.templates).map(([id,entry])=>({id,template:id as EmailTemplate,label:entry.label,subject:entry.subject,message:entry.body,ctaLabel:entry.cta,ctaPath:entry.path,category:templateCategory(id as EmailTemplate)})),
     ...data.library.filter(item=>item.kind==='template'),
-  ]}/>;
+  ];
+  const quickTemplates = [
+    ['app_update','Actualizare','App update'],['maintenance_notice','Mentenanță','Maintenance'],
+    ['operation_restore_check','Serviciu restabilit','Service restored'],['newsletter_editorial','Newsletter','Newsletter'],
+    ['support_details','Suport','Support'],['billing_plan_confirm','Premium','Premium'],
+  ] as const;
+  const quickResults=relevantResults(templateEntries,templateQuery,item=>[item.label,item.subject,englishEmailCopy[item.template]?.title]).slice(0,8);
+  const gallery = <EmailGallery language={en?'en':'ro'} disabled={busy} onChoose={chooseFromGallery} entries={templateEntries}/>;
+  const languageOptions = [
+    ['account','Limba destinatarului','Recipient language'],['ro','Română','Romanian'],
+    ['en','Engleză','English'],['both','Română + engleză','Romanian + English'],
+  ] as const;
+  const deliveryLabel=languageOptions.find(([value])=>value===languageMode)!;
   function copyForNewAudience() {
     setDraftId(crypto.randomUUID());
     setSaved(false);
@@ -291,7 +308,7 @@ export default function MailCenter() {
     <div className="mail-center mail-studio">
       <header className="studio-masthead">
         <div className="studio-brand"><span className="studio-brand-mark"><Mail size={24}/></span><div><h2>Mail Studio</h2><p>{t('Comunicări AutoCare','AutoCare communications')}</p></div></div>
-        <button type="button" className="studio-primary" disabled={busy} onClick={()=>{choose('administrative');setSuggestedSubject(null);setRecipients([]);setSegment('');setSearch('');setSelectedOnly(false);setDetail(null);setSection('compose');setStep(0);}}>
+        <button type="button" className="studio-primary" disabled={busy} onClick={()=>{choose('administrative');setSuggestedSubject(null);setTemplateQuery('');setLanguageMode('account');setRecipients([]);setSegment('');setSearch('');setSelectedOnly(false);setDetail(null);setSection('compose');setStep(0);}}>
           <Plus size={17}/>{t('Ciornă nouă','New draft')}
         </button>
       </header>
@@ -347,6 +364,19 @@ export default function MailCenter() {
         {steps.map(([ro,english],index)=><li key={ro}><button type="button" aria-current={step===index?'step':undefined} disabled={busy || index>=2 && !hasAudience || index===3 && !messageReady} onClick={()=>setStep(index)}><span>{step>index?<CircleCheck size={15}/>:index+1}</span>{t(ro,english)}</button></li>)}
       </ol>}
       {section==='compose'&&step===0&&<section className="studio-surface studio-quick-templates">
+        <header className="studio-section-heading"><div><h2>{t('Pornește de la un model','Start from a template')}</h2>
+          <p>{t('Alege un model și treci direct la destinatari.','Choose a template and go straight to recipients.')}</p></div></header>
+        <label>{t('Caută șablon după nume sau subiect','Find a template by name or subject')}
+          <span className="studio-search"><Search size={16} aria-hidden="true"/><input type="search" value={templateQuery}
+            placeholder={t('Actualizare, mentenanță, newsletter…','App update, maintenance, newsletter…')} onChange={event=>setTemplateQuery(event.target.value)}/></span>
+        </label>
+        {templateQuery.trim()?<div className="studio-quick-options">
+          {quickResults.map(item=><button type="button" key={item.id} disabled={busy} onClick={()=>chooseFromGallery(item.id)}>{item.label}<ArrowRight size={16}/></button>)}
+          {!quickResults.length&&<p role="status">{t('Niciun șablon găsit. Poți redacta un mesaj de la zero.','No templates found. You can start from scratch.')}</p>}
+        </div>:<div className="studio-quick-options">
+          {quickTemplates.map(([id,ro,english])=><button type="button" key={id} disabled={busy} onClick={()=>chooseFromGallery(id)}>{t(ro,english)}<ArrowRight size={16}/></button>)}
+        </div>}
+        <details><summary>{t('Caută un subiect din bibliotecă','Find a subject in the library')}</summary>
         {suggestedSubject ? <div className="studio-recommended-template">
           <div>
             <h2>{suggestedSubject[en ? 'en' : 'ro']}</h2>
@@ -362,8 +392,8 @@ export default function MailCenter() {
               setEnglishCta(englishEmailCopy[suggestedSubject.template].cta);
             }}>{t('Folosește șablonul', 'Use the template')}<ArrowRight size={16}/></button>
           </div>
-        </div> : <MailSubjectPicker language={en ? 'en' : 'ro'} disabled={busy} onPick={setSuggestedSubject}/>}
-        <button className="studio-freeform" type="button" disabled={busy} onClick={()=>{choose('administrative');setSubject('');setMessage('');setPreheader('');setEnglishPreheader('');setStep(1);}}><PenLine size={16}/>{t('Scrie de la zero','Write from scratch')}</button>
+        </div> : <MailSubjectPicker language={en ? 'en' : 'ro'} disabled={busy} onPick={setSuggestedSubject}/>}</details>
+        <button className="studio-freeform" type="button" disabled={busy} onClick={()=>{choose('administrative');setSubject('');setMessage('');setEnglishSubject('');setEnglishMessage('');setEnglishCta('');setPreheader('');setEnglishPreheader('');setStep(1);}}><PenLine size={16}/>{t('Scrie de la zero','Write from scratch')}</button>
         <details><summary>{t('Toate șabloanele','All templates')}</summary>{gallery}</details>
       </section>}
       {section==='library'&&gallery}
@@ -373,6 +403,15 @@ export default function MailCenter() {
             <div><h2>{section==='audiences'?t('Audiențe','Audiences'):t(steps[step][0],steps[step][1])}</h2><p>{t('Model selectat','Selected template')}{' · '}{en?englishEmailCopy[template]?.title:data.templates[template].label}</p></div>
           </header>
           <div className="studio-fields" hidden={section!=='compose'||step!==2}>
+          <fieldset className="studio-language-picker" disabled={saved||busy}>
+            <legend>{t('Limba expedierii','Delivery language')}</legend>
+            <div className="studio-quick-options">{languageOptions.map(([value,ro,english])=><label key={value}>
+              <input type="radio" name="studio-delivery-language" value={value} checked={languageMode===value}
+                onChange={()=>{setLanguageMode(value);setPreview(null);if(value==='ro'||value==='en')setPreviewLanguage(value);}}/>{t(ro,english)}
+            </label>)}</div>
+            {languageMode==='both'&&<small>{t('Fiecare destinatar primește un singur email cu ambele versiuni.','Each recipient gets one email containing both versions.')}</small>}
+          </fieldset>
+          {needsEnglish&&!englishReady&&<p role="status">{t('Completează și versiunea în engleză pentru a continua.','Add the English version to continue.')}</p>}
           <details className="studio-advanced"><summary>{t('Setări avansate și modele proprii','Advanced settings and custom templates')}</summary>
           <details className="mail-library"><summary>{t('Modelele și tipurile mele','My templates and types')}</summary>
           <label>Biblioteca ta
@@ -457,7 +496,7 @@ export default function MailCenter() {
               onValue={value=>{setSubject(value);setPreview(null);}}/>
           </label>
           <MailRichText formatLabel={t('Formatare','Formatting')} label={t('Mesaj','Message')} value={message} onChange={setMessage} onFormat={()=>setFormatted(x=>!x)} enabled={formatted} disabled={saved||busy}/>
-          <details className="mail-english-editor"><summary>{t('Versiune în engleză pentru destinatarii EN','English version for EN recipients')}</summary>
+          <details className="mail-english-editor" open={needsEnglish||undefined}><summary>{t('Versiune în engleză pentru destinatarii EN','English version for EN recipients')}</summary>
             <p>{t('Șabloanele standard se traduc automat. Pentru textul propriu, completează aici versiunea în engleză. Fără această versiune, mesajul propriu rămâne în limba în care l-ai scris.','Standard templates are localized automatically. For your own text, write the English version here. Without it, custom text is sent in the language you wrote.')}</p>
             <label>Subject · EN<input value={englishSubject} maxLength={180} disabled={saved||busy} onChange={e=>{setEnglishSubject(e.target.value);setPreview(null);}}/></label>
             <label>Preheader · EN<input value={englishPreheader} disabled={saved||busy} maxLength={130} onChange={e=>setEnglishPreheader(e.target.value)}/></label>
@@ -569,7 +608,7 @@ export default function MailCenter() {
             </>}
           </div>
           <div className="studio-fields" hidden={section!=='compose'||step!==3}>
-            <p role="status">{selectedCount} {t('destinatari','recipients')} · {subject}</p>
+            <p role="status">{selectedCount} {t('destinatari','recipients')} · {t(deliveryLabel[1],deliveryLabel[2])} · {languageMode==='en'?englishSubject:subject}</p>
             <button type="button" onClick={()=>setSection('settings')}><Settings2 size={16}/>{t('Conectare și test Gmail','Gmail connection and test')}</button>
           <button type="button" disabled={!canDraft||saved} onClick={()=>void run(async()=>{
             await api('/campaigns','POST',draft);setSaved(true);setData(await api());setNotice(t('Ciornă salvată.','Draft saved.'));
@@ -655,7 +694,7 @@ export default function MailCenter() {
         <section className="studio-surface mail-preview" hidden={section!=='compose'||step<2}>
           <header className="studio-section-heading"><div><h2>{t('Previzualizare live','Live preview')}</h2><p>{preview?.subject||t('Se pregătește previzualizarea…','Preparing preview…')}</p></div><Eye size={20}/></header>
           <div className="studio-preview-controls">
-            {(['ro','en'] as const).map(id=><button type="button" key={id} aria-pressed={previewLanguage===id} onClick={()=>setPreviewLanguage(id)}>{id.toUpperCase()}</button>)}
+            {languageMode==='account'&&(['ro','en'] as const).map(id=><button type="button" key={id} aria-pressed={previewLanguage===id} onClick={()=>setPreviewLanguage(id)}>{id.toUpperCase()}</button>)}
             {(['desktop','mobile'] as const).map(id=><button type="button" key={id} aria-pressed={width===id} onClick={()=>setWidth(id)}>{id==='desktop'?'Desktop':t('Mobil','Mobile')}</button>)}
             {(['light','dark'] as const).map(id=><button type="button" key={id} aria-pressed={theme===id} onClick={()=>setTheme(id)}>{id==='light'?t('Luminos','Light'):t('Întunecat','Dark')}</button>)}
           </div>
@@ -835,6 +874,7 @@ export default function MailCenter() {
                             setCtaLabel(c.ctaLabel);
                             setCtaPath(c.ctaPath);
                             setCategory(c.category as typeof category);
+                            setLanguageMode(result.languageMode??'account');
                             setEnglishSubject(result.englishContent?.subject??'');setEnglishMessage(result.englishContent?.message??'');setEnglishCta(result.englishContent?.ctaLabel??'');
                             setStyle(result.design?.style??'signature');setPreheader(result.design?.preheader??'');setEnglishPreheader(result.design?.englishPreheader??'');setFormatted(result.design?.formatted??false);
                             setStep(3);
