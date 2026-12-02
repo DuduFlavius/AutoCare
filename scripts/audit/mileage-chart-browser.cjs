@@ -26,10 +26,18 @@ const base='http://127.0.0.1:3038';
   const storageState=await fixture.storageState();
   await fixture.close();
 
-  for(const [width,height,mobile,native] of [[1440,900,false,false],[390,740,true,false],[320,640,true,false],[740,390,true,false],[390,740,true,true],[320,640,true,true],[740,390,true,true]]){
+  const androidMode = process.argv.includes('--android-surface');
+  const viewports = androidMode ? [[390,740,true],[320,640,true],[740,390,true]]
+    : [[1440,900,false],[390,740,true],[320,640,true],[740,390,true]];
+  for(const [width,height,mobile] of viewports){
+   const native=androidMode;
    const context=await browser.newContext({...mobile?devices['Pixel 7']:{},viewport:{width,height},storageState});
    if(native)await context.addInitScript(()=>{window.androidBridge={postMessage(){}};});
    const page=await context.newPage();
+   page.on('response',response=>{
+    if(response.url().startsWith(base+'/api/')&&response.status()>=400)
+      console.log('Fixture API failure',new URL(response.url()).pathname,response.status());
+   });
    await page.goto(base+'/cont?tab=Kilometraj');
    const plot=page.locator('.ac-mileage-plot');
    await plot.waitFor();
