@@ -16,3 +16,20 @@ html body .founder-shell .founder-search,html body .founder-shell .founder-team-
 html body .founder-shell .founder-search>*{min-width:0}
 @media(max-width:900px){html body .founder-shell{display:flex;flex-direction:column;min-height:100dvh;height:auto}html body .founder-shell .founder-sidebar{width:100%;max-width:none;position:relative;top:auto;height:auto;min-height:0;max-height:none;padding:16px;overflow:visible}html body .founder-shell .founder-sidebar nav{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;max-width:100%;padding:6px 0 10px;scrollbar-width:thin}html body .founder-shell .founder-sidebar nav button{flex:0 0 auto;white-space:nowrap;min-height:42px}html body .founder-shell .founder-profile{display:none}html body .founder-shell .founder-main{flex:1;padding:18px 14px 32px}html body .founder-shell .founder-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){html body .founder-shell .founder-main{padding:14px 12px 28px}html body .founder-shell .founder-page-header{gap:10px}html body .founder-shell .founder-stats,html body .founder-shell .grid2{display:grid;grid-template-columns:minmax(0,1fr)}html body .founder-shell .founder-role-badge{align-self:flex-start}html body .founder-shell .founder-pagination{flex-wrap:wrap;gap:10px}}
+
+html body .founder-shell.founder-signature .founder-main { align-self:start; margin-block:0; }
+html body .founder-shell.founder-signature .founder-tool-search { flex-direction:row; align-items:center; }
+html body .founder-shell.founder-signature .founder-tool-search > svg { flex:none; }
+@media (max-width:900px) {
+  html body .founder-shell.founder-signature { padding-block-start:0; }
+  html body .founder-shell.founder-signature .founder-main { align-self:stretch; }
+  html body .founder-shell.founder-signature[data-overview=true] .founder-page-header { align-items:center; margin-bottom:15px; }
+  html body .founder-shell.founder-signature[data-overview=true] .founder-page-header > div { flex:1 1 10rem; }
+  .founder-signature[data-overview=true] .founder-page-header .small { display:none; }
+}
+@media (max-width:560px) {
+  .founder-signature .founder-command-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .founder-signature .founder-command-metric { padding:11px; }
+  .founder-signature .founder-command-label { overflow-wrap:anywhere; }
+  .founder-signature .founder-command-metric > svg { inset-inline-end:11px; }
+}

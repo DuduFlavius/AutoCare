@@ -46,16 +46,16 @@ type User = UsersData['rows'][number];
 type Detail = Awaited<ReturnType<typeof founderUserDetail>>;
 type Audit = Awaited<ReturnType<typeof founderAudit>>;
 const nav = [
-  ['Overview', LayoutDashboard],
-  ['Utilizatori', Users],
-  ['Roluri și permisiuni', Shield],
-  ['Abonamente', Star],
-  ['Prețuri', Tag],
-  ['Chat și suport', MessageSquare],
-  ['Feedback utilizatori', MessageSquare],
-  ['Jurnal de audit', ScrollText],
-  ['Mail Center', Mail],
-  ['Setări administrative', Settings],
+  ['Overview', LayoutDashboard, 'Prezentare generală', 'Overview'],
+  ['Utilizatori', Users, 'Utilizatori', 'Users'],
+  ['Roluri și permisiuni', Shield, 'Roluri și permisiuni', 'Roles and permissions'],
+  ['Abonamente', Star, 'Abonamente', 'Subscriptions'],
+  ['Prețuri', Tag, 'Prețuri', 'Pricing'],
+  ['Chat și suport', MessageSquare, 'Chat și suport', 'Chat and support'],
+  ['Feedback utilizatori', MessageSquare, 'Feedback utilizatori', 'User feedback'],
+  ['Jurnal de audit', ScrollText, 'Jurnal de audit', 'Audit log'],
+  ['Mail Center', Mail, 'Mail Studio', 'Mail Studio'],
+  ['Setări administrative', Settings, 'Setări administrative', 'Admin settings'],
 ] as const;
 const formatMoney = (b: number,locale:string) =>
   new Intl.NumberFormat(locale, { style: 'currency', currency: 'RON' }).format(b / 100);
@@ -229,7 +229,7 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
       placeholder={locale === 'en-GB' ? 'Find a section…' : 'Caută o secțiune…'} />
   </label>;
   return (
-    <div className="founder-shell founder-signature" data-workspace={tab==='Mail Center'?'mail':tab==='Chat și suport'?'support':undefined} data-appearance={appearance} data-language={locale.startsWith('en')?'en':'ro'}>
+    <div className="founder-shell founder-signature" data-workspace={tab==='Mail Center'?'mail':tab==='Chat și suport'?'support':undefined} data-appearance={appearance} data-language={locale.startsWith('en')?'en':'ro'} data-overview={tab==='Overview'}>
       <aside className="founder-sidebar">
         <a href="/cont" className="founder-brand">
           <span>
@@ -242,7 +242,7 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
         </div>
         {searchInput}
         <nav aria-label="Panou Fondator">
-          {relevantResults(nav, sectionQuery, ([label]) => [label, translateApplicationCopy(label, 'en')]).map(([label, Icon]) => (
+          {relevantResults(nav, sectionQuery, ([key,,ro,en]) => [t(ro,en),key,ro,en]).map(([label, Icon, ro, en]) => (
             <button
               aria-current={tab === label ? 'page' : undefined}
               className={tab === label ? 'active' : ''}
@@ -250,7 +250,7 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
               onClick={() => navigate(label)}
             >
               <Icon size={17} />
-              {label}{label === 'Mail Center' && overview.mailPending > 0 && <span className="mail-pending-badge" aria-label="Cereri în așteptare">{overview.mailPending}</span>}
+              {t(ro,en)}{label === 'Mail Center' && overview.mailPending > 0 && <span className="mail-pending-badge" aria-label="Cereri în așteptare">{overview.mailPending}</span>}
             </button>
           ))}
         </nav>
@@ -270,7 +270,7 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
         <header className="founder-page-header">
           <div className={tab==='Mail Center'?'sr-only':undefined}>
             <p className="eyebrow">AUTOCARE / ADMINISTRARE</p>
-            <h1>{tab==='Mail Center'?'Mail Studio':tab}</h1>
+            <h1>{nav.map(([key,,ro,en]) => key === tab ? t(ro,en) : null).find(Boolean) ?? tab}</h1>
             <p className="small muted">
               Control real asupra platformei. Acțiunile importante sunt înregistrate în audit.
             </p>
@@ -298,7 +298,7 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
           </div>
         )}
         {tab === 'Overview' && (
-          <div className="founder-command-overview">
+          <div className="rg-founder-overview founder-command-overview">
             <section className="founder-command-summary" aria-label={t('Activitate platformă', 'Platform activity')}>
               <div className="founder-command-metrics">
                 {([
