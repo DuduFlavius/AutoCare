@@ -33,21 +33,25 @@ export function cumulativeGraphic(layout:ReportLayout,finance:Analysis['finance'
 }
 
 export function monthlyGraphic(layout:ReportLayout,analysis:Analysis,money:(bani:number)=>string,locale:string){
+  monthlyBars(layout,analysis.monthKeys.map(month=>({month,amount:analysis.months.get(month)??null})),money,locale);
+}
+
+export function monthlyBars(layout:ReportLayout,rows:{month:string;amount:number|null}[],format:(value:number)=>string,locale:string){
+  if (!rows.length) return;
   layout.graphic(150,(left,top,width)=>{
-    const rows=analysis.monthKeys.map(month=>({month,amount:analysis.months.get(month)??0}));
-    const max=Math.max(1,...rows.map(row=>row.amount)),baseline=top-106;
-    const gutter=Math.max(63,layout.measure(money(max),7)+11), x=left+gutter;
+    const max=Math.max(1,...rows.map(row=>row.amount??0)),baseline=top-106;
+    const gutter=Math.max(63,layout.measure(format(max),7)+11), x=left+gutter;
     for(const fraction of [0,.5,1]){
       const y=baseline+fraction*82;
       layout.line(x,y,left+width,y);
-      layout.text(money(Math.round(max*fraction)),left,y-2,7,false,reportMuted);
+      layout.text(format(Math.round(max*fraction)),left,y-2,7,false,reportMuted);
     }
     const w=(width-gutter)/rows.length;
     rows.forEach((row,i)=>{
       const bar=Math.min(22,w*.54),middle=x+i*w+w/2;
-      layout.rectangle(middle-bar/2,baseline,bar,row.amount/max*82,i===rows.length-1?reportAccent:reportPalette[1]);
+      if(row.amount!==null)layout.rectangle(middle-bar/2,baseline,bar,Math.max(1,row.amount/max*82),i===rows.length-1?reportAccent:reportPalette[1]);
       const label=new Intl.DateTimeFormat(locale,{month:'short',timeZone:'UTC'}).format(new Date(row.month+'-01T00:00:00Z'));
-      layout.text(label,middle-layout.measure(label,7)/2,baseline-13,7,false,reportMuted);
+      if(w>=29 || i%2===0)layout.text(label,middle-layout.measure(label,7)/2,baseline-13,7,false,reportMuted);
       if(i===0||i===rows.length-1||row.month.endsWith('-01')){
         const year=row.month.slice(0,4);
         layout.text(year,middle-layout.measure(year,7)/2,baseline-25,7,false,reportMuted);

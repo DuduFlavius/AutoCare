@@ -1,7 +1,7 @@
 name: Native GPS builds
 on:
   push:
-    branches: [feature/autocare-native-gps-20261104, feature/autocare-ai-integrated, audit/rca-gps-play-20261117, release/smartdrive-61, release/play-readiness, release/signature-forms, release/signature-3-final, release/enterprise-audit, release/supreme-5, feature/signature-experience-10]
+    branches: [feature/autocare-native-gps-20261104, feature/autocare-ai-integrated, audit/rca-gps-play-20261117, release/smartdrive-61, release/play-readiness, release/signature-forms, release/signature-3-final, release/enterprise-audit, release/supreme-5, feature/signature-experience-10, feature/project-reborn-11]
     # Recheck native packaging when the Android-backed dashboard or navigation changes.
     paths: ["mobile/**", "src/components/dashboard.tsx", "src/components/auto-points-map.tsx", "src/components/smartdrive-*.css", "package-lock.json", ".github/workflows/native-build.yml"]
   pull_request:
@@ -31,6 +31,16 @@ jobs:
           "$JAVA_HOME_21_X64/bin/java" -version
           "$JAVA_HOME_21_X64/bin/javac" -version
       - run: npm ci --prefix mobile
+      - name: Target Reborn Preview in the test APK
+        if: github.ref == 'refs/heads/feature/project-reborn-11'
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const path='mobile/capacitor.config.json';
+          const config=JSON.parse(fs.readFileSync(path,'utf8'));
+          config.server.url='https://auto-care-git-feature-project-reborn-11-auto-care4.vercel.app/cont';
+          fs.writeFileSync(path,JSON.stringify(config,null,2));
+          JS
       - run: cd mobile && npx cap sync android
       - name: Verify Gradle distribution with bounded retries
         working-directory: mobile/android
@@ -48,6 +58,11 @@ jobs:
           export PATH="$JAVA_HOME/bin:$PATH"
           cd mobile/android
           ./gradlew :app:assembleDebug :app:lintRelease :app:testDebugUnitTest :autocare-native-tracking:testDebugUnitTest
+      - name: Restore the release host before production package checks
+        if: github.ref == 'refs/heads/feature/project-reborn-11'
+        run: |
+          git restore -- mobile/capacitor.config.json
+          cd mobile && npx cap sync android
       - name: Verify production Firebase release compilation
         run: |
           cp mobile/firebase/google-services.production.json mobile/android/app/google-services.json

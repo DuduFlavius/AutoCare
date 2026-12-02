@@ -1,33 +1,8 @@
-.ac-mileage-board{display:grid;gap:1.15rem;min-width:0;color:#163440}
-.ac-mileage-header,.ac-mileage-panel,.ac-mileage-stats article{background:#fdfefe;border:1px solid #dce8eb;border-radius:18px;padding:clamp(14px,2vw,24px);box-shadow:0 5px 20px #083b4a0a}
-.ac-mileage-header{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;align-items:flex-start}
-.ac-mileage-header h2,.ac-mileage-panel h3{margin:0 0 .6rem}
-.ac-mileage-header p{margin:0;color:#4d6872}
-.ac-mileage-header-actions,.ac-mileage-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
-.ac-mileage-header-actions button,.ac-mileage-controls button{min-height:44px}
-.ac-mileage-header-actions>button,.ac-mileage-controls button[aria-pressed=true]{display:inline-flex;align-items:center;gap:.4rem;background:#075565;color:#fff;border-color:#075565}
-.ac-mileage-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem}
-.ac-mileage-stats article{display:grid;align-content:start;gap:.55rem;overflow-wrap:anywhere}
-.ac-mileage-stats article:first-child{background:#eaf5f7;border-color:#bbdce0}
-.ac-mileage-stats svg{width:19px;height:19px;color:#075565}
-.ac-mileage-stats strong{color:#073d4d;font-size:clamp(1.05rem,2vw,1.65rem)}
-.ac-mileage-stats small{color:#496670}
-.ac-mileage-figure{margin:1rem 0 0}
-.ac-mileage-figure figcaption{width:fit-content;max-width:100%;margin:.5rem 0 .75rem auto;padding:.5rem .75rem;background:#eaf5f7;border-radius:10px;font-size:.85rem}
-.ac-mileage-chart-grid{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.5rem}
-.ac-mileage-y{display:flex;flex-direction:column;justify-content:space-between;padding:18px 0;color:#496670;font-size:.75rem}
-.ac-mileage-y:has(span:only-child){justify-content:center}
-.ac-mileage-plot{height:clamp(155px,28vw,280px);background:#f8fbfc;border-radius:12px}
-.ac-mileage-drawing{position:absolute;inset:23px}
-.ac-mileage-drawing svg{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
-.rg-mileage-point {
- display:grid;place-items:center;position:absolute;transform:translate(-50%,-50%);padding:0;
- border:0;background:transparent;box-shadow:none;width:44px;height:44px;min-width:0;min-height:0;
-}
-.rg-mileage-point::after{content:'';display:block;width:8px;height:8px;border-radius:50%;background:#075565;border:1px solid white}
-.rg-mileage-point[aria-pressed=true]::after{width:12px;height:12px;outline:2px solid #075565}
-.rg-mileage-point:focus-visible{outline:2px solid #075565;outline-offset:-4px}
-.ac-mileage-x{display:flex;justify-content:space-between;margin:.5rem 8% 0 18%;color:#496670;font-size:.75rem}
+.ac-mileage-board{display:grid;min-width:0;}
+.ac-mileage-panel{background:var(--color-surface);border:1px solid var(--color-border);border-radius:14px;padding:clamp(12px,2vw,22px);}
+.ac-mileage-panel h3{margin:0 0 .6rem;}
+.ac-mileage-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;}
+.ac-mileage-controls button{min-height:44px;}
 .ac-mileage-table{width:100%;border-collapse:separate;border-spacing:0 5px;margin-top:.55rem}
 .ac-mileage-table :is(th,td){text-align:start;padding:.6rem;overflow-wrap:anywhere}
 .ac-mileage-table thead{color:#365c68}
@@ -37,9 +12,6 @@
 .ac-mileage-correction{display:grid;gap:.6rem;margin-top:1rem;padding:1rem;background:#eef6f8;border-radius:14px}
 .ac-mileage-archive{margin-block:1rem}
 @media(max-width:760px){
- .ac-mileage-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
- .ac-mileage-header-actions{width:100%}
- .ac-mileage-header-actions>*{max-width:100%}
  .ac-mileage-table thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
  .ac-mileage-table,.ac-mileage-table tbody{display:block}
  .ac-mileage-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem;border-radius:13px;margin:.5rem 0;padding:.45rem}
@@ -48,4 +20,49 @@
  .ac-mileage-table td:nth-child(2){grid-column:1;grid-row:1;font-size:1.15rem}
  .ac-mileage-table td:nth-child(1){grid-column:2;grid-row:1}
 }
-@media(max-width:380px){.ac-mileage-stats{grid-template-columns:1fr}}
+
+.rg-reborn-mileage { color:var(--color-text); gap:12px; }
+.rg-mileage-command {
+  display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:10px;align-items:end;
+  padding:clamp(16px,3vw,30px); background:var(--color-primary,#075565);
+  border-radius:17px;color:var(--color-on-primary,#fff);
+}
+.rg-mileage-command > div { min-width:0;display:grid;justify-items:start;gap:6px; }
+.rg-mileage-command .ac-filter-select { width:min(270px,100%); color:var(--color-text); }
+.rg-mileage-odometer-label { font-size:.8rem;margin-block-start:5px; }
+.rg-mileage-odometer {font-size:clamp(1.75rem,5vw,3.8rem);line-height:1.04;letter-spacing:-.05em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+.rg-mileage-command small {display:flex;align-items:center;gap:5px;font-size:.74rem; }
+.rg-mileage-command .rg-mileage-command-actions { justify-items:end; }
+.rg-mileage-command-actions > svg {opacity:.72;}
+.rg-mileage-command-actions > button {display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;padding:8px;min-height:44px;background:var(--color-surface);color:var(--color-primary-ink);border:0;border-radius:8px;font-size:.79rem;}
+.rg-mileage-navigation {display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:8px;min-width:0;}
+.rg-mileage-tabs,.rg-mileage-interval {display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0;}
+.rg-mileage-tabs {background:var(--color-surface-muted);padding:3px;border-radius:11px}
+.rg-mileage-tabs button {min-height:42px;padding:5px 12px;border:0;border-radius:8px;background:transparent;color:var(--color-text);font-size:.83rem;font-weight:650;}
+.rg-mileage-tabs button[aria-pressed=true] {background:var(--color-primary);color:var(--color-on-primary);}
+.rg-mileage-workbench {display:grid;grid-template-columns:minmax(0,1fr) minmax(165px,24%);gap:12px;align-items:start;}
+.rg-mileage-analysis,.rg-mileage-metrics {min-width:0;background:var(--color-surface);border:1px solid var(--color-border);border-radius:14px;padding:clamp(10px,2vw,20px);margin:0;}
+.rg-mileage-analysis h3 {margin:0 0 12px;font-size:1.03rem;}
+.rg-mileage-analysis > :is(small,p) {display:block;margin:8px 0 0;color:var(--color-muted);font-size:.76rem;}
+.rg-mileage-key {display:flex!important;gap:12px;flex-wrap:wrap;}
+.rg-mileage-key span::before {content:'';display:inline-block;width:7px;height:7px;border:1px solid var(--color-primary-ink);margin-inline-end:5px;}
+.rg-mileage-key [data-glyph=circle]::before {border-radius:50%;}
+.rg-mileage-metrics {display:grid;gap:9px;}
+.rg-mileage-metrics div+div {border-top:1px solid var(--color-border);padding-top:9px;}
+.rg-mileage-metrics dt {display:flex;align-items:center;gap:6px;color:var(--color-muted);font-size:.79rem;}
+.rg-mileage-metrics dt svg {flex:none;}
+.rg-mileage-metrics dd {margin:4px 0 0;font-weight:700;font-size:clamp(1rem,3vw,1.5rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+.rg-mileage-metrics small {color:var(--color-muted);font-size:.72rem;}
+.ac-mileage-badge[data-source=gps] {color:var(--color-primary-ink);background:var(--color-primary-soft);border-radius:5px;}
+@media(max-width:720px) {
+  .rg-mileage-workbench {grid-template-columns:minmax(0,1fr);}
+  .rg-mileage-metrics {grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;}
+  .rg-mileage-metrics div+div {border-top:0;border-inline-start:1px solid var(--color-border);padding:0 0 0 6px;}
+}
+@media(max-width:460px){
+  .rg-mileage-command {grid-template-columns:minmax(0,1fr);}
+  .rg-mileage-command .rg-mileage-command-actions {display:flex;flex-wrap:wrap;align-items:center;}
+  .rg-mileage-command-actions > svg {display:none;}
+  .rg-mileage-tabs button {padding-inline:7px;}
+  .rg-mileage-metrics dt svg {display:none;}
+}

@@ -1,15 +1,16 @@
 'use client';
 
 import {useEffect,useState,type FormEvent} from 'react';
-import {CalendarClock,Download,Gauge,Route,TrendingUp} from 'lucide-react';
+import {ArrowDownUp,CalendarClock,Download,Gauge,Route,TrendingUp} from 'lucide-react';
 import {localDate} from '@/lib/config';
-import {mileageSeries,type MileageReading} from '@/lib/mileage-history';
+import {confirmedMonthlyMileage,mileageSeries,type MileageReading} from '@/lib/mileage-history';
 import {useApplicationLanguage,useApplicationLocale} from './application-locale';
 import {DocumentPreview,type PreviewSource} from './document-preview';
 import {FilterSelect} from './filter-select';
 import InlineMileageEditor from './inline-mileage-editor';
 import {EmptyState} from './application/empty-state';
 import {requestConfirmation} from './premium-dialogs';
+import {SignaturePlot} from './application/signature-plot';
 import './mileage-dashboard.css';
 
 type Reading=MileageReading&{corrected?:boolean};
@@ -27,7 +28,8 @@ export default function MileageDashboard({cars,primaryId,timezone,preview,onUpda
   const [range,setRange]=useState('30');
   const [from,setFrom]=useState(''),[to,setTo]=useState('');
   const [source,setSource]=useState(''),[search,setSearch]=useState(''),[sort,setSort]=useState('newest');
-  const [page,setPage]=useState(0),[active,setActive]=useState<string|null>(null);
+  const [page,setPage]=useState(0);
+  const [view,setView]=useState<'trend'|'distance'|'history'>('trend');
   const [pdf,setPdf]=useState<PreviewSource|null>(null);
   const [edit,setEdit]=useState<Reading|null>(null);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);
@@ -60,7 +62,7 @@ export default function MileageDashboard({cars,primaryId,timezone,preview,onUpda
   const km=(n:number|null|undefined)=>n==null?'—':number.format(n)+' km';
   const timestamp=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone:timezone});
   const dateLabel=(value:string)=>new Date(value+'T12:00:00Z').toLocaleDateString(locale,{day:'numeric',month:'short',timeZone:'UTC'});
-  const sourceLabel=(value:string)=>value==='gps'?'GPS':t('Manual','Manual');
+  const sourceLabel=(value:string)=>value==='gps'?'SmartDrive':t('Manual','Manual');
   const change=(value:number|null)=>value===null?'—':(value>0?'+':'')+km(value);
   const history=series.rows.filter(row=>(!source||row.source===source)&&(!search||row.date===search));
   if(sort==='newest')history.reverse();
@@ -81,59 +83,82 @@ export default function MileageDashboard({cars,primaryId,timezone,preview,onUpda
     }catch(cause){setError(cause instanceof Error?cause.message:t('Corectarea a eșuat.','Correction failed.'));}
     finally{setBusy(false);}
   }
-  const min=series.rows.reduce((value,row)=>Math.min(value,row.odometer),Infinity);
-  const max=series.rows.reduce((value,row)=>Math.max(value,row.odometer),-Infinity);
   const firstTime=series.first?+new Date(series.first.recordedAt):0,lastTime=series.last?+new Date(series.last.recordedAt):0;
-  const points=series.rows.map(row=>({row,x:(firstTime===lastTime?.5:(+new Date(row.recordedAt)-firstTime)/(lastTime-firstTime))*100,y:(min===max?.5:(max-row.odometer)/(max-min))*100}));
-  const selected=points.find(point=>point.row.id===active)??points.at(-1);
+  const points=series.rows.map(row=>({key:row.id,label:dateLabel(row.date),position:firstTime===lastTime?.5:(+new Date(row.recordedAt)-firstTime)/(lastTime-firstTime),
+    value:row.odometer,detail:timestamp.format(new Date(row.recordedAt))+' · '+sourceLabel(row.source),tone:row.source==='gps'?'gps' as const:'manual' as const}));
+  const monthly=confirmedMonthlyMileage(series.rows,start,end);
+  const monthLabel=new Intl.DateTimeFormat(locale,{month:'short',year:'2-digit',timeZone:'UTC'});
+  const months=monthly.months.map(row=>({key:row.month,label:monthLabel.format(new Date(row.month+'-01T12:00:00Z')),value:row.distance}));
+  const duration=start&&end&&!invalid?Date.parse(end)-Date.parse(start)+86400000:0;
+  const previous=duration>0?mileageSeries(all,timezone,new Date(Date.parse(start)-duration).toISOString().slice(0,10),new Date(Date.parse(start)-86400000).toISOString().slice(0,10)):null;
+  const difference=series.distance!=null&&previous?.distance!=null?series.distance-previous.distance:null;
   const columns=[t('Data și ora','Date and time'),t('Kilometraj','Odometer'),t('Diferență','Change'),t('Sursă','Source'),t('Status','Status'),t('Acțiuni','Actions')];
   if(!car) return <EmptyState module="mileage" needsVehicle onAction={onAddVehicle}/>;
   if(preview || (data?.url===url && !data.error && !all.length)) return <EmptyState module="mileage">
     <InlineMileageEditor key={car.id} vehicleId={car.id} currentKm={car.odometer} preview={preview}
       onSaved={refresh} triggerLabel={t('Înregistrează kilometrajul','Record mileage')}/>
   </EmptyState>;
-  return <section className="ac-mileage-board" data-workspace-ui>
-    <header className="ac-mileage-header">
-      <div><h2>{t('Kilometraj & Istoric','Mileage & History')}</h2><p>{t('Monitorizează evoluția kilometrajului vehiculului tău.','Track your vehicle’s mileage over time.')}</p></div>
-      {car&&<div className="ac-mileage-header-actions">
-        <FilterSelect aria-label={t('Vehicul','Vehicle')} value={car.id} onChange={event=>{setVehicle(event.target.value);setPage(0);setEdit(null);setActive(null);}}>
+  return <section className="ac-mileage-board rg-reborn-mileage" data-workspace-ui>
+    <header className="rg-mileage-command">
+      <div>
+        <FilterSelect aria-label={t('Vehicul','Vehicle')} value={car.id} onChange={event=>{setVehicle(event.target.value);setPage(0);setEdit(null);}}>
           {cars.filter(x=>!x.archived).map(x=><option key={x.id} value={x.id}>{x.brand} {x.model} · {x.plate}</option>)}
         </FilterSelect>
-        <InlineMileageEditor key={car.id} vehicleId={car.id} currentKm={car.odometer} preview={preview} onSaved={refresh} triggerLabel={t('Actualizează kilometraj','Update mileage')}/>
-        <button type="button" disabled={preview||invalid} onClick={()=>setPdf({url:url+'?'+new URLSearchParams({format:'pdf',...(start&&{from:start}),...(end&&{to:end})}),name:t('Raport kilometraj','Mileage report'),mime:'application/pdf',nativeShare:true,downloadName:'autocare-kilometraj.pdf'})}><Download size={17}/>{t('Exportă raport PDF','Export PDF report')}</button>
-      </div>}
-    </header>
-    {!car?<p>{t('Adaugă un vehicul pentru a vedea istoricul.','Add a vehicle to see its history.')}</p>:<>
-      <div className="ac-mileage-stats">
-        <article><Gauge/><span>{t('Kilometraj actual','Current odometer')}</span><strong>{km(car.odometer)}</strong></article>
-        <article><Route/><span>{t('Kilometri parcurși','Distance driven')}</span><strong>{km(series.distance)}</strong></article>
-        <article><TrendingUp/><span>{t('Media zilnică','Daily average')}</span><strong>{series.average==null?'—':km(series.average)+t('/zi','/day')}</strong><small>{series.span>0&&series.first&&series.last?dateLabel(series.first.date)+' – '+dateLabel(series.last.date)+' · '+series.span+t(' zile',' days'):t('Necesită citiri din zile diferite','Requires readings on different days')}</small></article>
-        <article><CalendarClock/><span>{t('Ultima actualizare','Last update')}</span><strong>{latest?timestamp.format(new Date(latest.recordedAt)):'—'}</strong><small>{latest?sourceLabel(latest.source):null}</small></article>
+        <span className="rg-mileage-odometer-label">{t('Kilometraj actual','Current odometer')}</span>
+        <strong className="rg-mileage-odometer">{km(car.odometer)}</strong>
+        <small>{latest&&<><CalendarClock size={15}/>{timestamp.format(new Date(latest.recordedAt))} · {sourceLabel(latest.source)}</>}</small>
       </div>
-      <section className="ac-mileage-panel">
-        <h3>{t('Evoluția kilometrajului','Mileage trend')}</h3>
-        <div className="ac-mileage-controls">{[['7',t('7 zile','7 days')],['30',t('30 zile','30 days')],['m3',t('3 luni','3 months')],['m6',t('6 luni','6 months')],['m12',t('1 an','1 year')],['custom',t('Personalizat','Custom')]].map(([id,label])=><button type="button" key={id} aria-pressed={range===id} onClick={()=>{setRange(id);setPage(0);setActive(null);}}>{label}</button>)}</div>
+      <div className="rg-mileage-command-actions">
+        <Gauge aria-hidden="true" size={40}/>
+        <InlineMileageEditor key={car.id} vehicleId={car.id} currentKm={car.odometer} preview={preview} onSaved={refresh} triggerLabel={t('Actualizează kilometraj','Update mileage')}/>
+        <button type="button" disabled={invalid} onClick={()=>setPdf({url:url+'?'+new URLSearchParams({format:'pdf',language:en?'en':'ro',...(start&&{from:start}),...(end&&{to:end})}),name:t('Raport kilometraj','Mileage report'),mime:'application/pdf',nativeShare:true,downloadName:'autocare-kilometraj.pdf'})}><Download size={17}/>{t('Exportă raport PDF','Export PDF report')}</button>
+      </div>
+    </header>
+    <div className="rg-mileage-navigation">
+      <nav className="rg-mileage-tabs" aria-label={t('Secțiuni kilometraj','Mileage sections')}>{([
+        ['trend',t('Evoluție','Trend')],['distance',t('Distanțe lunare','Monthly distances')],['history',t('Istoric','History')],
+      ] as const).map(([id,label])=><button type="button" key={id} aria-pressed={view===id} onClick={()=>setView(id)}>{label}</button>)}</nav>
+      <div className="rg-mileage-interval">
+        <FilterSelect aria-label={t('Perioadă','Period')} value={range} onChange={event=>{setRange(event.target.value);setPage(0);}}>
+          {[
+            ['7',t('7 zile','7 days')],['30',t('30 zile','30 days')],['m3',t('3 luni','3 months')],['m6',t('6 luni','6 months')],['m12',t('1 an','1 year')],['custom',t('Personalizat','Custom')],
+          ].map(([id,label])=><option key={id} value={id}>{label}</option>)}
+        </FilterSelect>
         {range==='custom'&&<div className="ac-mileage-controls"><label>{t('De la','From')} <input type="date" value={from} onChange={event=>{setFrom(event.target.value);setPage(0);}}/></label><label>{t('Până la','To')} <input type="date" value={to} onChange={event=>{setTo(event.target.value);setPage(0);}}/></label></div>}
-        {invalid?<p role="alert">{t('Interval invalid.','Invalid range.')}</p>:data?.url===url&&data.error?<p role="alert">{data.error}</p>:!preview&&data?.url!==url?<p role="status">{t('Se încarcă citirile…','Loading readings…')}</p>:selected?<figure className="ac-mileage-figure">
-          <figcaption aria-live="polite">{timestamp.format(new Date(selected.row.recordedAt))} · <strong>{km(selected.row.odometer)}</strong> · {sourceLabel(selected.row.source)}</figcaption>
-          <div className="ac-mileage-chart-grid"><div className="ac-mileage-y">{[...new Set([max,(max+min)/2,min])].map(value=><span key={value}>{km(value)}</span>)}</div><div className="ac-mileage-plot rg-chart-surface"><div className="ac-mileage-drawing">
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H100 M0 50H100 M0 100H100" stroke="#dde8eb" vectorEffect="non-scaling-stroke"/><polyline points={points.map(({x,y})=>x+','+y).join(' ')} fill="none" stroke="#075565" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/></svg>
-            {points.map(({row,x,y})=><button type="button" className="rg-mileage-point" key={row.id} aria-pressed={selected.row.id===row.id} style={{left:x+'%',top:y+'%'}} aria-label={timestamp.format(new Date(row.recordedAt))+' · '+km(row.odometer)} onFocus={()=>setActive(row.id)} onClick={()=>setActive(row.id)}/>)}
-          </div></div></div>
-          <div className="ac-mileage-x">{[...new Set([series.first?.date,series.last?.date])].map(date=>date&&<span key={date}>{dateLabel(date)}</span>)}</div>
-        </figure>:<p>{t('Nu există citiri confirmate în acest interval.','There are no confirmed readings in this period.')}</p>}
-      </section>
+      </div>
+    </div>
+    {invalid?<p role="alert">{t('Interval invalid.','Invalid range.')}</p>:data?.url===url&&data.error?<p role="alert">{data.error}</p>:data?.url!==url?<p role="status">{t('Se încarcă citirile…','Loading readings…')}</p>:<>
+      {view!=='history'&&<div className="rg-mileage-workbench">
+        <section className="rg-mileage-analysis">
+          <h3>{view==='trend'?t('Evoluția kilometrajului','Mileage trend'):t('Distanțe confirmate pe luni','Confirmed monthly distances')}</h3>
+          <SignaturePlot key={car.id+':'+view+':'+start+':'+end} points={view==='trend'?points:months} mode={view==='trend'?'line':'bar'} zeroBaseline={view==='distance'}
+            title={view==='trend'?t('Citirile odometrului','Odometer readings'):t('Distanțe lunare confirmate','Confirmed monthly distances')}
+            format={km} selectLabel={t('Alege punctul din grafic','Choose chart point')}
+            empty={t('Nu există suficiente citiri confirmate în interval.','Not enough confirmed readings in this period.')}/>
+          {view==='trend'?<small className="rg-mileage-key"><span data-glyph="circle">{t('Citire manuală','Manual reading')}</span><span data-glyph="square">SmartDrive</span></small>:<>
+            <small>{t('Barele includ doar diferențele confirmate între citiri din aceeași lună. Graficul afișează cel mult ultimele 24 de luni ale selecției.','Bars include confirmed differences between readings in the same month. The chart shows up to the last 24 months in the selection.')}</small>
+            {!!monthly.unallocated&&<p>{t('Distanță confirmată între luni, fără alocare','Confirmed distance between months, unallocated')} · <strong>{km(monthly.unallocated)}</strong></p>}
+            {!!monthly.disjoint&&<p>{t('Lunile cu scăderi ale odometrului nu au total calculat.','Totals are unavailable for months with a decreasing odometer.')}</p>}
+          </>}
+        </section>
+        <dl className="rg-mileage-metrics">
+          <div><dt><Route size={17}/>{t('Distanță în interval','Distance in period')}</dt><dd>{km(series.distance)}</dd></div>
+          <div><dt><TrendingUp size={17}/>{t('Media zilnică','Daily average')}</dt><dd>{series.average==null?'—':km(series.average)+t('/zi','/day')}</dd></div>
+          <div><dt><ArrowDownUp size={17}/>{t('Față de perioada anterioară','Versus previous period')}</dt><dd>{change(difference)}</dd><small>{previous?.distance==null?t('Necesită citiri în ambele perioade','Requires readings in both periods'):t('Anterior','Previous')+' · '+km(previous.distance)}</small></div>
+        </dl>
+      </div>}
+      {view==='history'&&
       <section className="ac-mileage-panel">
         <h3>{t('Istoricul citirilor','Reading history')}</h3>
         <div className="ac-mileage-controls">
           <label>{t('Caută după dată','Search by date')} <input type="date" value={search} onChange={event=>{setSearch(event.target.value);setPage(0);}}/></label>
           <FilterSelect aria-label={columns[3]} value={source} onChange={event=>{setSource(event.target.value);setPage(0);}}><option value="">{t('Toate sursele','All sources')}</option><option value="manual">{t('Manual','Manual')}</option><option value="gps">GPS</option></FilterSelect>
           <FilterSelect aria-label={t('Sortare','Sort order')} value={sort} onChange={event=>{setSort(event.target.value);setPage(0);}}><option value="newest">{t('Recente','Newest')}</option><option value="oldest">{t('Vechi','Oldest')}</option><option value="highest">{t('Kilometraj descrescător','Highest mileage')}</option></FilterSelect>
-          <button type="button" onClick={()=>{setSource('');setSearch('');setSort('newest');setRange('30');setFrom('');setTo('');setPage(0);setActive(null);}}>{t('Resetează filtrele','Reset filters')}</button>
+          <button type="button" onClick={()=>{setSource('');setSearch('');setSort('newest');setRange('30');setFrom('');setTo('');setPage(0);}}>{t('Resetează filtrele','Reset filters')}</button>
         </div>
         <table className="ac-mileage-table"><thead><tr>{columns.map(column=><th scope="col" key={column}>{column}</th>)}</tr></thead><tbody>
           {visible.map(row=><tr key={row.id}>
-            <td data-label={columns[0]}>{timestamp.format(new Date(row.recordedAt))}</td><td data-label={columns[1]}><strong>{km(row.odometer)}</strong></td><td data-label={columns[2]}>{change(row.delta)}</td><td data-label={columns[3]}><span className="ac-mileage-badge">{sourceLabel(row.source)}</span></td><td data-label={columns[4]}>{(row as Reading).corrected?t('Corectată','Corrected'):t('Confirmată','Confirmed')}</td><td>{row.source==='manual'&&!preview?<button type="button" aria-label={t('Corectează citirea ','Correct reading ')+km(row.odometer)} onClick={()=>{setEdit(row);setError('');}}>⋯</button>:'—'}</td>
+            <td data-label={columns[0]}>{timestamp.format(new Date(row.recordedAt))}</td><td data-label={columns[1]}><strong>{km(row.odometer)}</strong></td><td data-label={columns[2]}>{change(row.delta)}</td><td data-label={columns[3]}><span className="ac-mileage-badge" data-source={row.source}>{sourceLabel(row.source)}</span></td><td data-label={columns[4]}>{(row as Reading).corrected?t('Corectată','Corrected'):t('Confirmată','Confirmed')}</td><td>{row.source==='manual'&&!preview?<button type="button" aria-label={t('Corectează citirea ','Correct reading ')+km(row.odometer)} onClick={()=>{setEdit(row);setError('');}}>⋯</button>:'—'}</td>
           </tr>)}
         </tbody></table>
         {!visible.length&&<p>{t('Nicio citire pentru filtrele selectate.','No readings match the selected filters.')}</p>}
@@ -145,7 +170,7 @@ export default function MileageDashboard({cars,primaryId,timezone,preview,onUpda
           <button type="submit" disabled={busy}>{t('Salvează corectarea','Save correction')}</button><button type="button" disabled={busy} onClick={()=>setEdit(null)}>{t('Anulează','Cancel')}</button>
           {error&&<p role="alert">{error}</p>}
         </form>}
-      </section>
+      </section>}
     </>}
     {pdf&&<DocumentPreview source={pdf} onClose={()=>setPdf(null)}/>}
   </section>;

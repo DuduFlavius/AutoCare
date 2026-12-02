@@ -7,6 +7,7 @@ import { reportPeriod, vehicleName, type ReportVehicle } from '@/lib/report-anal
 import { isPlannedService } from '@/lib/planned-service';
 import { translateApplicationCopy } from '@/lib/application-language';
 import { ExpenseStepChart } from './expense-step-chart';
+import { SignatureDonut, SignaturePlot } from './signature-plot';
 
 const colors=['#237b7d','#5076b4','#489173','#bd745c','#8469b4','#a28c4b'];
 const groupIcons={Combustibil:Fuel,Service:Wrench,Frâne:Gauge,RCA:ShieldCheck,ITP:ShieldCheck,Anvelope:Gauge,Distribuție:Wrench,'Alte cheltuieli':ReceiptText};
@@ -20,7 +21,6 @@ export function ReportOverview({rows,vehicleCount,today,en,nextKm,money,from,to,
   const monthLabel=(value:string)=>new Intl.DateTimeFormat(locale,{month:'short',timeZone:'UTC'}).format(new Date(value+'-01T12:00:00Z'));
   const tx=(value:string)=>translateApplicationCopy(value,en?'en':'ro');
   const [expanded,setExpanded]=useState(false);
-  const [monthFocus,setMonthFocus]=useState('');
   const overview=useMemo(()=>{
     const filtered=[...new Map(rows.map(row=>[row.id,row])).values()].filter(row=>!row.cancelled&&row.date&&row.date<=end&&(!start||row.date>=start));
     const ledger=filtered.filter(row=>isFinancialEntry(row,today)).sort((a,b)=>(b.date??'').localeCompare(a.date??''));
@@ -39,7 +39,7 @@ export function ReportOverview({rows,vehicleCount,today,en,nextKm,money,from,to,
     const columns=Array.from({length:Math.min(12,monthsInPeriod)},(_,index)=>{
       const offset=Math.max(0,monthsInPeriod-12)+index;
       const key=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+offset,1)).toISOString().slice(0,7);
-      return {key,bani:months.get(key)??0};
+      return {key,bani:months.get(key)??null};
     });
     const service=filtered.filter(row=>row.kind==='service'&&!isPlannedService(row,today)).length;
     return {filtered,ledger,selected,costs,groups,counts,months,monthsInPeriod,columns,service};
@@ -53,10 +53,6 @@ export function ReportOverview({rows,vehicleCount,today,en,nextKm,money,from,to,
   const percent=new Intl.NumberFormat(locale,{style:'percent',maximumFractionDigits:2});
   const positive=selected.categories.filter(row=>row.bani>0);
   const colorsForCategories=new Map(positive.map((row,index)=>[row.name,colors[index%colors.length]]));
-  let offset=0;
-  const gradient=positive.map((row,index)=>{const begin=offset;offset+=row.bani/total*100;return colors[index%colors.length]+' '+begin+'% '+offset+'%';}).join(',');
-  const max=Math.max(1,...columns.map(col=>col.bani));
-  const focus=columns.find(col=>col.key===monthFocus)??columns.at(-1);
   const shown=expanded?ledger:ledger.slice(0,12);
   const month=end.slice(0,7);
   const year=end.slice(0,4);
@@ -85,18 +81,14 @@ export function ReportOverview({rows,vehicleCount,today,en,nextKm,money,from,to,
         <article className="ed-report-card ed-report-months">
           <h4>{t('Comparație lunară','Monthly comparison')}</h4>
           {monthsInPeriod>12&&<p>{t('Ultimele 12 luni din interval','Last 12 months in period')}</p>}
-          <div className="ed-report-columns">
-            {columns.map(col=><button key={col.key} aria-label={col.key+' · '+money(col.bani)} aria-pressed={focus?.key===col.key} onClick={()=>setMonthFocus(col.key)}>
-              <i style={{height:(col.bani/max)*100+'%'}}/><span>{monthLabel(col.key)}</span>
-            </button>)}
-          </div>
-          {focus&&<p className="ed-report-month-value">{focus.key} <strong>{money(focus.bani)}</strong></p>}
+          <SignaturePlot mode="bar" zeroBaseline points={columns.map(col=>({key:col.key,label:monthLabel(col.key),value:col.bani}))}
+            title={t('Comparație lunară','Monthly comparison')} selectLabel={t('Alege luna','Choose month')} format={money}
+            empty={t('Nicio sumă înregistrată în acest interval.','No recorded amounts in this period.')}/>
         </article>
         {selected.categories.length>0&&<article className="ed-report-card ed-report-categories">
           <h4>{t('Distribuție pe categorii','Expense distribution')}</h4>
-          <div className="ed-report-ring" style={gradient?{background:`conic-gradient(${gradient})`}:undefined}><div>
-            <span>{t('Total în selecție','Selection total')}</span><strong>{money(total).replaceAll('\u00a0',' ')}</strong>
-          </div></div>
+          <SignatureDonut segments={positive.map(row=>({key:row.name,amount:row.bani,color:colorsForCategories.get(row.name)!}))}
+            label={t('Total în selecție','Selection total')} total={money(total)}/>
           <ul className="ed-report-breakdown">
             {selected.categories.map(row=>{const Icon=groupIcons[financeGroup({category:row.name,kind:row.kind})],share=total?row.bani/total:0;return <li key={row.name}>
               <span><Icon size={17}/>{tx(row.name)}</span><strong>{money(row.bani).replaceAll('\u00a0',' ')}</strong>

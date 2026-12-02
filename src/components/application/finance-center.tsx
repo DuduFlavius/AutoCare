@@ -7,6 +7,7 @@ import {requestConfirmation} from '../premium-dialogs';
 import {SignatureActions, SignatureDialog, SignatureGroup} from '../signature-form';
 import {DocumentActions} from '../document-actions';
 
+import { SignatureDonut, SignaturePlot } from './signature-plot';
 import { ExpenseStepChart } from './expense-step-chart';
 import { expenseSelection } from '@/lib/finance-selection';
 import { translateApplicationCopy } from '@/lib/application-language';
@@ -77,8 +78,6 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
     const day = String(index + 1).padStart(2, '0');
     return { label: day, current: sample(month + '-' + day), previous: sample(prevMonth + '-' + day) };
   });
-  const scale = Math.max(1, ...chart.flatMap(row => [row.current.bani, row.previous.bani]));
-  const shown = point != null && chart[point] ? chart[point] : chart[view === 'year' ? m - 1 : Number(today.slice(-2)) - 1];
   const details = (row: Sample) => row.known ? money(row.bani) : row.count ? t('Cost necunoscut', 'Cost unknown') : t('Fără înregistrări', 'No entries');
   const changeText = (value: number | null) => value == null ? '—' : new Intl.NumberFormat(locale, { maximumFractionDigits: 1, signDisplay: 'exceptZero' }).format(value) + '%';
   const from = range === '6' || range === '12' || range === '24' ? new Date(Date.UTC(y,m-Number(range),1)).toISOString().slice(0,10) : range === 'month' ? month + '-01' : range === 'year' ? year + '-01-01' : undefined;
@@ -121,13 +120,7 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
     for (const char of name.normalize('NFC')) hash = (31 * hash + char.charCodeAt(0)) >>> 0;
     return palette[hash % palette.length];
   };
-  let offset = 0;
-  const slices = selection.categories.filter(item => item.bani > 0).map(item => {
-    const share = item.bani / historyTotal * 100;
-    const slice = { name: item.name, color: categoryColor(item.name), share, offset };
-    offset += share;
-    return slice;
-  });
+  const segments=selection.categories.map(item=>({key:item.name,amount:item.bani,color:categoryColor(item.name)}));
   const date = (value: string | null) => value ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value + 'T12:00:00Z')) : '—';
 
   return <div className="ac-finance signature-finance" data-workspace-ui>
@@ -168,9 +161,13 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
         </button>)}
       </div>
     </section>}
-    {section==='summary'&&<section className="ac-finance-card signature-finance-total">
-      <div><h3>{t('Total în selecție','Selection total')}</h3><span>{historyKnown.length} {t('costuri înregistrate','recorded costs')}</span></div>
-      <strong>{historyKnown.length?money(historyTotal):'—'}</strong>
+    {section==='summary'&&<section className="rg-finance-snapshot">
+      <header><span>{t('Total în selecție','Selection total')}</span><strong>{historyKnown.length?money(historyTotal):'—'}</strong>
+        <small>{historyKnown.length} {t('costuri înregistrate','recorded costs')}</small></header>
+      {!!historyKnown.length&&<div className="rg-finance-snapshot-breakdown">
+        <SignatureDonut segments={segments} label={t('Categorii','Categories')} total={String(segments.filter(row=>row.amount>0).length)}/>
+        <ul>{segments.filter(row=>row.amount>0).slice(0,3).map(row=><li key={row.key}><span><i style={{background:row.color}} aria-hidden="true"/>{categoryName(row.key)}</span><strong>{money(row.amount)}</strong></li>)}</ul>
+      </div>}
     </section>}
     {section==='summary'&&<section className="ac-finance-kpis" aria-label={t('Rezumat financiar', 'Financial overview')}>
       {[
@@ -188,26 +185,13 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
           <div className="ac-finance-toggle">{(['month', 'year'] as const).map(value => <button key={value} type="button" aria-pressed={view === value} onClick={() => { setView(value); setRange(value); setPage(0); setPoint(null); }}>{value === 'month' ? t('Lunar', 'Monthly') : t('Anual', 'Annual')}</button>)}</div>
         </header>
         {data.premium ? <>
-          <div className="ac-finance-plot rg-chart-surface">
-            <svg viewBox="0 0 800 240" role="group" aria-label={t('Cheltuieli în perioada curentă și precedentă','Expenses in current and previous periods')}>
-              <defs><linearGradient id="financeFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-primary)" stopOpacity=".3"/><stop offset="100%" stopColor="var(--color-primary)" stopOpacity="0"/></linearGradient></defs>
-              {[0,1,2,3,4].map(i=><line key={i} x1="24" x2="776" y1={20+i*44} y2={20+i*44} stroke="currentColor" opacity=".1"/>)}
-              {[0,1].map(series=>{
-                const points=chart.map((row,i)=>`${24+i*752/Math.max(1,chart.length-1)},${196-(series?row.previous:row.current).bani/scale*176}`);
-                return <g key={series}>{!series&&<polygon points={`24,196 ${points.join(' ')} 776,196`} fill="url(#financeFill)"/>}<polyline points={points.join(' ')} fill="none" stroke={series?'var(--color-muted)':'var(--color-primary)'} strokeWidth={series?2:3} strokeDasharray={series?'5 5':undefined}/></g>;
-              })}
-              {chart.map((row,i)=>{const x=24+i*752/Math.max(1,chart.length-1);return <g key={row.label}>
-                <circle cx={x} cy={196-row.current.bani/scale*176} r={point===i?6:3} fill="var(--color-primary)"/>
-                <rect x={x-752/chart.length/2} y="0" width={752/chart.length} height="216" fill="transparent" tabIndex={0} role="button" aria-label={row.label+' · '+details(row.current)+' / '+details(row.previous)} onMouseEnter={()=>setPoint(i)} onFocus={()=>setPoint(i)} onClick={()=>setPoint(i)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' ') {e.preventDefault();setPoint(i);}}}><title>{row.label+' · '+details(row.current)}</title></rect>
-              </g>;})}
-            </svg>
-            <div className="signature-finance-axis" aria-hidden="true">{[0,Math.floor(chart.length/2),chart.length-1].map(index=><span key={index}>{chart[index]?.label}</span>)}</div>
-          </div>
-          <dl className="signature-comparison-readout" aria-live="polite">
-            <div><dt>{t('Perioada selectată', 'Selected period')}</dt><dd>{shown.label}</dd></div>
-            <div data-series="current"><dt>{t('Perioada curentă', 'Current period')}</dt><dd>{details(shown.current)}</dd></div>
-            <div data-series="reference"><dt>{t('Perioada comparată', 'Comparison period')}</dt><dd>{details(shown.previous)}</dd></div>
-          </dl>
+          <SignaturePlot mode="bar" zeroBaseline
+            points={chart.map(row=>({key:row.label,label:row.label,value:row.current.known?row.current.bani:null,
+              reference:row.previous.known?row.previous.bani:null,detail:!row.current.known?details(row.current):undefined}))}
+            selectedIndex={point??(view==='year'?m-1:Number(today.slice(-2))-1)} onSelect={setPoint}
+            title={t('Comparație cheltuieli','Expense comparison')} selectLabel={t('Alege perioada comparată','Choose comparison period')}
+            empty={t('Nicio sumă înregistrată pentru comparație.','No recorded amounts to compare.')}
+            referenceLabel={t('Perioada comparată','Comparison period')} format={money}/>
           <small>{t('Comparație cu perioada precedentă completă. Lipsa înregistrărilor nu confirmă lipsa cheltuielilor.','Compared with the previous full period. Missing records do not confirm zero spending.')}</small>
         </> : <p>{t('Graficele comparative sunt disponibile în Premium.', 'Comparison charts are available in Premium.')}</p>}
       </section>}
@@ -218,15 +202,7 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
         </section>}
     {section==='categories'&&data.premium&&<section className="ac-finance-categories ac-finance-card" aria-labelledby="ac-category-title">
       <h3 id="ac-category-title" className="ac-category-heading">{t('Cheltuieli pe categorii','Expenses by category')}</h3>
-      <div className="ac-category-donut">
-        <svg className="ac-category-ring" viewBox="0 0 120 120" aria-hidden="true">
-          <circle cx="60" cy="60" r="51" fill="none" stroke="var(--color-border)" strokeWidth="12"/>
-          {slices.map(slice => <circle key={slice.name} cx="60" cy="60" r="51" pathLength="100"
-            fill="none" stroke={slice.color} strokeWidth="12" strokeDasharray={`${slice.share} 100`}
-            strokeDashoffset={-slice.offset} transform="rotate(-90 60 60)"/>)}
-        </svg>
-        <div><span>{t('Total selecție','Selection total')}</span><strong>{historyKnown.length ? money(historyTotal).replaceAll("\u00a0"," ") : '—'}</strong></div>
-      </div>
+      <SignatureDonut segments={segments} label={t('Total selecție','Selection total')} total={historyKnown.length?money(historyTotal):'—'}/>
       {selection.categories.length ? <ul className="ac-category-list">
         {selection.categories.map(item => {
           const Icon = categoryIcons[financeGroup({category:item.name,kind:item.kind})];

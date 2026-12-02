@@ -1,5 +1,6 @@
 import { reportAccent, reportLayout, reportMuted } from './report-layout';
-import type { mileageSeries } from './mileage-history';
+import { confirmedMonthlyMileage, type mileageSeries } from './mileage-history';
+import { monthlyBars } from './report-charts';
 
 export async function mileageReport(car:{brand:string;model:string;plate:string},series:ReturnType<typeof mileageSeries>,timezone:string,from='',to='',en=false){
   const t=(ro:string,english:string)=>en?english:ro;
@@ -50,9 +51,17 @@ export async function mileageReport(car:{brand:string;model:string;plate:string}
       L.text(last,right-L.measure(last,8),base-17,8,false,reportMuted);
     });
   }
-  L.section(series.rows.length>1?'03':'02',t('Jurnal de bord','Odometer log'));
+  const monthly=confirmedMonthlyMileage(series.rows,from,to);
+  const monthlyChart=monthly.months.some(row=>row.distance!==null);
+  if(monthlyChart){
+    L.section('03',t('Distanțe lunare confirmate','Confirmed monthly distances'),160);
+    monthlyBars(L,monthly.months.map(row=>({month:row.month,amount:row.distance})),km,locale);
+    L.paragraph(t('Sunt afișate doar distanțele dintre citiri din aceeași lună.','Only distances between readings in the same month are shown.'));
+    if(monthly.unallocated)L.paragraph(t('Distanță confirmată între luni, fără alocare','Confirmed distance between months, unallocated')+' · '+km(monthly.unallocated));
+  }
+  L.section(monthlyChart?'04':series.rows.length>1?'03':'02',t('Jurnal de bord','Odometer log'));
   L.table([{label:t('Data și ora','Date and time'),ratio:.37},{label:t('Kilometraj','Odometer'),ratio:.23,right:true},
     {label:t('Diferență','Change'),ratio:.22,right:true},{label:t('Sursă','Source'),ratio:.18}],
-    series.rows.map(row=>[date.format(new Date(row.recordedAt)),km(row.odometer),km(row.delta),row.source==='gps'?'GPS':t('Manual','Manual')]));
+    series.rows.map(row=>[date.format(new Date(row.recordedAt)),km(row.odometer),km(row.delta),row.source==='gps'?'SmartDrive':t('Manual','Manual')]));
   return L.finish();
 }

@@ -4,13 +4,13 @@ import { Archive, CarFront, ChartNoAxesCombined, ChevronDown, Download, Eye, Fil
 import { relevantResults } from '@/lib/relevant-search';
 import { isFinancialEntry } from '@/lib/finance-overview';
 import { expenseSelection } from '@/lib/finance-selection';
-import { ActionMenu } from './action-menu';
 import { PremiumDateInput } from './premium-date-input';
 import { FilterSelect } from './filter-select';
 import { DocumentPreview, type PreviewSource } from './document-preview';
 import { documentDownloadError, downloadDocument } from '@/lib/document-download-client';
 import { currencyRateLabel, formatDisplayMoney, validExchangeRate, type DisplayCurrency, type ExchangeRate } from '@/lib/exchange-rate';
 import { ReportOverview } from './application/report-overview';
+import { FuelAnalysis } from './application/fuel-analysis';
 import { upcomingMaintenance } from '@/lib/application-home';
 import { localDate } from '@/lib/config';
 import { reportPeriod, vehicleName, type ReportKind } from '@/lib/report-analysis';
@@ -60,6 +60,7 @@ export default function PremiumDownloads({data,language,currency,rate,preview,na
   const today=localDate(new Date(),data.profile.timezone);
   const [view,setView]=useState<ReportView>('overview');
   const [query,setQuery]=useState('');
+  const [focusedReport,setFocusedReport]=useState<LibraryKind>();
   const historyKey='autocare-report-recent:'+data.profile.userId;
   const [recentState,setRecent]=useState<{key:string;items:RecentReport[]}>({key:'',items:[]});
   useEffect(()=>{setRecent({key:historyKey,items:readRecent(historyKey)});},[historyKey]);
@@ -155,6 +156,10 @@ export default function PremiumDownloads({data,language,currency,rate,preview,na
   const items = view==='overview' ? catalog.filter(item=>['finance','service','documents'].includes(item.id))
     : view==='library' ? relevantResults(catalog,query,item=>[item[language],item.ro,item.en,item.roDesc,item.enDesc])
     : catalog.filter(item=>item.id===view||(view==='annual'&&item.id==='journal'));
+  const detail=items.find(item=>item.id===focusedReport)??items[0];
+  const mileageNeedsVehicle=detail?.id==='mileage'&&!vehicle&&cars.length>1;
+  const incompatible=detail?.id==='service'&&kind&&kind!=='service'||detail?.id==='documents'&&kind&&kind!=='document'||detail?.id==='mileage'&&(!!category||!!kind);
+  const blocked=disabled||mileageNeedsVehicle||!!incompatible;
 
   return <section className="rg-premium-downloads ed-reports signature-reports" data-workspace-ui>
     <header className="signature-report-header">
@@ -203,31 +208,33 @@ export default function PremiumDownloads({data,language,currency,rate,preview,na
         <div><dt>{t('Înregistrări în perioadă','Records in period')}</dt><dd>{inPeriod.length}</dd></div>
         <div><dt>{t('Vehicule incluse','Vehicles included')}</dt><dd>{selectedCars.length}</dd></div>
       </dl>}
-      <section className="signature-report-list" aria-label={t('Biblioteca rapoartelor','Report library')}>
+      <section className="rg-report-library" aria-label={t('Biblioteca rapoartelor','Report library')}>
         <header><h3>{view==='overview'?t('Rapoarte recomandate','Recommended reports'):view==='library'?t('Biblioteca rapoartelor','Report library'):t('Rapoarte disponibile','Available reports')}</h3>
-          {view==='library'&&<label className="signature-report-search"><Search size={17} aria-hidden="true"/><input type="search" aria-label={t('Caută rapoarte','Search reports')} placeholder={t('Caută rapoarte…','Search reports…')} value={query} onChange={event=>setQuery(event.target.value)}/></label>}</header>
-        {items.map(spec=>{
-          const title=spec[language],mileageNeedsVehicle=spec.id==='mileage'&&!vehicle&&cars.length>1;
-          const incompatible=spec.id==='service'&&kind&&kind!=='service'||spec.id==='documents'&&kind&&kind!=='document'||spec.id==='mileage'&&(!!category||!!kind);
-          const blocked=disabled||mileageNeedsVehicle||!!incompatible;
-          const url=reportURL(spec.id);
-          return <article key={spec.id} className="signature-report-row">
-            <span className="signature-section-icon"><spec.Icon size={20} aria-hidden="true"/></span>
-            <div className="signature-report-copy"><h4>{title}</h4>{view!=='overview'&&<p>{en?spec.enDesc:spec.roDesc}</p>}
-              <small>{mileageNeedsVehicle?t('Alege un vehicul','Select one vehicle'):incompatible?t('Schimbă tipul sau categoria','Change record type or category'):currentVehicle+' · '+periodLabel}</small></div>
-            <div className="signature-report-actions">
-              <button type="button" className="ed-report-secondary" disabled={blocked} onClick={()=>open(url,title)} aria-label={t('Previzualizează: ','Preview: ')+title} title={t('Previzualizează, imprimă sau distribuie','Preview, print or share')}><Eye size={16}/></button>
-              <ActionMenu label={t('Acțiuni: ','Actions: ')+title} disabled={blocked}>
-                <button type="button" disabled={!!pending} aria-busy={pending===spec.id} onClick={()=>void save(spec.id,url,'pdf')}><Download size={16}/>{t('Generează și descarcă PDF','Generate and download PDF')}</button>
-                <button type="button" onClick={()=>open(url,title)}><Eye size={16}/>{t('Previzualizează, imprimă sau distribuie','Preview, print or share')}</button>
-              </ActionMenu>
+          {view==='library'&&<label className="rg-report-search"><Search size={17} aria-hidden="true"/><input type="search" aria-label={t('Caută rapoarte','Search reports')} placeholder={t('Caută rapoarte…','Search reports…')} value={query} onChange={event=>setQuery(event.target.value)}/></label>}</header>
+        {items.length>0?<div className="rg-report-workbench">
+          <div className="rg-report-index" role="group" aria-label={t('Alege raportul','Choose report')}>
+            {items.map(spec=><button type="button" className="rg-report-index-item" key={spec.id} aria-pressed={detail?.id===spec.id} onClick={()=>setFocusedReport(spec.id)}>
+              <span className="rg-report-badge"><spec.Icon size={19} aria-hidden="true"/></span>
+              <span>{spec[language]}</span><ChevronDown size={16} aria-hidden="true"/>
+            </button>)}
+          </div>
+          {detail&&<article className="rg-report-inspector">
+            <div className="rg-report-cover" aria-hidden="true"><detail.Icon size={31}/><span>PDF · A4</span></div>
+            <div className="rg-report-about">
+              <h4>{detail[language]}</h4><p>{en?detail.enDesc:detail.roDesc}</p>
+              <dl><div><dt>{t('Vehicul','Vehicle')}</dt><dd>{currentVehicle}</dd></div><div><dt>{t('Perioadă','Period')}</dt><dd>{periodLabel}</dd></div></dl>
+              {(mileageNeedsVehicle||incompatible)&&<p role="status">{mileageNeedsVehicle?t('Alege un vehicul','Select one vehicle'):t('Schimbă tipul sau categoria','Change record type or category')}</p>}
+              <div className="rg-report-actions">
+                <button type="button" disabled={blocked} onClick={()=>open(reportURL(detail.id),detail[language])} aria-label={t('Previzualizează: ','Preview: ')+detail[language]}><Eye size={16}/>{t('Previzualizează','Preview')}</button>
+                <button type="button" disabled={blocked||!!pending} aria-busy={pending===detail.id} onClick={()=>void save(detail.id,reportURL(detail.id),'pdf')}><Download size={16}/>{t('Descarcă PDF','Download PDF')}</button>
+              </div>
             </div>
-          </article>;
-        })}
-        {!items.length&&<p role="status">{t('Niciun raport nu corespunde căutării.','No reports match your search.')}</p>}
+          </article>}
+        </div>:<p role="status">{t('Niciun raport nu corespunde căutării.','No reports match your search.')}</p>}
         {message&&<p role="status">{message}</p>}
         {error&&<p role="alert">{error}</p>}
       </section>
+      {view==='fuel'&&!invalid&&<FuelAnalysis rows={rows} en={en} locale={en?'en-GB':'ro-RO'} money={money} from={period.from} to={period.to||today}/>}
       {view==='overview'&&recent.length>0&&<section className="signature-report-list" aria-label={t('Rapoarte recente','Recent reports')}>
         <header><h3>{t('Rapoarte recente','Recent reports')}</h3></header>
         {recent.slice(0,3).map(item=>{

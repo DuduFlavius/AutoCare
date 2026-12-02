@@ -96,3 +96,45 @@
  .ed-reports :is(.ed-report-primary,.ed-report-presets [aria-pressed=true]){color:#12252c}
 }
 @media(prefers-reduced-motion:no-preference){.ed-reports :is(.ed-report-primary,.ed-report-secondary,.ed-report-presets button){transition:background-color .17s,border-color .17s}}
+
+.rg-report-library,.rg-fuel-analysis {min-width:0;padding:clamp(12px,2.2vw,22px);background:var(--color-surface);border:1px solid var(--color-border);border-radius:16px;}
+.rg-report-library > header {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+.rg-report-library h3,.rg-fuel-analysis h3 {margin:0;font-size:1.04rem;}
+.rg-report-search {display:flex;align-items:center;gap:7px;min-width:0;width:min(100%,260px);}
+.rg-report-search svg {flex:none;}
+.rg-report-search input {width:100%; min-width:0;min-height:44px;}
+.rg-report-workbench {display:grid;grid-template-columns:minmax(155px,.8fr) minmax(0,1.3fr);gap:12px;align-items:start;}
+.rg-report-index {display:grid;gap:4px;}
+.rg-report-index-item {display:grid;grid-template-columns:32px minmax(0,1fr) 16px;align-items:center;text-align:start;gap:8px;min-height:44px;width:100%;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--color-text);font-size:.84rem;padding:5px 7px;font-weight:650;}
+.rg-report-index-item:is(:hover,[aria-pressed=true]) {border-color:var(--color-border);background:var(--color-primary-soft);}
+.rg-report-index-item > svg {transform:rotate(-90deg);}
+.rg-report-badge {display:grid;place-items:center;min-height:32px;background:var(--color-surface-muted);border-radius:6px;color:var(--color-primary-ink);}
+.rg-report-inspector {display:grid;grid-template-columns:minmax(66px,.4fr) minmax(0,1fr);gap:12px;padding:12px;background:var(--color-surface-muted);border:1px solid var(--color-border);border-radius:12px;min-width:0;}
+.rg-report-cover {background:var(--color-primary);color:var(--color-on-primary);border-radius:8px;display:grid;align-content:center;justify-items:center;gap:14px;min-height:124px;font-size:.73rem;font-weight:650;}
+.rg-report-about {min-width:0;overflow-wrap:anywhere;}
+.rg-report-about h4 {margin:0 0 5px;}
+.rg-report-about p {font-size:.82rem;margin:0 0 6px;}
+.rg-report-about dl {margin:8px 0;display:grid;gap:5px;}
+.rg-report-about dl div {display:flex;flex-wrap:wrap;gap:4px 8px;font-size:.77rem;}
+.rg-report-about dt {color:var(--color-muted);}
+.rg-report-about dd {margin:0;font-weight:650;}
+.rg-report-actions {display:flex;flex-wrap:wrap;gap:5px;}
+.rg-report-actions button,.rg-fuel-analysis nav button {display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:7px 9px;border-radius:8px;border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text);font-size:.76rem;}
+.rg-report-actions button:first-child,.rg-fuel-analysis nav button[aria-pressed=true] {background:var(--color-primary);color:var(--color-on-primary);}
+.rg-report-actions button:disabled {opacity:.55;}
+.rg-fuel-analysis {display:grid;gap:11px;}
+.rg-fuel-analysis header,.rg-fuel-analysis nav {display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.rg-fuel-analysis > dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:7px;margin:0;}
+.rg-fuel-analysis > dl div {min-width:0;padding:8px;background:var(--color-primary-soft);border-radius:8px;}
+.rg-fuel-analysis dt,.rg-fuel-analysis small {font-size:.76rem;color:var(--color-muted);}
+.rg-fuel-analysis dd {margin:4px 0 0;overflow-wrap:anywhere;font-weight:700;font-variant-numeric:tabular-nums;}
+.rg-fuel-ledger {max-height:22rem;overflow:auto;overscroll-behavior:contain;}
+.rg-fuel-ledger table {width:100%;text-align:start;border-collapse:collapse;font-size:.8rem;}
+.rg-fuel-ledger :is(td,th) {text-align:start;padding:8px 5px;border-bottom:1px solid var(--color-border);}
+@media(max-width:680px){
+  .rg-report-workbench {grid-template-columns:minmax(0,1fr);gap:7px;}
+  .rg-report-index {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .rg-report-index-item {grid-template-columns:23px minmax(0,1fr);padding:4px;gap:5px;}
+  .rg-report-index-item > svg {display:none;}
+  .rg-report-badge {min-height:29px;}
+}

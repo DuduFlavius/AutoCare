@@ -17,32 +17,42 @@ export function writeFuelFill(parts: string, fill: Fill | null) {
   return [original, fill ? prefix + JSON.stringify(fill) : ''].filter(Boolean).join('\n');
 }
 
-export function fuelConsumption(records: { kind: string; category: string; cancelled: boolean; date: string | null; odometer: number | null; parts?: string | null }[]) {
+type FuelReading = { kind:string; category:string; cancelled:boolean; date:string|null; odometer:number|null; parts?:string|null; amountBani?:number; amountKnown?:boolean };
+export function fuelIntervals(records: FuelReading[]) {
   const fills = records.filter(record => !record.cancelled && record.kind === 'expense' && record.category === 'Combustibil')
     .sort((a,b) => (a.date || '').localeCompare(b.date || '') || (a.odometer ?? -1) - (b.odometer ?? -1));
   let anchor: number | null = null;
   let previous: number | null = null;
-  let intervalLiters = 0;
-  let distance = 0;
   let liters = 0;
+  let cost: number | null = 0;
+  const intervals: {date:string;distance:number;liters:number;costBani:number|null}[] = [];
   for (const record of fills) {
     const fill = readFuelFill(record.parts);
     const km = record.odometer;
     if (!fill || km === null || !record.date || (previous !== null && km < previous)) {
       anchor = null;
       previous = null;
-      intervalLiters = 0;
+      liters = 0;
+      cost = 0;
       continue;
     }
     previous = km;
-    if (anchor !== null) intervalLiters += fill.liters;
-    if (!fill.full) continue;
-    if (anchor !== null && km > anchor) {
-      distance += km - anchor;
-      liters += intervalLiters;
+    if (anchor !== null) {
+      liters += fill.liters;
+      cost = cost !== null && record.amountKnown !== false && record.amountBani != null ? cost + record.amountBani : null;
     }
+    if (!fill.full) continue;
+    if (anchor !== null && km > anchor) intervals.push({ date:record.date, distance:km-anchor, liters, costBani:cost });
     anchor = km;
-    intervalLiters = 0;
+    liters = 0;
+    cost = 0;
   }
+  return intervals;
+}
+
+export function fuelConsumption(records: FuelReading[]) {
+  const intervals = fuelIntervals(records);
+  const distance = intervals.reduce((sum,row)=>sum+row.distance,0);
+  const liters = intervals.reduce((sum,row)=>sum+row.liters,0);
   return distance ? { litersPer100Km: liters / distance * 100, distance } : null;
 }

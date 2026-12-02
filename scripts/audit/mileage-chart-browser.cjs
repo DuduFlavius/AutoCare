@@ -39,27 +39,31 @@ const base='http://127.0.0.1:3038';
       console.log('Fixture API failure',new URL(response.url()).pathname,response.status());
    });
    await page.goto(base+'/cont?tab=Kilometraj');
-   const plot=page.locator('.ac-mileage-plot');
+   const view=page.locator('.rg-mileage-analysis');
+   const plot=view.locator('.rg-signature-chart-drawing');
    await plot.waitFor();
-   await page.waitForFunction(()=>document.querySelector('.ac-mileage-plot')?.querySelectorAll('button').length>=3);
    const audit=await plot.evaluate(plot=>{
     const rect=node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
-    const roots=[...plot.querySelectorAll('svg,button')], outer=rect(plot);
-    const bad=roots.filter(node=>{const r=rect(node);return r.x<outer.x-2||r.y<outer.y-2||r.right>outer.right+2||r.bottom>outer.bottom+2;});
-    return {plot:outer,figureBottom:plot.closest('figure').getBoundingClientRect().bottom,historyTop:plot.closest('section').nextElementSibling.getBoundingClientRect().top,children:roots.map(node=>({tag:node.tagName,position:getComputedStyle(node).position,background:getComputedStyle(node).backgroundColor,rect:rect(node)})),out:bad.length,overflow:document.documentElement.scrollWidth-innerWidth};
+    const outer=rect(plot), svg=rect(plot.querySelector('svg'));
+    const out=svg.x<outer.x-2||svg.y<outer.y-2||svg.right>outer.right+2||svg.bottom>outer.bottom+2;
+    return {plot:outer,svg,out,overflow:document.documentElement.scrollWidth-innerWidth};
    });
    console.log(JSON.stringify({width,height,mobile,native,...audit}));
    if(width===390||width===1440){
-    await plot.scrollIntoViewIfNeeded();
     await page.screenshot({path:join(artifacts,'mileage-'+(native?'android-mode-':'')+width+'.png')});
    }
-   assert.equal(audit.out, 0);
-   assert.equal(audit.overflow, 0);
-   assert.ok(audit.plot.bottom<=audit.figureBottom&&audit.figureBottom<audit.historyTop,'chart in normal page flow');
-   assert.ok(audit.children.filter(n=>n.tag==='BUTTON').every(n=>n.background==='rgba(0, 0, 0, 0)'&&n.rect.width>=44&&n.rect.height>=44));
+   assert.equal(audit.out,false);
+   assert.equal(audit.overflow,0);
    if(native)await page.waitForFunction(()=>window.Capacitor?.getPlatform?.()==='android');
-   await plot.getByRole('button',{name:/86[. ]505 km/}).first().click();
-   await page.locator('.ac-mileage-figure figcaption').getByText(/86[. ]505 km/).waitFor();
+   const timeline=view.getByRole('slider');
+   await timeline.focus();
+   await timeline.press('Home');
+   await view.locator('figcaption').getByText(/86[. ]505 km/).waitFor();
+   await page.getByRole('button',{name:'Distanțe lunare',exact:true}).click();
+   await view.locator('svg rect').first().waitFor();
+   if(width===390||width===1440)await page.screenshot({path:join(artifacts,'monthly-'+(native?'android-mode-':'')+width+'.png')});
+   await page.getByRole('button',{name:'Istoric',exact:true}).click();
+   assert.equal(await plot.count(),0,'History view separates the chart from the date filter');
    const filter=page.locator('.ac-mileage-board input[type=date]').last();
    await filter.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
    await filter.click({trial:true});
@@ -73,13 +77,16 @@ const base='http://127.0.0.1:3038';
    assert.ok(await legacyChart.evaluate(element=>element.getBoundingClientRect().bottom<=element.parentElement.getBoundingClientRect().bottom));
    await page.goto(base+'/cont?tab=Cheltuieli');
    await page.getByRole('button',{name:'Evoluție',exact:true}).click();
-   for(const selector of ['.ac-step-plot','.ac-finance-plot']){
-    const bounds=await page.locator(selector).evaluate(node=>{const p=node.getBoundingClientRect(),s=node.querySelector('svg').getBoundingClientRect();return s.right<=p.right+1&&s.bottom<=p.bottom+1&&s.left>=p.left-1&&s.top>=p.top-1;});
-    assert.equal(bounds,true,selector);
+   const charts=page.locator('.rg-signature-chart-drawing');
+   await charts.nth(1).waitFor();
+   assert.equal(await charts.count(),2);
+   for(const plot of await charts.all()) {
+    const bounds=await plot.evaluate(node=>{const p=node.getBoundingClientRect(),s=node.querySelector('svg').getBoundingClientRect();return s.right<=p.right+1&&s.bottom<=p.bottom+1&&s.left>=p.left-1&&s.top>=p.top-1;});
+    assert.equal(bounds,true);
    }
    await page.goto(base+'/cont?tab=Rapoarte');
    await page.getByRole('button',{name:'Finanțe',exact:true}).click();
-   await page.locator('.ed-report-overview .ac-step-plot svg').waitFor();
+   await page.locator('.ed-report-overview .rg-signature-chart-drawing svg').first().waitFor();
    console.log('PASS '+(native?'Android-mode web':'Web')+' '+width+'×'+height);
    await context.close();
   }

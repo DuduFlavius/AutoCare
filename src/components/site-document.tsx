@@ -4,6 +4,7 @@ import './document-controls.css';
 import './premium-controls.css';
 import './signature-analytics.css';
 import './chart-surface.css';
+import './application/signature-plot.css';
 import {PremiumDialogHost} from './premium-dialogs';
 import AutoUpdate from '@/components/auto-update';
 import type { Metadata, Viewport } from 'next';

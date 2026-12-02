@@ -1,0 +1,48 @@
+.rg-signature-plot {
+  --plot-ink: var(--color-primary-ink, #08776a);
+  --plot-line: var(--color-border, #dce7e9);
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  color: var(--color-text, #142833);
+}
+.rg-signature-chart-readout {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  min-height: 48px;
+  padding: 9px 13px;
+  border-inline-start: 3px solid var(--plot-ink);
+  background: var(--color-primary-soft, #e6f4f0);
+  border-radius: 0 8px 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+.rg-signature-chart-readout span, .rg-signature-chart-readout small { font-size: .79rem; }
+.rg-signature-chart-readout small { display: block; color: var(--color-muted); }
+.rg-signature-chart-readout strong { font-size: clamp(1.05rem,3vw,1.35rem); }
+.rg-signature-chart-grid {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:stretch;gap:6px 9px;min-width:0;}
+.rg-signature-chart-axis { display:flex; flex-direction:column; justify-content:space-between; text-align:end; padding: 10px 0; font-size: clamp(.61rem,1.75vw,.73rem); color:var(--color-muted); font-variant-numeric:tabular-nums;}
+.rg-signature-chart-drawing { position:relative; height:clamp(146px,23vw,255px); color:var(--plot-ink); min-width:0; }
+.rg-signature-chart-drawing svg { display:block;width:100%;height:100%;touch-action:pan-y; }
+.rg-signature-chart-gridline { stroke:var(--plot-line);stroke-width:1;stroke-dasharray:3 4; }
+.rg-signature-chart-guide { stroke:var(--plot-ink);stroke-width:1;stroke-dasharray:4 4; }
+.rg-signature-chart-dot { position:absolute;transform:translate(-50%,-50%);pointer-events:none;width:7px;height:7px;border-radius:50%;border:1.5px solid currentColor;background:var(--color-surface,#fff); }
+.rg-signature-chart-dot[data-source=gps] { border-radius:2px; }
+.rg-signature-chart-dot[data-picked=true] { width:13px;height:13px;border-width:2px; }
+.rg-signature-chart-dates { grid-column:2;display:flex;justify-content:space-between;gap:6px;color:var(--color-muted);font-size:clamp(.65rem,1.75vw,.75rem);font-variant-numeric:tabular-nums; }
+.rg-signature-chart-dates span {min-width:0;overflow-wrap:anywhere;}
+html body .rg-signature-plot .rg-signature-chart-slider {
+  display:block; min-height:32px; width:100%; padding:0; margin:0;
+  accent-color:var(--plot-ink); cursor:pointer; box-shadow:none;
+}
+.rg-signature-chart-slider:focus-visible { outline:2px solid var(--plot-ink);outline-offset:2px; }
+.rg-signature-plot-empty { padding:1rem;color:var(--color-muted); }
+
+.rg-signature-ring {position:relative;display:grid;place-items:center;min-width:0;width:min(100%,180px);aspect-ratio:1;margin-inline:auto;text-align:center;}
+.rg-signature-ring > svg {position:absolute;inset:0;width:100%;height:100%;}
+.rg-signature-ring > div {position:relative;display:grid;gap:3px;max-width:67%;overflow-wrap:anywhere;line-height:1.16;}
+.rg-signature-ring span,.rg-signature-chart-readout strong small {font-size:.72rem;color:var(--color-muted);font-weight:500;}
+.rg-signature-ring strong {font-variant-numeric:tabular-nums;font-size:clamp(.84rem,2.4vw,1.08rem);}

@@ -245,3 +245,34 @@
 
 /* The heading is a programmatic focus destination after workspace navigation. */
 .rg-home-welcome h1[tabindex="-1"]:focus { outline: none; }
+
+.rg-reborn-home {grid-column:1/-1;min-width:0;display:grid;gap:12px;}
+.rg-home-odometer {display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0;padding:clamp(14px,3vw,26px);border-radius:16px;background:var(--color-primary);color:var(--color-on-primary);}
+.rg-home-odometer > div {display:grid;gap:6px;min-width:0;}
+.rg-home-odometer > div:last-child {justify-items:end;}
+.rg-home-odometer > div > span {font-size:.85rem;}
+.rg-home-odometer strong {font-variant-numeric:tabular-nums;letter-spacing:-.05em;line-height:1;font-size:clamp(1.7rem,5vw,3.55rem);overflow-wrap:anywhere;}
+.rg-home-odometer button {display:flex;align-items:center;gap:6px;text-align:start;padding:4px 0;min-height:44px;background:transparent;color:inherit;border:0;font-size:.81rem;}
+.rg-home-odometer button svg {flex:none;}
+.rg-home-odometer .ac-filter-select button {background:var(--color-surface);color:var(--color-text);padding-inline:7px;}
+.rg-home-snapshot {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;}
+.rg-home-snapshot > button {min-width:0;display:grid;justify-items:start;gap:5px;text-align:start;padding:9px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface);color:var(--color-text);}
+.rg-home-snapshot > button > span {font-size:.72rem;color:var(--color-muted);}
+.rg-home-snapshot > button > strong {font-size:clamp(.86rem,2.4vw,1.35rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+.rg-home-snapshot > button > svg {color:var(--color-primary-ink);}
+.rg-home-workbench {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.85fr);gap:10px;}
+.rg-home-workbench > section,.rg-home-secondary {min-width:0;background:var(--color-surface);border:1px solid var(--color-border);border-radius:13px;padding:12px;}
+.rg-home-workbench header {display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:42px;}
+.rg-home-workbench header h2 {margin:0;font-size:1.04rem;}
+.rg-home-workbench button,.rg-home-secondary button {display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:44px;padding:5px;color:var(--color-text);background:transparent;border:0;text-align:start;font-size:.82rem;}
+.rg-home-workbench button svg,.rg-home-secondary button svg {flex:none;color:var(--color-primary-ink);}
+.rg-home-workbench section small {font-size:.73rem;color:var(--color-muted);}
+.rg-home-service-row,.rg-home-doc-row {width:100%;border-block-start:1px solid var(--color-border)!important;}
+.rg-home-attention button span {flex:1;min-width:0;}
+.rg-home-service-row small {display:block;}
+.rg-home-doc-row small {color:var(--color-muted);}
+.rg-home-secondary summary {cursor:pointer;font-weight:650;}
+.rg-home-secondary ul {list-style:none;margin:0;padding:0;}
+.rg-home-secondary li button {width:100%;}
+.rg-home-secondary div {display:flex;flex-wrap:wrap;gap:6px;}
+@media(max-width:720px){.rg-home-workbench {grid-template-columns:minmax(0,1fr);}.rg-home-odometer {flex-wrap:wrap;}.rg-home-odometer > div:last-child {margin-inline-start:auto;}}
