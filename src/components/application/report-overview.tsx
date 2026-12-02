@@ -120,8 +120,8 @@ export function ReportOverview({rows,vehicleCount,today,en,nextKm,money,from,to,
       <article><CarFront size={17}/><span>{t('Vehicule incluse','Vehicles included')}</span><strong>{vehicleCount}</strong></article>
       {nextKm!=null&&<article><Gauge size={17}/><span>{t('Până la următoarea revizie','Until next service')}</span><strong>{nextKm.toLocaleString(locale)} km</strong></article>}
     </div>}
-    {!!shown.length&&<article className="ed-report-card">
-      <h4>{t('Registrul cheltuielilor','Expense ledger')}</h4>
+    {!!shown.length&&<details className="ed-report-card signature-report-ledger">
+      <summary>{t('Registrul cheltuielilor','Expense ledger')} · {ledger.length}</summary>
       <table className="ed-report-ledger">
         <thead><tr>{[t('Data','Date'),t('Descriere','Description'),t('Vehicul','Vehicle'),t('Sumă','Amount')].map(title=><th key={title} scope="col">{title}</th>)}</tr></thead>
         <tbody>{shown.map(row=>{const Icon=groupIcons[financeGroup(row)];return <tr key={row.id}>
@@ -130,6 +130,6 @@ export function ReportOverview({rows,vehicleCount,today,en,nextKm,money,from,to,
         </tr>;})}</tbody>
       </table>
       {ledger.length>12&&<button type="button" className="ed-report-secondary" onClick={()=>setExpanded(open=>!open)}>{expanded?t('Arată mai puține','Show fewer'):t('Arată toate tranzacțiile','Show all transactions')}</button>}
-    </article>}
+    </details>}
   </section>;
 }

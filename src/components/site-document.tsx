@@ -2,6 +2,7 @@ import { startupImages } from '@/lib/pwa-launch';
 import './filter-select.css';
 import './document-controls.css';
 import './premium-controls.css';
+import './signature-analytics.css';
 import {PremiumDialogHost} from './premium-dialogs';
 import AutoUpdate from '@/components/auto-update';
 import type { Metadata, Viewport } from 'next';
@@ -58,7 +59,7 @@ export const metadata: Metadata = {
     ],
   },
 };
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#F6F9FB' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', interactiveWidget:'resizes-content', themeColor: '#F6F9FB' };
 export default function SiteDocument({ children, language }: { children: React.ReactNode; language:'ro'|'en' }) {
   return (
     <html lang={language === 'ro' ? 'ro-RO' : 'en-GB'}>

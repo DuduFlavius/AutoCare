@@ -62,7 +62,7 @@
   --space-6: 32px;
   --shadow-sm: 0 2px 8px #083b4a0a;
   --shadow-md: 0 12px 35px #083b4a14;
-  --font-ui: Inter, 'Segoe UI', Arial, sans-serif;
+  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --bg: var(--color-bg);
   --panel: var(--color-surface);
   --panel2: var(--color-surface-muted);

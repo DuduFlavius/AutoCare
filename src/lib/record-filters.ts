@@ -1,4 +1,5 @@
 import { documentStatus } from './config';
+import { relevantResults } from './relevant-search';
 export type RecordFilters = {
   kind?: string;
   vehicleId?: string;
@@ -25,7 +26,7 @@ export function filterRecords<T extends Filterable>(
   now = new Date(),
   timezone = 'Europe/Bucharest',
 ) {
-  return rows.filter((r) => {
+  const eligible = rows.filter((r) => {
     if (f.kind && r.kind !== f.kind) return false;
     if (f.vehicleId && r.vehicleId !== f.vehicleId) return false;
     if (f.category && r.category !== f.category) return false;
@@ -39,13 +40,9 @@ export function filterRecords<T extends Filterable>(
       return false;
     if (f.from && (!r.date || r.date < f.from)) return false;
     if (f.to && (!r.date || r.date > f.to)) return false;
-    return (
-      !f.q ||
-      `${r.title} ${r.category} ${r.provider || ''}`
-        .toLocaleLowerCase('ro')
-        .includes(f.q.trim().toLocaleLowerCase('ro'))
-    );
+    return true;
   });
+  return relevantResults(eligible,f.q??'',row=>[row.title,row.category,row.provider,[row.title,row.category,row.provider].filter(Boolean).join(' ')]);
 }
 export function documentCounts(
   rows: Filterable[],

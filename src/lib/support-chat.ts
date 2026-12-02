@@ -1,3 +1,4 @@
+import { sqlSearch } from './sql-search';
 import { supportAvailability } from './support-availability';
 import { supportCategories } from './support-categories';
 import { userLanguage } from './user-language';
@@ -48,10 +49,13 @@ async function threadFor(uid: string, id: string) {
 export async function listSupportThreads(uid: string, status = 'open', query = '') {
   const who = await actor(uid);
   const state = z.enum(['open', 'completed', 'trashed']).parse(status);
-  const search = query.trim().slice(0, 120);
+  const search = sqlSearch(query.slice(0,120));
+  const rank = search ? sql<number>`least(${search.rank(s.supportThreads.title)},${search.rank(s.user.name)},
+    ${search.rank(s.user.email)},${search.rank(s.supportThreads.id)},${search.rank(s.supportThreads.userId)})`
+    : sql`0 + 0`;
   const queryFilter = search ? sql`(
-    strpos(lower(${s.user.name} || ' ' || ${s.user.email} || ' ' || ${s.supportThreads.title} || ' ' || ${s.supportThreads.id} || ' ' || ${s.supportThreads.userId}), lower(${search})) > 0
-    or exists (select 1 from support_chat_messages m where m."threadId" = ${s.supportThreads.id} and strpos(lower(m.body),lower(${search})) > 0)
+    ${rank} < 5
+    or exists (select 1 from support_chat_messages m where m."threadId" = ${s.supportThreads.id} and ${search.contains(sql`m.body`)})
   )` : undefined;
   const threads = await db()
     .select({
@@ -81,7 +85,7 @@ export async function listSupportThreads(uid: string, status = 'open', query = '
         ? and(eq(s.supportThreads.status, state), queryFilter)
         : and(eq(s.supportThreads.userId, uid), state === 'trashed' ? eq(s.supportThreads.status, 'trashed') : sql`${s.supportThreads.status}<>'trashed'`, queryFilter),
     )
-    .orderBy(who.staff ? sql`case ${s.supportOperations.priority} when 'urgent' then 0 when 'high' then 1 else 2 end` : sql`0 + 0`, desc(s.supportThreads.updatedAt), desc(s.supportThreads.id))
+    .orderBy(rank, who.staff ? sql`case ${s.supportOperations.priority} when 'urgent' then 0 when 'high' then 1 else 2 end` : sql`0 + 0`, desc(s.supportThreads.updatedAt), desc(s.supportThreads.id))
     .limit(200);
   const counts = who.staff
     ? await db()

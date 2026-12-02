@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Download, FileText, LoaderCircle, Maximize2, Minus, MoveHorizontal, Plus, Printer, RotateCw, Share2, X } from 'lucide-react';
 import { useApplicationLanguage } from './application-locale';
 import { documentFitSize } from '@/lib/document-presentation';
-import { downloadDocumentFile, documentDownloadError, fetchDownloadDocument, nativeDocumentPlatform, nativeReportShareAvailable, shareDocumentFile, type DownloadableDocument } from '@/lib/document-download-client';
+import { browserDocumentShareAvailable, downloadDocumentFile, documentDownloadError, fetchDownloadDocument, nativeDocumentPlatform, nativeReportShareAvailable, shareDocumentFile, type DownloadableDocument } from '@/lib/document-download-client';
 
 export type PreviewSource = {
   url?: string;
@@ -23,6 +23,7 @@ export function DocumentPreview({ source, onClose }: { source: PreviewSource; on
   const dialog = useRef<HTMLDialogElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const textLayer = useRef<HTMLDivElement>(null);
   const documentFile = useRef<DownloadableDocument | null>(null);
   const loadingRef = useRef<AbortController | null>(null);
   const actionPending = useRef(false);
@@ -141,6 +142,9 @@ export function DocumentPreview({ source, onClose }: { source: PreviewSource; on
     if (!pdf) return;
     let disposed = false;
     let render: import('pdfjs-dist').RenderTask | undefined;
+    let selectableText: import('pdfjs-dist').TextLayer | undefined;
+    const textContainer = textLayer.current;
+    textContainer?.replaceChildren();
     setLoading(true);
     setPreviewError('');
     void (async () => {
@@ -150,14 +154,22 @@ export function DocumentPreview({ source, onClose }: { source: PreviewSource; on
         if (disposed || !target) return;
         const base = pdfPage.getViewport({ scale: 1 });
         const fit = documentFitSize(base.width, base.height, viewport.width, viewport.height, zoom, mode);
-        const scale = Math.min(fit.scale * Math.min(window.devicePixelRatio || 1, 2), Math.sqrt(8000000 / (base.width * base.height)));
+        const scale = Math.min(fit.scale * Math.min(window.devicePixelRatio || 1, 4), Math.sqrt(8000000 / (base.width * base.height)));
         const renderViewport = pdfPage.getViewport({ scale });
         setPageSize(fit);
         target.width = Math.ceil(renderViewport.width);
         target.height = Math.ceil(renderViewport.height);
         render = pdfPage.render({ canvas: target, viewport: renderViewport });
         await render.promise;
-        if (!disposed) setLoading(false);
+        if (disposed) return;
+        setLoading(false);
+        if (!textContainer) return;
+        const { TextLayer } = await import('pdfjs-dist');
+        if (disposed) return;
+        const displayViewport = pdfPage.getViewport({ scale: fit.scale });
+        textContainer.style.setProperty('--total-scale-factor', String(displayViewport.scale * displayViewport.userUnit));
+        selectableText = new TextLayer({ textContentSource: pdfPage.streamTextContent(), container: textContainer, viewport: displayViewport });
+        void selectableText.render().catch(() => { if (!disposed) textContainer.replaceChildren(); });
       } catch {
         if (!disposed) {
           setPreviewError('page');
@@ -165,13 +177,14 @@ export function DocumentPreview({ source, onClose }: { source: PreviewSource; on
         }
       }
     })();
-    return () => { disposed = true; render?.cancel(); };
+    return () => { disposed = true; render?.cancel(); selectableText?.cancel(); };
   }, [pdf, page, zoom, mode, viewport.width, viewport.height]);
 
   useEffect(() => {
     if (!nativeShare) return;
     let active = true;
-    void nativeReportShareAvailable().then(available => { if (active) setCanShare(available); });
+    if (nativeDocumentPlatform()) void nativeReportShareAvailable().then(available => { if (active) setCanShare(available); });
+    else setCanShare(browserDocumentShareAvailable());
     return () => { active = false; };
   }, [nativeShare]);
 
@@ -248,8 +261,11 @@ export function DocumentPreview({ source, onClose }: { source: PreviewSource; on
             </> : <p role="status"><LoaderCircle size={20}/>{t('Se pregătește documentul…', 'Preparing document…')}</p>}
           </div>}
           <div className="ac-document-preview-stage">
-            {pdf && <canvas ref={canvas} style={{ width: pageSize.width, height: pageSize.height }}
-              aria-label={t('Pagina documentului ', 'Document page ') + page}/>}
+            {pdf && <div className="ac-pdf-page" style={{ width: pageSize.width, height: pageSize.height }}
+              role="group" aria-label={t('Pagina documentului ', 'Document page ') + page}>
+              <canvas ref={canvas} style={{ width: pageSize.width, height: pageSize.height }} aria-hidden="true"/>
+              <div ref={textLayer} className="ac-pdf-text"/>
+            </div>}
             {image && <img src={image} alt={t('Documentul selectat', 'Selected document')}
               style={{ width: imageSize.width, visibility: natural.width ? 'visible' : 'hidden' }}
               onLoad={event => {
@@ -274,7 +290,7 @@ export function DocumentPreview({ source, onClose }: { source: PreviewSource; on
             <span>{Math.round(zoom * 100)}%</span>
             <button type="button" disabled={zoom >= 4} onClick={() => setZoom(value => Math.min(4, value + .25))} aria-label={t('Mărește documentul', 'Zoom in')}><Plus size={17}/></button>
           </div>}
-          {url && canShare && <button type="button" disabled={saving} onClick={() => void save(true)} aria-label={t('Distribuie PDF', 'Share PDF')}><Share2 size={18}/></button>}
+          {url && canShare && <button type="button" disabled={saving||loading||!documentFile.current} onClick={() => void save(true)} aria-label={t('Distribuie PDF', 'Share PDF')}><Share2 size={18}/></button>}
           {url && pages > 0 && !nativeDocumentPlatform() && <button type="button" onClick={print} aria-label={t('Deschide pentru imprimare', 'Open for printing')} title={t('Deschide pentru imprimare', 'Open for printing')}><Printer size={18}/></button>}
         </footer>
       </div>

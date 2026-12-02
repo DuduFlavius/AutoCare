@@ -1,4 +1,6 @@
 'use client';
+import { SearchSuggestions } from './search-suggestions';
+import { relevantResults } from '@/lib/relevant-search';
 import {FilterSelect} from '@/components/filter-select';
 
 import {PremiumDateInput} from './premium-date-input';
@@ -224,11 +226,8 @@ export default function MailCenter() {
   const hasAudience = selectedCount > 0;
   const messageReady = subject.trim().length >= 3 && message.trim().length >= 10;
   const audienceView = section === 'audiences' || section === 'compose' && step === 1;
-  const searchTerm = search.trim().toLocaleLowerCase();
-  const visibleUsers = audienceUsers.filter(user =>
-    (!selectedOnly || selectedRecipients.includes(user.id)) &&
-    (user.name + ' ' + user.email).toLocaleLowerCase().includes(searchTerm),
-  );
+  const visibleUsers = relevantResults(audienceUsers.filter(user=>!selectedOnly||selectedRecipients.includes(user.id)),
+    search,user=>[user.name,user.email]);
   const selectableUsers = visibleUsers.filter(user => !user.reason && !selectedRecipients.includes(user.id));
   const draft = {id:draftId,template,category,communicationType,templateLabel,categoryLabel,subject,message,ctaLabel,ctaPath,design,
     ...(segment?{segment}:{recipients:selectedRecipients}),englishContent};
@@ -453,18 +452,10 @@ export default function MailCenter() {
           </details>
           <label>
             {t('Subiect','Subject')}
-            <input
-              list="mail-subject-options"
-              maxLength={180}
-              value={subject}
-              disabled={saved || busy}
-              onChange={(e) => {
-                setSubject(e.target.value);
-                setPreview(null);
-              }}
-            />
+            <SearchSuggestions maxLength={180} value={subject} disabled={saved||busy}
+              items={[...new Set([...Object.values(data.templates).map(item=>item.subject), ...data.library.filter(item=>item.kind==='template').map(item=>item.subject)])]}
+              onValue={value=>{setSubject(value);setPreview(null);}}/>
           </label>
-          <datalist id="mail-subject-options">{Object.entries(data.templates).map(([key, t]) => <option key={key} value={t.subject} />)}{data.library.filter(x => x.kind === 'template').map(t => <option key={t.id} value={t.subject} />)}</datalist>
           <MailRichText formatLabel={t('Formatare','Formatting')} label={t('Mesaj','Message')} value={message} onChange={setMessage} onFormat={()=>setFormatted(x=>!x)} enabled={formatted} disabled={saved||busy}/>
           <details className="mail-english-editor"><summary>{t('Versiune în engleză pentru destinatarii EN','English version for EN recipients')}</summary>
             <p>{t('Șabloanele standard se traduc automat. Pentru textul propriu, completează aici versiunea în engleză. Fără această versiune, mesajul propriu rămâne în limba în care l-ai scris.','Standard templates are localized automatically. For your own text, write the English version here. Without it, custom text is sent in the language you wrote.')}</p>

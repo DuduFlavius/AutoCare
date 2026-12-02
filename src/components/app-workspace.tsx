@@ -27,8 +27,9 @@ import {
 import {
   workspaceSections,
   workspaceHref,
-  normalizeWorkspaceSearch,
 } from '@/lib/workspace';
+import { normalizeSearch, relevantResults } from '@/lib/relevant-search';
+import { canonicalVehicleMake, vehicleMakeAliases } from '@/lib/vehicle-catalog-local';
 import type { dashboard } from '@/lib/service';
 type Data = Awaited<ReturnType<typeof dashboard>>;
 type Language = 'ro' | 'en';
@@ -104,29 +105,22 @@ export function WorkspaceLauncher({
 }) {
   const [query, setQuery] = useState('');
   const deferred = useDeferredValue(query);
-  const terms = normalizeWorkspaceSearch(deferred).split(/\s+/).filter(Boolean);
-  const match = (text: string) => terms.every((t) => normalizeWorkspaceSearch(text).includes(t));
+  const searching = Boolean(normalizeSearch(deferred));
   const [androidNavigation,setAndroidNavigation]=useState(false);
   useEffect(()=>setAndroidNavigation(nativeNavigation.available()),[]);
-  const sections = workspaceSections.filter(s=>androidNavigation||s.id!=='Plan întreținere').filter((s) => match(`${s.ro} ${s.en} ${s.id}`));
+  const sections = relevantResults(workspaceSections.filter(s=>androidNavigation||s.id!=='Plan întreținere'),deferred,s=>[s[language],s.ro,s.en,s.id]);
   const cars = data?.vehicles.filter((v) => !v.archived) || [];
   const carById = new Map(cars.map(car => [car.id, car]));
-  const records = terms.length
-    ? data?.records.filter(
-        (r) =>
-          !r.cancelled &&
-          carById.has(r.vehicleId) &&
-          match(
-            `${r.title} ${r.category} ${r.provider || ''} ${carById.get(r.vehicleId)?.plate || ''}`,
-          ),
-      ) || []
+  const records = searching
+    ? relevantResults(data?.records.filter(r=>!r.cancelled&&carById.has(r.vehicleId))??[],deferred,
+      r=>[r.title,r.category,r.provider,carById.get(r.vehicleId)?.plate])
     : [];
-  const carResults = terms.length
-    ? cars.filter((v) => match(`${v.brand} ${v.model} ${v.plate}`))
+  const carResults = searching
+    ? relevantResults(cars,deferred,v=>[v.brand,v.model,v.plate,v.brand+' '+v.model,...vehicleMakeAliases(canonicalVehicleMake(v.brand))])
     : [];
   const t = (ro: string, en: string) => (language === 'en' ? en : ro);
   return (
-    <div className="ws-launcher" data-workspace-ui>
+    <div className="ws-launcher" data-workspace-ui data-searching={!!query}>
       <label className="ws-search-field">
         <Search size={20} />
         <span className="sr-only">{t('Caută în aplicație', 'Search the application')}</span>

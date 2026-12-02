@@ -1,0 +1,14 @@
+.ac-suggestion-field { position:relative;display:block;min-width:0 }
+.ac-suggestion-field > input { width:100%;padding-inline-end:38px!important }
+.ac-suggestion-field > svg { position:absolute;inset-inline-end:12px;top:50%;translate:0 -50%;color:var(--color-muted);pointer-events:none }
+.ac-suggestion-menu {
+  z-index:12051;position:fixed;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+  padding:4px;border:1px solid var(--color-border);border-radius:14px;box-sizing:border-box;
+  background:var(--color-surface);color:var(--color-text);box-shadow:0 12px 32px rgb(19 36 42 / 20%);
+  font-family:var(--font-ui,system-ui);
+}
+.ac-suggestion-menu [role=option] { min-height:44px;padding:12px;line-height:1.35;font-size:15px;cursor:pointer;border-radius:9px;overflow-wrap:anywhere }
+.ac-suggestion-menu [role=option]:is(:hover,[aria-selected=true]) { background:var(--color-primary-soft) }
+.ac-suggestion-menu mark { background:none;color:var(--color-primary);font-weight:750 }
+.ac-suggestion-menu p { margin:0;padding:12px;font-size:.875rem;line-height:1.4;color:var(--color-muted) }
+@media (max-width:680px) { .ac-suggestion-field > input { font-size:16px!important } }

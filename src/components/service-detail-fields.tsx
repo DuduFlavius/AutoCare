@@ -1,10 +1,11 @@
 'use client';
 import {FilterSelect} from '@/components/filter-select';
+import {ManualSuggestions} from '@/components/search-suggestions';
 
 import {useApplicationLanguage} from '@/components/application-locale';
 import {translateApplicationCopy} from '@/lib/application-language';
 import {repairCategories} from '@/lib/record-categories';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 type Field = { key: string; label: string; type?: 'number'|'date'|'select'|'textarea'; options?: string[]; unit?: string; placeholder?: string };
 const field = (key:string,label:string,type?:Field['type'],options?:string[],unit?:string):Field=>({key,label,type,options,unit});
 const definitions: Record<string,{heading:string;advice:string;fields:Field[]}> = {
@@ -33,7 +34,6 @@ export default function ServiceDetailFields({category,parts}:{category:string;pa
  }:undefined;
  const config=specific||definitions[category];const saved=parseServiceDetails(parts);
  const language=useApplicationLanguage();
- const inputPrefix=useId();
  const t=(ro:string,en:string)=>language==='en'?en:ro;
  const localized=(value:string)=>language==='en'?translateApplicationCopy(value,'en'):value;
  const [filters,setFilters]=useState(()=>Math.max(1,...Object.keys(saved).filter(x=>/^filtru\d+Tip$/.test(x)).map(x=>Number(x.match(/\d+/)?.[0]||0)+1)));
@@ -41,9 +41,9 @@ export default function ServiceDetailFields({category,parts}:{category:string;pa
  const render=(f:Field)=> <label key={f.key}>{localized(f.label)}{f.unit?' · '+localized(f.unit):''}
  {f.type==='select'?<FilterSelect name={'ac_'+f.key} defaultValue={saved[f.key]||''}><option value="">{t('Alege (opțional)','Choose (optional)')}</option>{f.options?.map(x=><option key={x} value={x}>{localized(x)}</option>)}</FilterSelect>
  :f.type==='textarea'?<textarea name={'ac_'+f.key} defaultValue={saved[f.key]||''} maxLength={800} rows={2}/>
- :<><input name={'ac_'+f.key} type={f.type||'text'} step={f.type==='number'?(f.key==='numarAnvelope'?'1':'0.01'):undefined} min={f.type==='number'?(f.key==='numarAnvelope'?1:0):undefined} defaultValue={saved[f.key]||''}
-   list={frequentValues[f.key]?inputPrefix+f.key:undefined} placeholder={f.placeholder||t('Opțional','Optional')}/>
-   {frequentValues[f.key]&&<datalist id={inputPrefix+f.key}>{frequentValues[f.key].map(value=><option key={value} value={value}/>)}</datalist>}</>}</label>;
+ :frequentValues[f.key]?<ManualSuggestions name={'ac_'+f.key} initial={saved[f.key]} items={frequentValues[f.key]} placeholder={f.placeholder||t('Opțional','Optional')}/>
+ :<input name={'ac_'+f.key} type={f.type||'text'} step={f.type==='number'?(f.key==='numarAnvelope'?'1':'0.01'):undefined} min={f.type==='number'?(f.key==='numarAnvelope'?1:0):undefined} defaultValue={saved[f.key]||''}
+    placeholder={f.placeholder||t('Opțional','Optional')}/>}</label>;
  return <section className="ac-service-details" aria-label={localized(config.heading)}>
  <div className="ac-service-heading"><h3>{localized(config.heading)}</h3><span>{t('Completează ce cunoști','Fill in what you know')}</span></div>
  {config.fields.length>0&&<div className="form-grid">{config.fields.filter(f=>!((category==='Schimb ulei'&&f.key==='intervalUlei')||(category==='Distribuție'&&f.key==='intervalDistributie'))).map(render)}</div>}

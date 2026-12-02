@@ -7,7 +7,7 @@ export default function WorkspaceViewport({service}:{service:boolean}) {
   if(!Capacitor.isNativePlatform())return;
   const viewport=document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
   const old=viewport?.content;
-  if(viewport)viewport.content='width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover';
+  if(viewport)viewport.content='width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content';
   const gesture=(event:Event)=>{event.preventDefault();};
   document.addEventListener('gesturestart',gesture,{passive:false});
   document.addEventListener('gesturechange',gesture,{passive:false});

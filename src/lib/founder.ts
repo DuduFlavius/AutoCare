@@ -1,5 +1,6 @@
+import { sqlSearch } from './sql-search';
 import {queueAutomatedMail} from './mail-automation';
-import { and, eq, desc, sql, ilike, or } from 'drizzle-orm';
+import { and, eq, desc, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from './db';
 import * as s from './schema';
@@ -104,6 +105,8 @@ export async function founderUsers(uid: string, params: URLSearchParams) {
   >`(SELECT max(ends)::text FROM (SELECT sp."periodEnd" AS ends FROM subscriptions sp WHERE sp."userId"=${s.user.id} AND sp.status='active' AND sp."subscriptionId" IS NOT NULL AND sp."periodEnd">now() UNION ALL SELECT pg."expiresAt" AS ends FROM premium_grants pg WHERE pg."userId"=${s.user.id} AND pg."revokedAt" IS NULL AND pg."expiresAt">now()) access_dates)`;
   const premiumFilter = params.get('premium');
   const roleExpr = sql<string>`CASE WHEN ${s.user.id}=${founderId()} THEN 'founder' WHEN ${s.profiles.role} IN ('superadmin','admin','assistant') THEN ${s.profiles.role} ELSE 'user' END`;
+  const search = sqlSearch(q);
+  const searchRank = search ? sql<number>`least(${search.rank(s.user.name)}, ${search.rank(s.user.email)})` : sql`0 + 0`;
   const condition = and(
     premiumFilter === 'active'
       ? sql`(${paidExpr} OR ${manualExpr})`
@@ -114,12 +117,7 @@ export async function founderUsers(uid: string, params: URLSearchParams) {
           : premiumFilter === 'paid'
             ? paidExpr
             : undefined,
-    q
-      ? or(
-          ilike(s.user.name, `%${q.replace(/[%_\\]/g, '\\$&')}%`),
-          ilike(s.user.email, `%${q.replace(/[%_\\]/g, '\\$&')}%`),
-        )
-      : undefined,
+    search ? sql`${searchRank}<5` : undefined,
     role && ['user', 'superadmin', 'admin', 'assistant', 'founder'].includes(role)
       ? sql`${roleExpr}=${role}`
       : undefined,
@@ -143,7 +141,7 @@ export async function founderUsers(uid: string, params: URLSearchParams) {
       .leftJoin(s.profiles, eq(s.profiles.userId, s.user.id))
       .leftJoin(s.accountRestrictions, eq(s.accountRestrictions.userId, s.user.id))
       .where(condition)
-      .orderBy(desc(s.user.createdAt), desc(s.user.id))
+      .orderBy(searchRank, desc(s.user.createdAt), desc(s.user.id))
       .limit(20)
       .offset((page - 1) * 20),
     db()
@@ -391,13 +389,15 @@ export async function founderAudit(uid: string, params: URLSearchParams) {
   await requireFounder(uid);
   const page = Math.max(1, Number(params.get('page')) || 1);
   const q = (params.get('q') || '').slice(0, 100);
-  const where = q ? ilike(s.audit.action, '%' + q.replace(/[%_\\]/g, '\\$&') + '%') : undefined;
+  const search = sqlSearch(q);
+  const rank = search?.rank(s.audit.action) ?? sql`0 + 0`;
+  const where = search ? sql`${rank}<5` : undefined;
   const [rows, total] = await Promise.all([
     db()
       .select()
       .from(s.audit)
       .where(where)
-      .orderBy(desc(s.audit.createdAt), desc(s.audit.id))
+      .orderBy(rank, desc(s.audit.createdAt), desc(s.audit.id))
       .limit(30)
       .offset((page - 1) * 30),
     db()

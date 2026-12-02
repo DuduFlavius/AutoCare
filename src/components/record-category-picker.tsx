@@ -24,7 +24,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { categoriesFor, recordCategory, type RecordKind } from '@/lib/record-categories';
-import { normalizeWorkspaceSearch } from '@/lib/workspace';
+import { relevantResults } from '@/lib/relevant-search';
 import { useApplicationLanguage } from './application-locale';
 const icons: Record<string, LucideIcon> = {
   oil: Droplets,
@@ -72,12 +72,9 @@ export default function RecordCategoryPicker({
   const groups=[['periodic','Revizii','Routine'],['safety','Siguranță','Safety'],['systems','Sisteme','Systems'],['other','Altele','Other']] as const;
   const frequent=kind==='service'?['Schimb ulei','Revizie generală','Anvelope','Distribuție']:
     kind==='document'?['RCA','ITP','Rovinietă','CASCO']:['Combustibil','Service','Altele'];
-  const options = categoriesFor(kind).filter((c) =>
-    (!filter || (filter==='recent'?recent.includes(c.value):filter==='frequent'?frequent.includes(c.value):c.group===filter)) &&
-    normalizeWorkspaceSearch([c.ro, c.en, c.description, c.descriptionEn].join(' ')).includes(
-      normalizeWorkspaceSearch(query),
-    ),
-  );
+  const options = relevantResults(categoriesFor(kind).filter(c=>
+    !filter || (filter==='recent'?recent.includes(c.value):filter==='frequent'?frequent.includes(c.value):c.group===filter)),
+    query,c=>[en?c.en:c.ro,c.ro,c.en,c.description,c.descriptionEn]);
   return (
     <section data-workspace-ui>
       <h3 className="sf-standard-heading">{en ? 'Choose a category' : 'Alege categoria'}</h3>

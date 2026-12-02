@@ -1,4 +1,5 @@
 'use client';
+import { relevantResults } from '@/lib/relevant-search';
 
 import { useState } from 'react';
 import { ArrowUpRight, BookOpen, Headphones, LifeBuoy, MessageCircle, MessageSquarePlus, Search } from 'lucide-react';
@@ -28,7 +29,7 @@ export function RacingSupport({ role, accountId, preview, onFeedback, initialThr
     break: t('În pauză', 'On a break'), after_hours: t('În afara programului', 'Outside support hours'),
     maintenance: t('Mentenanță', 'Maintenance'),
   };
-  const visibleArticles = articles.filter(article => article.join(' ').toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const visibleArticles = relevantResults(articles,query,article=>article);
 
   return <section className="ac-support-page ac-reference-support sc-signature">
     <header className="sc-hero" data-staff={staff}>

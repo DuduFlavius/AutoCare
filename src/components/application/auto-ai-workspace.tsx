@@ -1,4 +1,5 @@
 'use client';
+import { relevantResults } from '@/lib/relevant-search';
 import {EmptyState} from './empty-state';
 import {requestConfirmation} from '@/components/premium-dialogs';
 
@@ -119,9 +120,8 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, displa
   const [partialAnswer, setPartialAnswer] = useState('');
   const [atBottom, setAtBottom] = useState(true);
   const [historyQuery, setHistoryQuery] = useState('');
-  const normalizeSearch = (value: string) => value.toLocaleLowerCase(locale).normalize('NFD').replace(/\p{M}/gu, '');
-  const query = normalizeSearch(historyQuery.trim());
-  const historySections = conversationSections(groups.filter(group => normalizeSearch(group.title).includes(query)));
+  const historySections = conversationSections(relevantResults(groups,historyQuery,group=>[group.title]));
+
   const sectionNames = {
     today: t('Astăzi', 'Today'), yesterday: t('Ieri', 'Yesterday'),
     week: t('Ultimele 7 zile', 'Last 7 days'), older: t('Mai vechi', 'Older'),

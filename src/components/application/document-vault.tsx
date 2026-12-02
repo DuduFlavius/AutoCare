@@ -30,7 +30,8 @@ export function DocumentVault({data,vehicleId,onVehicle,onEdit,onCreate,onArchiv
  const scoped=data.records.filter(row=>row.kind==='document'&&(!vehicleId||row.vehicleId===vehicleId));
  const stats=documentCounts(scoped,new Date(),data.profile.timezone);
  const categories=[...new Set(['ITP','RCA','CASCO','Rovinietă',...scoped.map(row=>row.category)])];
- const rows=filterRecords(scoped,{q:query,category,status:state,archived:archived?'all':'active'},new Date(),data.profile.timezone).sort((a,b)=>(a.status.days??Infinity)-(b.status.days??Infinity));
+ const filtered=filterRecords(scoped,{q:query,category,status:state,archived:archived?'all':'active'},new Date(),data.profile.timezone);
+ const rows=query.trim()?filtered:filtered.sort((a,b)=>(a.status.days??Infinity)-(b.status.days??Infinity));
  const exportUrl=(format:string)=>'/api/v1/export?'+new URLSearchParams({format,kind:'document',...(vehicleId?{vehicleId}:{}),...(category?{category}:{}),...(state?{status:state}:{}),...(query?{q:query}:{}),archived:archived?'all':'active'});
  const day=(date:string|null)=>date?new Date(date+'T12:00:00Z').toLocaleDateString(locale,{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'}):t('Necompletat','Not provided');
  return <div className="rg-document-screen" data-workspace-ui>

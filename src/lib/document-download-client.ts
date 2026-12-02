@@ -74,7 +74,19 @@ export async function shareDocument(url: string, name: string, expectedMime: str
   return shareDocumentFile(await fetchDownloadDocument(url, name, expectedMime));
 }
 
+export function browserDocumentShareAvailable() {
+  return typeof navigator !== 'undefined' && typeof navigator.share === 'function' &&
+    typeof navigator.canShare === 'function' && navigator.canShare({files:[new File([], 'AutoCare.pdf', {type:'application/pdf'})]});
+}
+
 export async function shareDocumentFile(file: DownloadableDocument) {
+  if (!nativeDocumentPlatform()) {
+    const files = [new File([file.blob], file.name, {type:file.mime})];
+    if (typeof navigator.share !== 'function' || !navigator.canShare?.({files})) throw Error('DOWNLOAD_FAILED');
+    try { await navigator.share({files,title:file.name}); }
+    catch (error) { if (!(error instanceof DOMException) || error.name !== 'AbortError') throw error; }
+    return;
+  }
   try { await nativeDocumentBridge.share(await nativeFile(file)); }
   catch (error) { throw Error(bridgeError(error) || 'DOWNLOAD_FAILED', {cause:error}); }
 }

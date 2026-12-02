@@ -6,7 +6,7 @@ import { mailTopics } from '@/lib/mail-topics';
 import { FilterSelect } from './filter-select';
 
 const preferenceKey = 'autocare-mail-subjects';
-const normal = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase();
+import { relevantResults } from '@/lib/relevant-search';
 type Preferences = { favorites: string[]; recent: string[] };
 
 export function MailSubjectPicker({ language, disabled, onPick }: {
@@ -24,12 +24,10 @@ export function MailSubjectPicker({ language, disabled, onPick }: {
     } catch { return { favorites: [], recent: [] }; }
   });
   const labels = new Map(mailTopics.map(item => [item.id as string, item[language]]));
-  const results = mailSubjects.filter(item =>
-    (!topic || topic === item.topic) &&
-    (collection === 'all' || preferences[collection].includes(item.id)) &&
-    normal([item.ro, item.en, labels.get(item.topic) ?? ''].join(' ')).includes(normal(query.trim())),
-  );
-  if (collection === 'recent') results.sort((a, b) => preferences.recent.indexOf(a.id) - preferences.recent.indexOf(b.id));
+  const matchingCollection = mailSubjects.filter(item =>
+    (!topic || topic === item.topic) && (collection === 'all' || preferences[collection].includes(item.id)));
+  if (collection === 'recent') matchingCollection.sort((a, b) => preferences.recent.indexOf(a.id) - preferences.recent.indexOf(b.id));
+  const results = relevantResults(matchingCollection,query,item=>[item[language],item.ro,item.en,labels.get(item.topic)]);
   const perPage = 6;
   const pages = Math.max(1, Math.ceil(results.length / perPage));
   const visiblePage = Math.min(page, pages - 1);

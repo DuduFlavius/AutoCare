@@ -1,4 +1,5 @@
 'use client';
+import { relevantResults } from '@/lib/relevant-search';
 
 import { useState } from 'react';
 import { ArrowUpRight, Search, Star, Mail, SlidersHorizontal } from 'lucide-react';
@@ -52,16 +53,14 @@ export function EmailGallery({ entries, language, onChoose, disabled }: {
     setMarks(next);
     try { localStorage.setItem('autocare-mail-gallery',JSON.stringify(next)); } catch { /* Browser storage is optional. */ }
   }
-  const normalize=(text:string)=>text.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase();
   const featured=['welcome','release_news','reminder','premium_grant','support_reply','monthly_report'];
   function priority(id:string){const rank=featured.indexOf(id);return rank<0?featured.length:rank;}
   const ordered=filter==='recent'?[...entries].sort((a,b)=>marks.recent.indexOf(a.id)-marks.recent.indexOf(b.id)):
     [...entries].sort((a,b)=>priority(a.id)-priority(b.id));
-  const filtered=ordered.filter(entry=>
+  const filtered=relevantResults(ordered.filter(entry=>
     (!topic||mailTopic(entry.template)===topic) && (!category||entry.category===category) && (!style||(entry.design?.style??defaultStudioStyle(entry.template))===style) &&
-    (filter==='favorites'?marks.favorites.includes(entry.id):filter==='recent'?marks.recent.includes(entry.id):true) &&
-    normalize([entry.label,entry.subject,entry.template,entry.message,entry.englishContent?.subject,englishEmailCopy[entry.template]?.title,englishEmailCopy[entry.template]?.body].join(' ')).includes(normalize(query.trim()))
-  );
+    (filter==='favorites'?marks.favorites.includes(entry.id):filter==='recent'?marks.recent.includes(entry.id):true)), query,
+    entry=>[entry.label,entry.subject,entry.template,entry.message,entry.englishContent?.subject,englishEmailCopy[entry.template]?.title,englishEmailCopy[entry.template]?.body]);
   const totalPages=Math.max(1,Math.ceil(filtered.length/6));
   const activePage=Math.min(page,totalPages-1);
   return <section className="studio-surface studio-library">

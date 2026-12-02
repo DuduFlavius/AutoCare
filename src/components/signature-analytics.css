@@ -1,0 +1,100 @@
+.signature-reports.ed-reports { --ed-panel:var(--color-surface);--ed-bg:var(--color-surface-muted);--ed-ink:var(--color-text);--ed-muted:var(--color-muted);--ed-line:var(--color-border);--ed-teal:var(--color-primary);gap:14px }
+.signature-report-header,.signature-finance-header {
+  display:flex;align-items:center;gap:12px;min-width:0;justify-content:space-between;
+}
+.signature-report-header h2,.signature-finance-header h2 {
+  flex:1;font-size:clamp(1.25rem,3vw,1.7rem);font-weight:700;letter-spacing:-.025em;line-height:1.2;
+}
+.signature-section-icon {
+  display:grid;place-items:center;width:42px;height:42px;border-radius:11px;flex:none;
+  color:var(--color-primary);background:var(--color-primary-soft)
+}
+.signature-finance-header>div {display:flex;align-items:center;gap:10px;min-width:0}
+.signature-finance-header>div>svg {flex:none;color:var(--color-primary)}
+.signature-finance-header label {min-width:0;display:grid;gap:4px;font-size:.875rem}
+.signature-view-nav {
+  display:flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid var(--color-border);
+  border-radius:12px;background:var(--color-surface-muted);min-width:0
+}
+html body #workspace-main :is(.signature-reports,.signature-finance) .signature-view-nav button,
+.signature-view-nav button {
+  min-height:40px;padding:7px 12px;border:1px solid transparent;border-radius:8px;
+  background:transparent;color:var(--color-text);font-family:var(--font-ui);font-size:.875rem;line-height:1.25;
+  white-space:normal;box-shadow:none
+}
+html body #workspace-main :is(.signature-reports,.signature-finance) .signature-view-nav button[aria-pressed=true],
+.signature-view-nav button[aria-pressed=true] {
+  background:var(--color-surface);border-color:var(--color-border);color:var(--color-primary);font-weight:700
+}
+.signature-report-filters {
+  display:grid;gap:10px;padding:12px;border:1px solid var(--color-border);border-radius:14px;background:var(--color-surface)
+}
+.signature-report-filters summary {
+  display:inline-flex;align-items:center;gap:6px;min-height:32px;cursor:pointer;color:var(--color-primary);font-size:.87rem;font-weight:600
+}
+.signature-report-filters details .ed-filter-fields {margin-top:8px}
+.signature-report-filters .ed-filter-fields label {font-size:.875rem}
+html body .ac-workspace main#workspace-main .signature-report-main-filters {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.signature-report-list {
+  border:1px solid var(--color-border);border-radius:14px;background:var(--color-surface);
+  min-width:0;overflow:hidden
+}
+.signature-report-list header {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px 14px
+}
+.signature-report-list h3 {font-size:1.02rem;line-height:1.3}
+.signature-report-row {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;
+  border-top:1px solid var(--color-border);padding:10px 14px;min-width:0
+}
+.signature-report-copy {min-width:0}
+.signature-report-copy h4 {font-size:.96rem;line-height:1.35}
+.signature-report-copy :is(p,small) {font-size:.84rem;line-height:1.4;overflow-wrap:anywhere}
+.signature-report-copy small {display:block}
+.signature-report-actions {display:flex;align-items:center;gap:5px}
+.signature-report-list>p {padding:10px 14px}
+.signature-report-search {position:relative;display:flex;align-items:center;gap:8px;max-width:100%;font-size:1rem}
+.signature-report-search input {width:100%;min-width:0;max-width:100%;font-size:16px}
+.signature-report-metrics {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0
+}
+.signature-report-metrics>div {
+  min-width:0;display:grid;align-content:space-between;gap:3px;padding:11px;border:1px solid var(--color-border);
+  border-radius:12px;background:var(--color-surface)
+}
+.signature-report-metrics dt,.signature-finance-total span {font-size:.84rem;color:var(--color-muted);line-height:1.4}
+.signature-report-metrics dd {
+  margin:0;color:var(--color-text);font-size:clamp(1rem,2.4vw,1.35rem);font-variant-numeric:tabular-nums;font-weight:700;line-height:1.25;overflow-wrap:normal
+}
+.signature-finance-toolbar {display:flex;gap:8px;align-items:center;justify-content:space-between}
+.signature-filter-toggle {display:inline-flex;align-items:center;gap:6px;min-height:44px}
+.signature-finance-filters {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));
+  align-items:center;gap:10px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:13px;padding:12px
+}
+.signature-finance-filters>header {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+.signature-finance-filters input[type=search] {font-size:16px;width:100%}
+.signature-finance-total {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px}
+.signature-finance-total>strong {font-size:clamp(1.15rem,4vw,1.7rem);font-variant-numeric:tabular-nums}
+.signature-finance-axis {display:flex;justify-content:space-between;margin:0 3%;font-size:.85rem;color:var(--color-muted)}
+.signature-finance .ac-category-list li {overflow-wrap:normal}
+.signature-finance .ac-category-label {overflow-wrap:break-word}
+.signature-finance .ac-category-list strong {white-space:normal;word-break:normal;overflow-wrap:normal}
+.signature-finance .ac-finance-plot svg {max-height:230px}
+@media(max-width:680px) {
+  .signature-finance-header {align-items:stretch;flex-direction:column;gap:8px}
+  .signature-finance-toolbar {align-items:stretch;flex-direction:column}
+  .signature-filter-toggle {align-self:flex-end}
+  .signature-report-row {padding:8px;gap:7px}
+  .signature-report-row .signature-section-icon {width:34px;height:34px}
+  .signature-report-metrics>div {padding:8px}
+  .signature-view-nav {gap:3px}
+  html body #workspace-main :is(.signature-reports,.signature-finance) .signature-view-nav button,.signature-view-nav button {padding:6px 8px;min-height:40px}
+}
+@media(max-width:360px) {
+  .signature-report-header {gap:6px}
+  .signature-report-header .signature-section-icon {display:none}
+  .signature-report-row .signature-section-icon {display:none}
+  .signature-report-row {grid-template-columns:minmax(0,1fr) auto}
+}
+.signature-report-ledger summary {min-height:40px;line-height:1.4;padding-block:9px;cursor:pointer;color:var(--color-primary);font-weight:650}

@@ -39,8 +39,11 @@ import { FinanceCenter } from './application/finance-center';
 import { TitaniumWave } from './titanium-wave';
 import { calendarRecordDate, isPlannedService } from '@/lib/planned-service';
 import WorkspaceViewport from './workspace-viewport';
+import { ManualSuggestions } from './search-suggestions';
 import { WorkspaceNavigation, WorkspaceLauncher, WorkspaceContext, WorkspacePreferences, WorkspaceModuleHeader } from './app-workspace';
-import { normalizeWorkspaceSearch, normalizeWorkspaceTab, workspaceHref, workspaceSections } from '@/lib/workspace';
+import { relevantResults } from '@/lib/relevant-search';
+import { canonicalVehicleMake, vehicleMakeAliases } from '@/lib/vehicle-catalog-local';
+import { normalizeWorkspaceTab, workspaceHref, workspaceSections } from '@/lib/workspace';
 import SiteLanguage from './site-language';
 import ApplicationHome from './application/home';
 import {RacingMenu,RacingMaintenance,RacingCalendar} from './application/racing-screens';
@@ -186,12 +189,14 @@ function Dialog({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
     const previous = document.activeElement as HTMLElement;
     (ref.current?.querySelector<HTMLElement>('input[type=search]') || ref.current?.querySelector<HTMLElement>('button:not(:disabled):not([hidden]),input:not(:disabled):not([hidden]),select:not(:disabled):not([hidden])'))?.focus();
     function key(e: KeyboardEvent) {
+      if (e.defaultPrevented) return;
       if (e.key === 'Escape') closeRef.current();
       if (e.key === 'Tab') {
         const nodes = ref.current?.querySelectorAll<HTMLElement>(
@@ -212,14 +217,26 @@ function Dialog({
     document.addEventListener('keydown', key);
     const old = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const viewport = window.visualViewport;
+    function fitVisibleDialog() {
+      backdrop.current?.style.setProperty('--ac-dialog-height', (viewport?.height ?? window.innerHeight) + 'px');
+      backdrop.current?.style.setProperty('--ac-dialog-top', (viewport?.offsetTop ?? 0) + 'px');
+    }
+    fitVisibleDialog();
+    window.addEventListener('resize', fitVisibleDialog);
+    viewport?.addEventListener('resize', fitVisibleDialog);
+    viewport?.addEventListener('scroll', fitVisibleDialog);
     return () => {
+      window.removeEventListener('resize', fitVisibleDialog);
+      viewport?.removeEventListener('resize', fitVisibleDialog);
+      viewport?.removeEventListener('scroll', fitVisibleDialog);
       document.removeEventListener('keydown', key);
       document.body.style.overflow = old;
       previous?.focus();
     };
   }, []);
   return (
-    <div className="dialog-backdrop">
+    <div className="dialog-backdrop" ref={backdrop} data-visible-dialog>
       <div
         className={className.startsWith('rg-')?className+' dialog':'dialog '+className}
         role="dialog"
@@ -773,10 +790,9 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
   }
   const activeCars = data?.vehicles.filter((v) => !v.archived) || [];
   const primaryVehicleId = selectActiveVehicle(activeCars, data?.primaryVehicleId ?? activeVehicleId)?.id ?? '';
-  const garageQuery = normalizeWorkspaceSearch(query);
   const garageCars = tab === 'Garaj' && !vehicleDetail
-    ? data?.vehicles.filter(v => (!filter || v.id === filter) && (showArchived || !v.archived) &&
-        normalizeWorkspaceSearch(`${v.brand} ${v.model} ${v.plate}`).includes(garageQuery)) || []
+    ? relevantResults(data?.vehicles.filter(v => (!filter || v.id === filter) && (showArchived || !v.archived)) ?? [], query,
+      v => [v.brand, v.model, v.plate, ...vehicleMakeAliases(canonicalVehicleMake(v.brand)), v.brand + ' ' + v.model])
     : [];
   const visible =
     data?.records.filter(
@@ -1791,18 +1807,8 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                     <details className="autocare-advanced-settings"><summary>Setări avansate pentru notificări</summary>
                     <label>
                       Fus orar
-                      <input
-                        name="timezone"
-                        defaultValue={data.profile.timezone}
-                        required
-                        list="zones"
-                      />
-                      <datalist id="zones">
-                        <option>Europe/Bucharest</option>
-                        <option>Europe/Berlin</option>
-                        <option>Europe/London</option>
-                        <option>America/New_York</option>
-                      </datalist>
+                      <ManualSuggestions key={data.profile.timezone} name="timezone" initial={data.profile.timezone} required
+                        items={['Europe/Bucharest','Europe/Berlin','Europe/London','America/New_York']}/>
                     </label>
                     <label>
                       Ora locală preferată (Premium)

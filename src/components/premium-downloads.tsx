@@ -1,6 +1,10 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CarFront, ChartNoAxesCombined, ChevronDown, Download, Eye, FileText, Gauge, History, ShieldCheck, SlidersHorizontal, Table2, Wrench } from 'lucide-react';
+import { Archive, CarFront, ChartNoAxesCombined, ChevronDown, Download, Eye, FileText, Fuel, Gauge, History, Library, Search, ShieldCheck, Table2, Wrench } from 'lucide-react';
+import { relevantResults } from '@/lib/relevant-search';
+import { isFinancialEntry } from '@/lib/finance-overview';
+import { expenseSelection } from '@/lib/finance-selection';
+import { ActionMenu } from './action-menu';
 import { PremiumDateInput } from './premium-date-input';
 import { FilterSelect } from './filter-select';
 import { DocumentPreview, type PreviewSource } from './document-preview';
@@ -16,7 +20,18 @@ import './premium-reports-green.css';
 import './editorial-reports.css';
 
 type Data = Awaited<ReturnType<typeof dashboard>>;
-type LibraryKind = ReportKind | 'mileage';
+type LibraryKind = ReportKind | 'mileage' | 'fuel' | 'archive';
+type ReportView = 'overview' | 'library' | LibraryKind;
+const reportViews = [
+  ['overview','Prezentare generală','Overview'], ['finance','Finanțe','Finance'], ['service','Întreținere','Maintenance'],
+  ['annual','Vehicule','Vehicles'], ['mileage','Kilometraj','Mileage'], ['fuel','Alimentări','Fuel'],
+  ['documents','Documente','Documents'], ['archive','Arhivă','Archive'],
+] as const;
+const presets = [
+  ['1','Luna curentă','Current month'], ['previous','Luna trecută','Last month'], ['3','3 luni','3 months'],
+  ['6','6 luni','6 months'], ['12','12 luni','12 months'], ['year','Anul curent','Current year'],
+  ['all','Toată perioada','All time'], ['custom','Personalizat','Custom'],
+] as const;
 const catalog = [
   {id:'annual', Icon:CarFront, ro:'Dosarul garajului', en:'Garage dossier', roDesc:'Vehicule, costuri, acte și evenimente într-un dosar anual.',enDesc:'Vehicles, costs, documents and events in an annual dossier.'},
   {id:'finance', Icon:ChartNoAxesCombined, ro:'Situația cheltuielilor', en:'Expense report', roDesc:'Evoluție cumulativă, costuri pe categorii și registru.',enDesc:'Cumulative spending, category breakdown and ledger.'},
@@ -24,16 +39,17 @@ const catalog = [
   {id:'documents', Icon:ShieldCheck, ro:'Situația documentelor', en:'Vehicle documents', roDesc:'RCA, ITP, rovinietă și termenele documentelor.',enDesc:'Insurance, inspection, road vignette and deadlines.'},
   {id:'journal', Icon:History, ro:'Istoric auto', en:'Vehicle history', roDesc:'Registrul cronologic al activității din garaj.',enDesc:'A chronological register of garage activity.'},
   {id:'mileage', Icon:Gauge, ro:'Raport kilometraj', en:'Mileage report', roDesc:'Citirile și diferențele de bord pentru vehiculul ales.',enDesc:'Recorded odometer readings and differences for the selected vehicle.'},
+  {id:'fuel', Icon:Fuel, ro:'Costuri cu alimentările', en:'Fuel expenses', roDesc:'Costurile înregistrate pentru combustibil.', enDesc:'Recorded fuel expenses.'},
+  {id:'archive', Icon:Archive, ro:'Registrul arhivat', en:'Archived records', roDesc:'Înregistrările arhivate pentru perioada aleasă.', enDesc:'Archived records for the selected period.'},
 ] as const;
 
-function ReportThumbnail({kind,Icon}:{kind:LibraryKind;Icon:typeof CarFront}){
-  return <div className="ed-report-thumb" data-kind={kind} aria-hidden="true">
-    <div className="ed-thumb-paper">
-      <Icon size={17}/><i/><b/>
-      {kind==='finance'||kind==='mileage'?<svg viewBox="0 0 90 32" role="presentation"><path d={kind==='finance'?'M2 29H22V23H41V16H64V8H88':'M2 28L22 25L42 17L62 15L88 4'}/><path d="M2 31H88"/></svg>
-        :kind==='annual'?<svg viewBox="0 0 90 32" role="presentation"><path d="M2 30L33 2M19 30L50 2M37 30L68 2M54 30L85 2"/></svg>:<div className="ed-thumb-lines"><i/><i/><i/></div>}
-    </div>
-  </div>;
+type RecentReport = { id: LibraryKind; at: number; query: string; vehicle: string; period: string };
+function readRecent(key: string): RecentReport[] {
+  try {
+    const saved: unknown = JSON.parse(sessionStorage.getItem(key) ?? '[]');
+    return Array.isArray(saved) ? saved.filter(row => catalog.some(item=>item.id===row?.id) &&
+      typeof row.at==='number' && typeof row.query==='string' && typeof row.vehicle==='string' && typeof row.period==='string').slice(0,5) : [];
+  } catch { return []; }
 }
 
 export default function PremiumDownloads({data,language,currency,rate,preview,navigate}:{
@@ -42,6 +58,12 @@ export default function PremiumDownloads({data,language,currency,rate,preview,na
   const en=language==='en';
   const t=(ro:string,english:string)=>en?english:ro;
   const today=localDate(new Date(),data.profile.timezone);
+  const [view,setView]=useState<ReportView>('overview');
+  const [query,setQuery]=useState('');
+  const historyKey='autocare-report-recent:'+data.profile.userId;
+  const [recentState,setRecent]=useState<{key:string;items:RecentReport[]}>({key:'',items:[]});
+  useEffect(()=>{setRecent({key:historyKey,items:readRecent(historyKey)});},[historyKey]);
+  const recent = recentState.key===historyKey ? recentState.items : [];
   const [preset,setPreset]=useState('12');
   const initial=reportPeriod(preset,today);
   const [custom,setCustom]=useState(initial);
@@ -78,24 +100,39 @@ export default function PremiumDownloads({data,language,currency,rate,preview,na
   const nextDistances=useMemo(()=>selectedCars.flatMap(car=>upcomingMaintenance(rows.filter(row=>row.vehicleId===car.id),car.odometer,null,data.profile.timezone)
     .flatMap(item=>item.status.remainingKm==null?[]:[Math.max(0,item.status.remainingKm)])),[selectedCars,rows,data.profile.timezone]);
   const nextKm=nextDistances.length?Math.min(...nextDistances):null;
+  const currentVehicle=selectedCars.length===1 ? vehicleName(selectedCars[0]) : t('Toate vehiculele','All vehicles');
+  const inPeriod=useMemo(()=>rows.filter(row=>row.date&&(!period.from||row.date>=period.from)&&row.date<=(period.to||today)),[rows,period.from,period.to,today]);
+  const total=useMemo(()=>expenseSelection(inPeriod.filter(row=>isFinancialEntry(row,today)),period.to||today,period.from||undefined),[inPeriod,period.from,period.to,today]);
   const [measured,setMeasured]=useState<{key:string;distance:Record<string,number>}>();
   const mileageQuery=new URLSearchParams({...(vehicle?{vehicleId:vehicle}:{}),...(period.from?{from:period.from}:{}),...(period.to?{to:period.to}:{})}).toString();
   useEffect(()=>{
-    if(preview||invalid||!cars.length)return;
+    if(view!=='finance'||preview||invalid||!cars.length)return;
     const controller=new AbortController();
     void fetch('/api/v1/reports/distances?'+mileageQuery,{signal:controller.signal}).then(response=>response.ok?response.json():null).then(value=>{
       if(value&&!controller.signal.aborted)setMeasured({key:mileageQuery,distance:value});
     }).catch(()=>{});
     return ()=>controller.abort();
-  },[cars.length,invalid,mileageQuery,preview]);
+  },[cars.length,invalid,mileageQuery,preview,view]);
   function reportURL(report:LibraryKind,format:'pdf'|'csv'='pdf'){
     const params=new URLSearchParams({format,language:docLanguage,...(period.from?{from:period.from}:{}),...(period.to?{to:period.to}:{})});
     if(report==='mileage')return '/api/v1/smartdrive/vehicles/'+encodeURIComponent(vehicle||cars[0]?.id||'')+'/readings?'+params;
-    params.set('vehicleScope','active');params.set('archived','active');params.set('currency',selectedCurrency);params.set('report',report);
+    if(report!=='archive')params.set('vehicleScope','active');
+    params.set('archived',report==='archive'?'only':'active');
+    params.set('currency',selectedCurrency);
+    params.set('report',report==='fuel'?'finance':report==='archive'?'journal':report);
+    if(report==='fuel')params.set('financeCategory','Combustibil');
     if(vehicle)params.set('vehicleId',vehicle);
-    if(category)params.set('category',category);
-    if(kind)params.set('kind',kind);
+    if(category&&report!=='fuel')params.set('category',category);
+    if(kind&&report!=='fuel')params.set('kind',kind);
     return '/api/v1/export?'+params;
+  }
+  function remember(id:LibraryKind,url:string){
+    if(preview)return;
+    const at=Date.now();
+    const entry={id,at,query:url,vehicle:currentVehicle,period:periodLabel};
+    const next=[entry,...recent.filter(item=>item.query!==url)].slice(0,5);
+    setRecent({key:historyKey,items:next});
+    try { sessionStorage.setItem(historyKey,JSON.stringify(next)); } catch { /* Optional visit history. */ }
   }
   async function save(id:string,url:string,format:'pdf'|'csv'){
     if(running.current||preview||invalid)return;
@@ -104,89 +141,106 @@ export default function PremiumDownloads({data,language,currency,rate,preview,na
       const result=await downloadDocument(url,'AutoCare.'+format,format==='pdf'?'application/pdf':'text/csv');
       if(result==='saved')setMessage(t('Document salvat.','Document saved.'));
       if(result==='started')setMessage(t('Descărcarea a început.','Download started.'));
+      const spec=catalog.find(item=>item.id===id);
+      if(spec)remember(spec.id,url);
     }catch(cause){setError(documentDownloadError(cause,en));}
     finally{running.current=false;setPending('');}
   }
-  function open(report:LibraryKind,title:string){
-    setPreviewSource({url:reportURL(report)+'&view=1',name:title,mime:'application/pdf',nativeShare:true});
+  function open(url:string,title:string){
+    setPreviewSource({url:url+'&view=1',name:title,mime:'application/pdf',nativeShare:true});
   }
   if(!data.premium)return null;
   const disabled=invalid||preview;
   const periodLabel=(period.from?period.from+' – ':'')+(period.to||today);
-  return <section className="rg-premium-downloads ed-reports" data-workspace-ui>
-    <header className="ed-report-hero">
-      <div><h2>{t('Rapoartele garajului','Garage reports')}</h2>
-      <p>{t('Urmărește costurile, reviziile și termenele. Generează documente pentru perioada și vehiculele alese.','Review expenses, maintenance and deadlines. Generate reports for the period and vehicles you select.')}</p></div>
-      <FileText size={46} strokeWidth={1.1} aria-hidden="true"/>
+  const items = view==='overview' ? catalog.filter(item=>['finance','service','documents'].includes(item.id))
+    : view==='library' ? relevantResults(catalog,query,item=>[item[language],item.ro,item.en,item.roDesc,item.enDesc])
+    : catalog.filter(item=>item.id===view||(view==='annual'&&item.id==='journal'));
+
+  return <section className="rg-premium-downloads ed-reports signature-reports" data-workspace-ui>
+    <header className="signature-report-header">
+      <span className="signature-section-icon"><FileText size={23} aria-hidden="true"/></span>
+      <h2>{t('Rapoartele garajului','Garage reports')}</h2>
+      {cars.length>0&&<button className="ed-report-secondary" type="button" aria-pressed={view==='library'} onClick={()=>setView(view==='library'?'overview':'library')}><Library size={17}/>{t('Bibliotecă','Library')}</button>}
     </header>
     {cars.length===0 ? <aside className="ed-report-card ed-report-empty">
       <CarFront size={26}/><h3>{t('Dosarul începe cu primul vehicul','Your dossier starts with a vehicle')}</h3>
-      <p>{t('Adaugă un vehicul și înregistrează primul document, cost sau kilometraj.','Add a vehicle and record its first document, expense or odometer reading.')}</p>
+      <p>{t('Adaugă un vehicul pentru a genera rapoarte.','Add a vehicle to generate reports.')}</p>
       {navigate&&<button className="ed-report-primary" type="button" onClick={()=>navigate('Garaj')}>{t('Deschide garajul','Open garage')}</button>}
     </aside>:<>
-      <section className="ed-report-card ed-report-filter" aria-label={t('Filtrele rapoartelor','Report filters')}>
-        <header><SlidersHorizontal size={18}/><h3>{t('Filtre','Filters')}</h3><small>{periodLabel}</small></header>
-        <div className="ed-report-presets" role="group" aria-label={t('Perioada raportului','Report period')}>
-          {[
-            ['1',t('Luna curentă','Current month')],['previous',t('Luna trecută','Last month')],['3',t('3 luni','3 months')],
-            ['6',t('6 luni','6 months')],['12',t('12 luni','12 months')],['year',t('Anul curent','Current year')],
-            ['all',t('Toată perioada','All time')],['custom',t('Personalizat','Custom')],
-          ].map(([id,label])=><button key={id} type="button" aria-pressed={preset===id} onClick={()=>setPreset(id)}>{label}</button>)}
+      <nav className="signature-view-nav" aria-label={t('Categorii de rapoarte','Report categories')}>
+        {reportViews.map(([id,ro,english])=><button key={id} type="button" aria-pressed={view===id} onClick={()=>setView(id)}>{t(ro,english)}</button>)}
+      </nav>
+      <section className="signature-report-filters" aria-label={t('Filtrele rapoartelor','Report filters')}>
+        <div className="ed-filter-fields signature-report-main-filters">
+          <label>{t('Vehicul','Vehicle')}<FilterSelect value={vehicle} onChange={event=>{setVehicle(event.target.value);setCategory('');}}>
+            <option value="">{t('Toate vehiculele','All vehicles')}</option>{cars.map(car=><option value={car.id} key={car.id}>{vehicleName(car)}</option>)}</FilterSelect></label>
+          <label>{t('Perioadă','Period')}<FilterSelect value={preset} onChange={event=>setPreset(event.target.value)}>
+            {presets.map(([id,ro,english])=><option key={id} value={id}>{t(ro,english)}</option>)}</FilterSelect></label>
         </div>
         {preset==='custom'&&<div className="ed-filter-fields">
           <label>{t('De la','From')}<PremiumDateInput type="date" value={custom.from} onChange={event=>setCustom({...custom,from:event.target.value})}/></label>
           <label>{t('Până la','To')}<PremiumDateInput type="date" value={custom.to} onChange={event=>setCustom({...custom,to:event.target.value})}/></label>
         </div>}
-        <div className="ed-filter-fields">
-          <label>{t('Vehicul','Vehicle')}<FilterSelect value={vehicle} onChange={event=>{setVehicle(event.target.value);setCategory('');}}>
-          <option value="">{t('Toate vehiculele','All vehicles')}</option>{cars.map(car=><option value={car.id} key={car.id}>{vehicleName(car)}</option>)}</FilterSelect></label>
-          <label>{t('Categorie','Category')}<FilterSelect value={category} onChange={event=>setCategory(event.target.value)}>
-          <option value="">{t('Toate categoriile','All categories')}</option>{categories.map(item=><option key={item} value={item}>{translateApplicationCopy(item,language)}</option>)}</FilterSelect></label>
-          <label>{t('Tipul înregistrării','Record type')}<FilterSelect value={kind} onChange={event=>setKind(event.target.value)}>
-            <option value="">{t('Toate tipurile','All types')}</option><option value="document">{t('Documente','Documents')}</option>
-            <option value="service">{t('Întreținere','Maintenance')}</option><option value="expense">{t('Cheltuieli','Expenses')}</option>
-          </FilterSelect></label>
-        </div>
-        <details><summary>{t('Limbă, monedă și CSV','Language, currency and CSV')}<ChevronDown size={15}/></summary>
+        <details><summary>{t('Filtre avansate și export CSV','Advanced filters and CSV export')}<ChevronDown size={15}/></summary>
           <div className="ed-filter-fields">
+            <label>{t('Categorie','Category')}<FilterSelect value={category} onChange={event=>setCategory(event.target.value)}>
+              <option value="">{t('Toate categoriile','All categories')}</option>{categories.map(item=><option key={item} value={item}>{translateApplicationCopy(item,language)}</option>)}</FilterSelect></label>
+            <label>{t('Tipul înregistrării','Record type')}<FilterSelect value={kind} onChange={event=>setKind(event.target.value)}>
+              <option value="">{t('Toate tipurile','All types')}</option><option value="document">{t('Documente','Documents')}</option>
+              <option value="service">{t('Întreținere','Maintenance')}</option><option value="expense">{t('Cheltuieli','Expenses')}</option></FilterSelect></label>
             <label>{t('Limba PDF','PDF language')}<FilterSelect value={exportLanguage} onChange={event=>setExportLanguage(event.target.value as 'ro'|'en'|'')}>
-              <option value="">{t('Limba contului','Account language')}</option><option value="ro">Română</option><option value="en">English</option>
-            </FilterSelect></label>
+              <option value="">{t('Limba contului','Account language')}</option><option value="ro">Română</option><option value="en">English</option></FilterSelect></label>
             <label>{t('Monedă','Currency')}<FilterSelect value={exportCurrency} onChange={event=>setExportCurrency(event.target.value as DisplayCurrency|'')}>
-              <option value="">{t('Moneda contului','Account currency')} ({currency})</option><option value="RON">RON</option><option value="EUR">EUR</option>
-            </FilterSelect></label>
-            <button className="ed-report-secondary" type="button" disabled={disabled||!!pending} onClick={()=>void save('csv',reportURL('journal','csv'),'csv')}><Table2 size={16}/>{t('Exportă datele CSV','Export CSV data')}</button>
+              <option value="">{t('Moneda contului','Account currency')} ({currency})</option><option value="RON">RON</option><option value="EUR">EUR</option></FilterSelect></label>
+            <button className="ed-report-secondary" type="button" disabled={disabled||!!pending} onClick={()=>void save('csv',reportURL(view==='archive'?'archive':'journal','csv'),'csv')}><Table2 size={16}/>{t('Exportă CSV','Export CSV')}</button>
           </div>
         </details>
         {selectedCurrency==='EUR'&&<p>{currencyRateLabel(language,selectedRate)}</p>}
         {invalid&&<p role="alert">{t('Data finală trebuie să fie egală cu sau după data de început.','The end date must be on or after the start date.')}</p>}
       </section>
-      <section className="ed-report-library" aria-label={t('Biblioteca rapoartelor','Report library')}>
-        <h3>{t('Biblioteca rapoartelor','Report library')}</h3>
-        <div className="ed-report-library-grid">
-        {catalog.map(spec=>{
+      {view==='overview'&&!invalid&&<dl className="signature-report-metrics">
+        <div><dt>{t('Costuri înregistrate','Recorded expenses')}</dt><dd>{total.known.length?money(total.total):'—'}</dd></div>
+        <div><dt>{t('Înregistrări în perioadă','Records in period')}</dt><dd>{inPeriod.length}</dd></div>
+        <div><dt>{t('Vehicule incluse','Vehicles included')}</dt><dd>{selectedCars.length}</dd></div>
+      </dl>}
+      <section className="signature-report-list" aria-label={t('Biblioteca rapoartelor','Report library')}>
+        <header><h3>{view==='overview'?t('Rapoarte recomandate','Recommended reports'):view==='library'?t('Biblioteca rapoartelor','Report library'):t('Rapoarte disponibile','Available reports')}</h3>
+          {view==='library'&&<label className="signature-report-search"><Search size={17} aria-hidden="true"/><input type="search" aria-label={t('Caută rapoarte','Search reports')} placeholder={t('Caută rapoarte…','Search reports…')} value={query} onChange={event=>setQuery(event.target.value)}/></label>}</header>
+        {items.map(spec=>{
           const title=spec[language],mileageNeedsVehicle=spec.id==='mileage'&&!vehicle&&cars.length>1;
           const incompatible=spec.id==='service'&&kind&&kind!=='service'||spec.id==='documents'&&kind&&kind!=='document'||spec.id==='mileage'&&(!!category||!!kind);
           const blocked=disabled||mileageNeedsVehicle||!!incompatible;
-          return <article key={spec.id} className="ed-report-card">
-            <ReportThumbnail kind={spec.id} Icon={spec.Icon}/>
-            <div className="ed-report-card-body">
-              <h4>{title}</h4><p>{en?spec.enDesc:spec.roDesc}</p>
-              <small>PDF · {mileageNeedsVehicle?t('Alege un vehicul','Select one vehicle'):incompatible?t('Schimbă tipul sau categoria','Change record type or category'):periodLabel}</small>
-              <div className="ed-report-card-actions">
-                <button type="button" className="ed-report-secondary" disabled={blocked} onClick={()=>open(spec.id,title)} aria-label={t('Previzualizează: ','Preview: ')+title}><Eye size={16}/>{t('Previzualizează','Preview')}</button>
-                <button type="button" className="ed-report-primary" disabled={blocked||!!pending} aria-busy={pending===spec.id} onClick={()=>void save(spec.id,reportURL(spec.id),'pdf')} aria-label={t('Descarcă PDF: ','Download PDF: ')+title}><Download size={16}/>{pending===spec.id?t('Se generează…','Generating…'):'PDF'}</button>
-              </div>
+          const url=reportURL(spec.id);
+          return <article key={spec.id} className="signature-report-row">
+            <span className="signature-section-icon"><spec.Icon size={20} aria-hidden="true"/></span>
+            <div className="signature-report-copy"><h4>{title}</h4>{view!=='overview'&&<p>{en?spec.enDesc:spec.roDesc}</p>}
+              <small>{mileageNeedsVehicle?t('Alege un vehicul','Select one vehicle'):incompatible?t('Schimbă tipul sau categoria','Change record type or category'):currentVehicle+' · '+periodLabel}</small></div>
+            <div className="signature-report-actions">
+              <button type="button" className="ed-report-secondary" disabled={blocked} onClick={()=>open(url,title)} aria-label={t('Previzualizează: ','Preview: ')+title} title={t('Previzualizează, imprimă sau distribuie','Preview, print or share')}><Eye size={16}/></button>
+              <ActionMenu label={t('Acțiuni: ','Actions: ')+title} disabled={blocked}>
+                <button type="button" disabled={!!pending} aria-busy={pending===spec.id} onClick={()=>void save(spec.id,url,'pdf')}><Download size={16}/>{t('Generează și descarcă PDF','Generate and download PDF')}</button>
+                <button type="button" onClick={()=>open(url,title)}><Eye size={16}/>{t('Previzualizează, imprimă sau distribuie','Preview, print or share')}</button>
+              </ActionMenu>
             </div>
           </article>;
         })}
-        </div>
+        {!items.length&&<p role="status">{t('Niciun raport nu corespunde căutării.','No reports match your search.')}</p>}
         {message&&<p role="status">{message}</p>}
         {error&&<p role="alert">{error}</p>}
       </section>
-      {!invalid&&<ReportOverview rows={rows} today={today} from={period.from} to={period.to} vehicles={selectedCars}
+      {view==='overview'&&recent.length>0&&<section className="signature-report-list" aria-label={t('Rapoarte recente','Recent reports')}>
+        <header><h3>{t('Rapoarte recente','Recent reports')}</h3></header>
+        {recent.slice(0,3).map(item=>{
+          const spec=catalog.find(option=>option.id===item.id);
+          if(!spec||!/^\/api\/v1\/(export\?|smartdrive\/vehicles\/)/.test(item.query))return null;
+          return <article className="signature-report-row" key={item.query}><span className="signature-section-icon"><History size={18}/></span>
+            <div className="signature-report-copy"><h4>{spec[language]}</h4><small>{item.vehicle} · {item.period}</small></div>
+            <button className="ed-report-secondary" disabled={preview} type="button" onClick={()=>open(item.query,spec[language])} aria-label={t('Previzualizează: ','Preview: ')+spec[language]}><Eye size={17}/></button>
+          </article>;
+        })}
+      </section>}
+      {view==='finance'&&!invalid&&<ReportOverview rows={rows} today={today} from={period.from} to={period.to} vehicles={selectedCars}
         vehicleCount={selectedCars.length} distance={measured?.key===mileageQuery?measured.distance:undefined} en={en} nextKm={nextKm} money={money}/>}
-      {rows.length===0&&navigate&&<button className="ed-report-secondary" type="button" onClick={()=>navigate('Cheltuieli')}>{t('Deschide cheltuielile','Open expenses')}</button>}
     </>}
     {previewSource&&<DocumentPreview source={previewSource} onClose={()=>setPreviewSource(null)}/>}
   </section>;

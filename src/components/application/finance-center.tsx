@@ -16,13 +16,17 @@ import { budgetState, financeSignals, financeGroup, financeOverview, financialCh
 import { filterRecords } from '@/lib/record-filters';
 import type { dashboard } from '@/lib/service';
 import { useApplicationLanguage, useApplicationLocale } from '../application-locale';
-import { TitaniumWave } from '../titanium-wave';
 import './finance-center.css';
 
 type Data = Awaited<ReturnType<typeof dashboard>>;
 type Entry = Data['records'][number];
 type Sample = { bani: number; count: number; known: number };
 const pageSize = 10;
+const financeTabs = [
+  ['summary','Rezumat','Summary'], ['trends','Evoluție','Trends'], ['categories','Categorii','Categories'],
+  ['transactions','Tranzacții','Transactions'], ['budgets','Bugete','Budgets'],
+] as const;
+type FinanceTab=typeof financeTabs[number][0];
 
 export function FinanceCenter({ data, today, primaryId, preview, money, currency, onEdit, onArchive, onDelete, onRestore, onAi, onRefresh }: {
   data: Data; today: string; primaryId: string; preview: boolean; money: (bani: number) => string; currency: 'RON' | 'EUR';
@@ -36,7 +40,8 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
     Combustibil: t('Combustibil', 'Fuel'), Service: 'Service', Frâne: t('Frâne', 'Brakes'), RCA: 'RCA', ITP: 'ITP',
     Anvelope: t('Anvelope', 'Tyres'), Distribuție: t('Distribuție', 'Timing system'), 'Alte cheltuieli': t('Alte cheltuieli', 'Other expenses'),
   };
-  const [mobileDetails,setMobileDetails]=useState(false),[mobileFilters,setMobileFilters]=useState(false);
+  const [section,setSection]=useState<FinanceTab>('summary');
+  const [filtersOpen,setFiltersOpen]=useState(false);
   const [vehicle, setVehicle] = useState('');
   const [view, setView] = useState<'month' | 'year'>('year');
   const [group, setGroup] = useState('');
@@ -78,11 +83,11 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
   const changeText = (value: number | null) => value == null ? '—' : new Intl.NumberFormat(locale, { maximumFractionDigits: 1, signDisplay: 'exceptZero' }).format(value) + '%';
   const from = range === '6' || range === '12' || range === '24' ? new Date(Date.UTC(y,m-Number(range),1)).toISOString().slice(0,10) : range === 'month' ? month + '-01' : range === 'year' ? year + '-01-01' : undefined;
   const filters = { q: query.trim(), archived: archived ? 'all' : 'active', category, from, to: today } as const;
-  const selectedRows = filterRecords(report.entries.filter(row => !group || financeGroup(row) === group), filters);
-  const selection = expenseSelection(selectedRows, today, from);
-  const rows = selectedRows
-    .sort((a, b) => sort === 'amount' ? Number(a.amountKnown === false) - Number(b.amountKnown === false) || b.amountBani - a.amountBani :
-      sort === 'category' ? groups[financeGroup(a)].localeCompare(groups[financeGroup(b)], locale) : sort === 'old' ? (a.date || '9999').localeCompare(b.date || '9999') : (b.date || '').localeCompare(a.date || ''));
+  const eligible = report.entries.filter(row => !group || financeGroup(row) === group);
+  const ordered = eligible.sort((a, b) => sort === 'amount' ? Number(a.amountKnown === false) - Number(b.amountKnown === false) || b.amountBani - a.amountBani :
+    sort === 'category' ? groups[financeGroup(a)].localeCompare(groups[financeGroup(b)], locale) : sort === 'old' ? (a.date || '9999').localeCompare(b.date || '9999') : (b.date || '').localeCompare(a.date || ''));
+  const rows = filterRecords(ordered, filters);
+  const selection = expenseSelection(rows, today, from);
   const pages = Math.max(1, Math.ceil(rows.length / pageSize));
   const visiblePage = Math.min(page, pages - 1);
   const vehicleNames = new Map(data.vehicles.map(car => [car.id, car.brand + ' ' + car.model]));
@@ -125,22 +130,33 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
   });
   const date = (value: string | null) => value ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value + 'T12:00:00Z')) : '—';
 
-  return <div className="ac-finance" data-workspace-ui data-mobile-details={mobileDetails||undefined} data-mobile-filters={mobileFilters||undefined}>
+  return <div className="ac-finance signature-finance" data-workspace-ui>
     {reportStatus&&<p role="status">{reportStatus}</p>}
     {reportError&&<p role="alert">{reportError}</p>}
     {reportPreview&&<DocumentPreview source={reportPreview} onClose={()=>setReportPreview(null)}/>}
-    <div className="ac-m-finance-filter ac-finance-filter-toggle"><span>{t('Cheltuielile tale, pe scurt','Your expenses at a glance')}</span><button type="button" className="ac-m-round" onClick={()=>setMobileFilters(value=>!value)} aria-expanded={mobileFilters} aria-controls="ac-finance-ledger-filters" aria-label={t('Filtre cheltuieli','Expense filters')}><SlidersHorizontal size={21}/></button></div>
-      <div className="ac-finance-filters ac-finance-filter-panel" id="ac-finance-ledger-filters" aria-label={t('Filtre cheltuieli','Expense filters')}>
-        <header><div><strong>{t('Filtre cheltuieli','Expense filters')}</strong><small>{t('Alege categoria, perioada și ordinea.','Choose the category, period and order.')}</small></div><button type="button" onClick={()=>{setQuery('');setGroup('');setCategory('');setRange('year');setView('year');setPoint(null);setSort('recent');setArchived(false);setPage(0);}}>{t('Resetează','Reset')}</button><button type="button" className="ac-finance-filter-close" onClick={()=>setMobileFilters(false)} aria-label={t('Închide filtrele','Close filters')}>×</button></header>
+    <header className="signature-finance-header">
+      <div><Wallet size={23} aria-hidden="true"/><h2>{t('Centrul financiar auto','Vehicle finance center')}</h2></div>
+      <label>{t('Vehicul','Vehicle')}<FilterSelect aria-label={t('Vehicul','Vehicle')} value={vehicle} onChange={event=>{setVehicle(event.target.value);setPage(0);setPoint(null);}}>
+        <option value="">{t('Toate vehiculele','All vehicles')}</option>{data.vehicles.map(car=><option key={car.id} value={car.id}>{car.brand} {car.model} · {car.plate}</option>)}
+      </FilterSelect></label>
+    </header>
+    <div className="signature-finance-toolbar">
+      <nav className="signature-view-nav" aria-label={t('Secțiuni cheltuieli','Expense sections')}>
+        {financeTabs.filter(([id])=>id!=='categories'||data.premium).map(([id,ro,english])=><button type="button" key={id} aria-pressed={section===id} onClick={()=>setSection(id)}>{t(ro,english)}</button>)}
+      </nav>
+      <button type="button" className="signature-filter-toggle" onClick={()=>setFiltersOpen(value=>!value)} aria-expanded={filtersOpen} aria-controls="ac-finance-ledger-filters"><SlidersHorizontal size={17}/>{t('Filtre','Filters')}</button>
+    </div>
+    {filtersOpen&&<div className="signature-finance-filters" id="ac-finance-ledger-filters" aria-label={t('Filtre cheltuieli','Expense filters')}>
+        <header><strong>{t('Filtre cheltuieli','Expense filters')}</strong><button type="button" onClick={()=>{setQuery('');setGroup('');setCategory('');setRange('year');setView('year');setPoint(null);setSort('recent');setArchived(false);setPage(0);}}>{t('Resetează','Reset')}</button></header>
         <input type="search" maxLength={250} placeholder={t('Caută în cheltuieli…', 'Search expenses…')} aria-label={t('Caută cheltuieli', 'Search expenses')} value={query} onChange={e => { setQuery(e.target.value); setPage(0); }} />
         <FilterSelect aria-label={t('Categorie', 'Category')} value={category ? 'record:' + category : group} onChange={e => { const value = e.target.value; setCategory(value.startsWith('record:') ? value.slice(7) : ''); setGroup(value.startsWith('record:') ? '' : value); setPage(0); }}><option value="">{t('Toate categoriile', 'All categories')}</option>{Object.entries(groups).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          {[...new Set(report.entries.map(row => row.category))].sort((a,b) => a.localeCompare(b,locale)).map(name => <option key={name} value={'record:' + name}>{categoryName(name)}</option>)}
+          {[...new Set(report.entries.map(row => row.category))].sort((a,b) => a.localeCompare(b,locale)).map(name => <option key={name} value={'record:' + name}>{categoryName(name)}{name in groups ? ' · '+t('Subcategorie','Subcategory') : ''}</option>)}
         </FilterSelect>
         <FilterSelect aria-label={t('Perioadă', 'Period')} value={range} onChange={e => { setRange(e.target.value); if(e.target.value==='month'||e.target.value==='year'){setView(e.target.value);setPoint(null);} setPage(0); }}><option value="6">{t('Ultimele 6 luni','Last 6 months')}</option><option value="12">{t('Ultimele 12 luni','Last 12 months')}</option><option value="24">{t('Ultimele 2 ani','Last 2 years')}</option><option value="all">{t('Tot istoricul', 'All history')}</option><option value="month">{t('Luna curentă', 'Current month')}</option><option value="year">{t('Anul curent', 'Current year')}</option></FilterSelect>
         <FilterSelect aria-label={t('Sortare', 'Sort order')} value={sort} onChange={e => { setSort(e.target.value); setPage(0); }}><option value="recent">{t('Cele mai recente', 'Newest first')}</option><option value="old">{t('Cele mai vechi', 'Oldest first')}</option><option value="category">{t('Categorie A–Z', 'Category A–Z')}</option><option value="amount">{t('Valoare descrescătoare', 'Highest value')}</option></FilterSelect>
         <label className="check"><input type="checkbox" checked={archived} onChange={e => { setArchived(e.target.checked); setPage(0); }} /> {t('Include arhivate', 'Include archived')}</label>
-      </div>
-    <section className="ac-finance-card ac-selection-chart" aria-labelledby="ac-selection-chart">
+      </div>}
+    {section==='trends'&&<section className="ac-finance-card ac-selection-chart" aria-labelledby="ac-selection-chart">
       <header><div><h3 id="ac-selection-chart">{t('Toate cheltuielile', 'All expenses')}</h3>
         <p>{t('Totalul costurilor înregistrate în selecție', 'Recorded costs in the current selection')}</p></div>
         <strong>{money(historyTotal)}</strong>
@@ -151,16 +167,12 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
           {(en ? ['6M','1Y','2Y','All','Month','Year'] : ['6L','1A','2A','Tot','Luna','Anul'])[index]}
         </button>)}
       </div>
-    </section>
-    <button type="button" className="ac-m-finance-more" aria-controls="ac-finance-analysis" aria-expanded={mobileDetails} onClick={()=>setMobileDetails(value=>!value)}>{t('Bugete, categorii și analiză','Budgets, categories & analysis')} <Sparkles size={16}/></button>
-    <div className="ac-finance-analysis" id="ac-finance-analysis" data-open={mobileDetails}>
-    <section className="ac-finance-hero"><TitaniumWave />
-      <div><span className="studio-kicker">AUTOCARE · FINANCE</span><h2>{t('Centrul financiar auto', 'Vehicle finance center')}</h2><p>{t('Costuri reale din cheltuieli, intervenții și documente, o singură dată per înregistrare.', 'Actual costs from expenses, service and documents, counted once per record.')}</p></div>
-      <label>{t('Vehicul', 'Vehicle')}<FilterSelect aria-label={t('Vehicul','Vehicle')} value={vehicle} onChange={e => { setVehicle(e.target.value); setPage(0); setPoint(null); }}>
-        <option value="">{t('Toate vehiculele', 'All vehicles')}</option>{data.vehicles.map(car => <option key={car.id} value={car.id}>{car.brand} {car.model} · {car.plate}</option>)}
-      </FilterSelect></label>
-    </section>
-    <section className="ac-finance-kpis" aria-label={t('Rezumat financiar', 'Financial overview')}>
+    </section>}
+    {section==='summary'&&<section className="ac-finance-card signature-finance-total">
+      <div><h3>{t('Total în selecție','Selection total')}</h3><span>{historyKnown.length} {t('costuri înregistrate','recorded costs')}</span></div>
+      <strong>{historyKnown.length?money(historyTotal):'—'}</strong>
+    </section>}
+    {section==='summary'&&<section className="ac-finance-kpis" aria-label={t('Rezumat financiar', 'Financial overview')}>
       {[
         [Wallet, t('Luna curentă', 'Current month'), report.monthKnown ? money(report.monthBani) : '—', t('Costuri înregistrate', 'Recorded costs')],
         [CalendarDays, t('Anul curent', 'Current year'), report.yearKnown ? money(report.yearBani) : '—', year],
@@ -170,9 +182,8 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
         const MetricIcon = Icon as typeof Wallet;
         return <article key={String(label)} className="ac-finance-card"><MetricIcon size={18} aria-hidden="true" /><span>{String(label)}</span><strong>{String(value)}</strong><small>{String(detail)}</small></article>;
       })}
-    </section>
-    <div className="ac-finance-insights">
-      <section className="ac-finance-card ac-finance-chart">
+    </section>}
+    {section==='trends'&&<section className="ac-finance-card ac-finance-chart">
         <header><div><h3>{t('Evoluția cheltuielilor', 'Expense trends')}</h3><p>{view === 'year' ? year + ' / ' + (y - 1) : month + ' / ' + prevMonth}</p></div>
           <div className="ac-finance-toggle">{(['month', 'year'] as const).map(value => <button key={value} type="button" aria-pressed={view === value} onClick={() => { setView(value); setRange(value); setPage(0); setPoint(null); }}>{value === 'month' ? t('Lunar', 'Monthly') : t('Anual', 'Annual')}</button>)}</div>
         </header>
@@ -187,24 +198,21 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
               })}
               {chart.map((row,i)=>{const x=24+i*752/Math.max(1,chart.length-1);return <g key={row.label}>
                 <circle cx={x} cy={196-row.current.bani/scale*176} r={point===i?6:3} fill="var(--color-primary)"/>
-                {(chart.length<=12||i%5===0)&&<text className={chart.length<=12&&i%2?'ac-finance-month-alternate':undefined} x={x} y="228" textAnchor="middle" fill="currentColor" fontSize="12">{row.label}</text>}
                 <rect x={x-752/chart.length/2} y="0" width={752/chart.length} height="216" fill="transparent" tabIndex={0} role="button" aria-label={row.label+' · '+details(row.current)+' / '+details(row.previous)} onMouseEnter={()=>setPoint(i)} onFocus={()=>setPoint(i)} onClick={()=>setPoint(i)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' ') {e.preventDefault();setPoint(i);}}}><title>{row.label+' · '+details(row.current)}</title></rect>
               </g>;})}
             </svg>
+            <div className="signature-finance-axis" aria-hidden="true">{[0,Math.floor(chart.length/2),chart.length-1].map(index=><span key={index}>{chart[index]?.label}</span>)}</div>
           </div>
           <p className="ac-finance-legend"><span>{t('Perioada curentă', 'Current period')}</span><span>{t('Perioada comparată', 'Comparison period')}</span></p>
           <p className="ac-finance-point" aria-live="polite"><strong>{shown.label}</strong> · {details(shown.current)} / {details(shown.previous)}</p><small>{t('Comparație cu perioada precedentă completă. Lipsa înregistrărilor nu confirmă lipsa cheltuielilor.','Compared with the previous full period. Missing records do not confirm zero spending.')}</small>
         </> : <p>{t('Graficele comparative sunt disponibile în Premium.', 'Comparison charts are available in Premium.')}</p>}
-      </section>
-      <div className="ac-finance-side">
-        <FinanceBudget key={budgetCar?.id ?? 'empty'} vehicle={budgetCar} accountId={data.profile.userId} amount={budgetCar ? data.financeBudgets[budgetCar.id] ?? null : null} used={budgetUsage} premium={data.premium} preview={preview} money={money} onRefresh={onRefresh} />
-        <section className="ac-finance-card ac-finance-ai"><Sparkles size={22} /><h3>AutoCare AI Finance</h3><p>{t('Compară perioade, verifică unde se duc costurile și explorează sugestii pentru vehiculul ales.', 'Compare periods, review spending and explore suggestions for the selected vehicle.')}</p>
+      </section>}
+      {section==='budgets'&&<FinanceBudget key={budgetCar?.id ?? 'empty'} vehicle={budgetCar} accountId={data.profile.userId} amount={budgetCar ? data.financeBudgets[budgetCar.id] ?? null : null} used={budgetUsage} premium={data.premium} preview={preview} money={money} onRefresh={onRefresh} />}
+      {section==='summary'&&<section className="ac-finance-card ac-finance-ai"><Sparkles size={22} /><h3>AutoCare AI Finance</h3><p>{t('Compară perioade, verifică unde se duc costurile și explorează sugestii pentru vehiculul ales.', 'Compare periods, review spending and explore suggestions for the selected vehicle.')}</p>
           {data.premium&&<div className="ac-finance-signals"><p><strong>{t('Estimare lunară','Monthly estimate')}</strong><br/>{signals.forecastBani==null?t('Sunt necesare cel puțin 3 luni încheiate cu costuri înregistrate.','At least 3 completed months with recorded costs are required.'):money(signals.forecastBani)+' · '+t('medie din ','average of ')+signals.measuredMonths+t(' luni înregistrate; estimare, nu cost garantat.',' recorded months; estimate, not a guaranteed cost.')}</p>{signals.unusual.length>0&&<p role="status">{t('De verificat: ','Review: ')}{signals.unusual.length} {t('cheltuieli de cel puțin 3× mediana anului.','expenses at least 3× the annual median.')}</p>}</div>}
           <button type="button" className="primary" disabled={!budgetCar} onClick={() => budgetCar && onAi(budgetCar.id)}>{t('Deschide analiza', 'Open analysis')} <ArrowUpRight size={15} /></button>
-        </section>
-      </div>
-    </div>
-    {data.premium && <section className="ac-finance-categories ac-finance-card" aria-labelledby="ac-category-title">
+        </section>}
+    {section==='categories'&&data.premium&&<section className="ac-finance-categories ac-finance-card" aria-labelledby="ac-category-title">
       <h3 id="ac-category-title" className="ac-category-heading">{t('Cheltuieli pe categorii','Expenses by category')}</h3>
       <div className="ac-category-donut">
         <div className="ac-category-ring" aria-hidden="true" style={slices.length ? {background: `conic-gradient(${slices.join(', ')})`} : undefined}/>
@@ -223,9 +231,8 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
         })}
       </ul> : <p>{t('Nu există cheltuieli cunoscute în selecție.','There are no known expenses in this selection.')}</p>}
     </section>}
-    </div>
-    <section className="ac-finance-card ac-finance-history" aria-labelledby="ac-finance-history">
-      <header><div><span className="studio-kicker">AUTOCARE · LEDGER</span><h3 id="ac-finance-history">{t('Istoric cheltuieli', 'Expense history')}</h3><p>{t('Toate tranzacțiile, documentele și acțiunile într-un singur loc.', 'Transactions, documents and actions in one place.')}</p></div>
+    {section==='transactions'&&<section className="ac-finance-card ac-finance-history" aria-labelledby="ac-finance-history">
+      <header><div><h3 id="ac-finance-history">{t('Istoric cheltuieli', 'Expense history')}</h3></div>
         <div className="ac-finance-toggle">{data.premium ? <><button type="button" disabled={preview} onClick={()=>setReportPreview({url:exportUrl('pdf')+'&view=1',name:t('Situația cheltuielilor','Expense report'),mime:'application/pdf',nativeShare:true,downloadName:'autocare-situatia-cheltuielilor.pdf'})}>{t('Previzualizează raportul','Preview report')}</button><button type="button" disabled={preview||reportSaving} onClick={()=>void saveExpenseReport('pdf')}><Download size={15}/>{reportSaving?t('Se generează…','Generating…'):t('Descarcă PDF','Download PDF')}</button>{!preview&&<button type="button" disabled={reportSaving} onClick={()=>void saveExpenseReport('csv')}>CSV</button>}</> : <a className="button" href="/cont?tab=Premium">{t('Export Premium', 'Premium export')}</a>}</div>
       </header>
       <div className="ac-ledger-summary">{[
@@ -251,7 +258,7 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
         </tr>)}
       </tbody></table> : <p role="status">{t('Nu există cheltuieli care să corespundă selecției.', 'No expenses match the selection.')}</p>}
       {pages > 1 && <nav className="ac-finance-toggle" aria-label={t('Pagini istoric', 'Expense history pages')}><button type="button" disabled={!visiblePage} onClick={() => setPage(visiblePage - 1)}>{t('Anterior', 'Previous')}</button><span>{visiblePage + 1} / {pages}</span><button type="button" disabled={visiblePage + 1 >= pages} onClick={() => setPage(visiblePage + 1)}>{t('Următor', 'Next')}</button></nav>}
-    </section>
+    </section>}
   </div>;
 }
 

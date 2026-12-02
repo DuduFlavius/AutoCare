@@ -1146,8 +1146,8 @@ html,body{background:var(--color-surface-muted)!important}
 @media(max-width:760px){.app-shell .main:not(:where([class^="rg-"],[class^="rg-"] *)),.app-shell .main:has(.autocare-simple-home):not(:where([class^="rg-"],[class^="rg-"] *)){background:var(--workspace-canvas)!important}.app-shell .main .autocare-simple-hero:not(:where([class^="rg-"],[class^="rg-"] *)),.app-shell .main .autocare-simple-actions:not(:where([class^="rg-"],[class^="rg-"] *)),.app-shell .main .autocare-simple-due:not(:where([class^="rg-"],[class^="rg-"] *)){background:var(--color-primary-deep)!important}.app-shell .main .card:not(:where([class^="rg-"],[class^="rg-"] *)),.app-shell .main .stat:not(:where([class^="rg-"],[class^="rg-"] *)),.app-shell .main .empty:not(:where([class^="rg-"],[class^="rg-"] *)){background:var(--color-surface)!important;color:var(--color-text)!important}.app-shell .main input:not(:where([class^="rg-"],[class^="rg-"] *)),.app-shell .main textarea:not(:where([class^="rg-"],[class^="rg-"] *)),.app-shell .main select:not(:where([class^="rg-"],[class^="rg-"] *)){background:var(--color-surface)!important;color:var(--color-text)!important;border-color:var(--color-border)!important}}
 
 /* FINAL POLISH / white-first sapphire, readable typography throughout the product */
-:root{--bg:var(--color-bg);--panel:var(--color-surface);--panel2:var(--color-surface-muted);--text:var(--color-text);--muted:var(--color-muted);--border:var(--color-border);--accent:var(--color-primary);--cyan:var(--color-primary);--font-ui:Inter,'Segoe UI',Arial,sans-serif}
-body{background:var(--color-surface-muted)!important;color:var(--color-text)!important;font-family:var(--font-ui);font-size:15px;line-height:1.58;-webkit-font-smoothing:antialiased}
+:root{--bg:var(--color-bg);--panel:var(--color-surface);--panel2:var(--color-surface-muted);--text:var(--color-text);--muted:var(--color-muted);--border:var(--color-border);--accent:var(--color-primary);--cyan:var(--color-primary)}
+body{background:var(--color-surface-muted)!important;color:var(--color-text)!important;font-family:var(--font-ui);font-size:15px;line-height:1.58}
 .app-shell .main:not(:where([class^="rg-"],[class^="rg-"] *)){color:var(--color-text)!important}
 .app-shell .main .page-head h1:not(:where([class^="rg-"],[class^="rg-"] *)){font-size:clamp(28px,3vw,39px)!important;line-height:1.16!important;letter-spacing:-.035em!important;font-weight:750!important}
 .app-shell .main h2:not(:where([class^="rg-"],[class^="rg-"] *)){letter-spacing:-.025em!important;line-height:1.28!important}
@@ -1985,3 +1985,18 @@ html body .app-shell .quick-record-form .record-form-footer button.primary:not(:
 .founder-shell .mail-center textarea:not(:where([class^="rg-"],[class^="rg-"] *)){width:100%;min-height:180px}
 .founder-shell .mail-center button:not(:where([class^="rg-"],[class^="rg-"] *)){display:inline-flex;align-items:center;gap:7px}
 @media(max-width:1100px){.founder-shell .mail-center-grid:not(:where([class^="rg-"],[class^="rg-"] *)){grid-template-columns:minmax(0,1fr)}.founder-shell .mail-preview:not(:where([class^="rg-"],[class^="rg-"] *)){position:static}}
+html body .ac-workspace .dialog-backdrop[data-visible-dialog] {
+  inset:var(--ac-dialog-top,0px) 0 auto!important;
+  height:var(--ac-dialog-height,100dvh)!important;
+  overflow:hidden!important;
+  box-sizing:border-box
+}
+html body .ac-workspace .dialog-backdrop[data-visible-dialog]>.dialog {
+  max-height:100%!important;
+}
+html body .ac-workspace .dialog-backdrop[data-visible-dialog]>.dialog:has(.ws-launcher) {
+  display:flex!important;flex-direction:column;overflow:hidden!important
+}
+.ws-launcher {min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr)}
+.ws-launcher[data-searching=true] {grid-template-rows:auto minmax(0,1fr)}
+.ws-launch-results {min-height:0;overflow:auto;overscroll-behavior:contain}
