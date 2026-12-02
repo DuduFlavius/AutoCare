@@ -97,7 +97,14 @@ export const vehicles = pgTable(
     archived: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('vehicle_owner').on(t.userId), unique('vehicle_owner_pair').on(t.id, t.userId)],
+  (t) => {
+    const normalizedVin = sql`upper(regexp_replace(${t.vin}, '[[:space:]]', '', 'g'))`;
+    return [
+      index('vehicle_owner').on(t.userId),
+      unique('vehicle_owner_pair').on(t.id, t.userId),
+      uniqueIndex('vehicle_owner_normalized_vin').on(t.userId, normalizedVin).where(sql`${normalizedVin} <> ''`),
+    ];
+  },
 );
 // SmartDrive history is independent of the vehicle's confirmed odometer.
 export const mileageReadings = pgTable('mileage_readings', {

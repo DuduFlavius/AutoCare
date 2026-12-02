@@ -17,6 +17,28 @@ export const studioExtraTemplates = Object.fromEntries(Object.entries(moreTempla
 export const studioExtraEnglish = Object.fromEntries(Object.entries(moreTemplates).map(([id,[,,,label,title,body]])=>[
   id,{title,body,cta:'Open AutoCare',subject:'AutoCare — '+label},
 ]));
-export const studioStyles = ['signature','editorial','compact'] as const;
+export const studioStyles = [
+  'signature', 'editorial', 'compact', 'executive', 'platinum', 'graphite', 'minimal',
+  'corporate', 'security', 'maintenance', 'product-update', 'premium-membership',
+  'financial-report', 'concierge-support', 'celebration',
+] as const;
 export type StudioStyle = typeof studioStyles[number];
 export type StudioDesign = {style:StudioStyle;preheader?:string;englishPreheader?:string;formatted?:boolean};
+
+export const studioVisuals = {
+  signature: { label: 'Signature', palette: '#075365', banner: 'hero' },
+  editorial: { label: 'Editorial', palette: '#223c62', banner: 'hero' },
+  compact: { label: 'Compact', palette: '#344a56', banner: 'none' },
+  executive: { label: 'Executive', palette: '#1e4157', banner: 'rule' },
+  platinum: { label: 'Platinum', palette: '#485763', banner: 'rule' },
+  graphite: { label: 'Graphite', palette: '#303848', banner: 'band' },
+  minimal: { label: 'Minimal', palette: '#405252', banner: 'none' },
+  corporate: { label: 'Corporate', palette: '#274760', banner: 'band' },
+  security: { label: 'Security', palette: '#28456a', banner: 'rule' },
+  maintenance: { label: 'Maintenance', palette: '#255449', banner: 'rule' },
+  'product-update': { label: 'Product Update', palette: '#25437a', banner: 'band' },
+  'premium-membership': { label: 'Premium Membership', palette: '#624d27', banner: 'band' },
+  'financial-report': { label: 'Financial Report', palette: '#155454', banner: 'rule' },
+  'concierge-support': { label: 'Concierge Support', palette: '#334f6b', banner: 'none' },
+  celebration: { label: 'Celebration', palette: '#604065', banner: 'band' },
+} satisfies Record<StudioStyle, { label: string; palette: string; banner: 'hero' | 'none' | 'rule' | 'band' }>;

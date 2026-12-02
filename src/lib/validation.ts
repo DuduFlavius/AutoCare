@@ -20,7 +20,11 @@ export const vehicleInput = z.object({
     .min(2)
     .max(20)
     .transform((x) => x.toUpperCase()),
-  vin: text.max(17).optional().nullable(),
+  vin: z.string().max(250)
+    .transform(value => value.replace(/\s/g, '').toUpperCase())
+    .pipe(z.string().max(17))
+    .transform(value => value || null)
+    .optional().nullable(),
   engine: text.optional().nullable(),
   fuel: text.min(1),
   capacity: z.number().int().min(0).max(30000).optional().nullable(),

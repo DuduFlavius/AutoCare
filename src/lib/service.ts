@@ -90,7 +90,7 @@ function assertUniqueVehicle(cars: { plate: string; vin: string | null }[], data
   const plate = normalizeVehicleIdentifier(data.plate);
   const vin = normalizeVehicleIdentifier(data.vin);
   if (cars.some(car => normalizeVehicleIdentifier(car.plate) === plate)) throw new AppError(409, 'Există deja o mașină cu acest număr de înmatriculare.');
-  if (vin && cars.some(car => normalizeVehicleIdentifier(car.vin) === vin)) throw new AppError(409, 'Există deja o mașină cu acest VIN.');
+  if (vin && cars.some(car => normalizeVehicleIdentifier(car.vin) === vin)) throw new AppError(409, 'Acest vehicul există deja în garajul tău. Verifică seria VIN sau accesează vehiculul existent.');
 }
 
 export async function createVehicle(uid: string, input: unknown) {

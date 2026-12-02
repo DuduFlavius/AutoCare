@@ -1,4 +1,5 @@
 import type { StudioStyle } from './mail-studio-templates';
+import { editorialPresets } from './mail-editorial-presets';
 
 type Copy = readonly [label: string, subject: string, title: string, preheader: string, body: string, cta: string];
 type Preset = readonly [id: string, topic: string, style: StudioStyle, scope: string, ro: Copy, en: Copy];
@@ -139,6 +140,7 @@ const presets = [
       'Intră din aplicație în Centrul de Suport sau folosește pagina de contact. Pentru o solicitare legată de cont, pornește din sesiunea ta și păstrează conversația în canalul oficial.','Vezi canalele de contact'],
     ['Official channels','Where to get AutoCare help','Keep official channels close at hand','Use the contact page for enquiries.',
       'Open Support from the app or use the contact page. For an account enquiry, start from your own session and keep the conversation in the official channel.','View contact channels']],
+  ...editorialPresets,
 ] as const satisfies readonly Preset[];
 
 type PresetId = typeof presets[number][0];

@@ -213,3 +213,19 @@ html body .mail-center.mail-studio .mail-recipients .studio-recipient input[type
   .studio-recipient-reason { grid-column:2; }
   .studio-audience-toolbar > strong { flex-basis:100%; }
 }
+
+.studio-subject-picker { display: grid; gap: 12px; }
+.studio-subject-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 10px; }
+.studio-subject-filters > label { min-width: 0; display: grid; gap: 5px; }
+.studio-subject-results { margin: 0; padding: 0; display: grid; gap: 5px; list-style: none; }
+.studio-subject-results li { display: flex; gap: 4px; min-width: 0; align-items: stretch; }
+.mail-studio .studio-subject-select { display: flex; justify-content: space-between; text-align: left; flex: 1; min-width: 0; min-height: 48px; }
+.studio-subject-select span { min-width: 0; display: grid; gap: 3px; }
+.studio-subject-select strong { overflow-wrap: anywhere; }
+.studio-subject-select small { color: var(--color-muted); font-weight: 400; }
+.studio-subject-select svg { flex: none; }
+.mail-studio .studio-subject-favorite { width: 44px; padding-inline: 8px; }
+.mail-studio .studio-subject-favorite[aria-pressed=true] { color: var(--color-primary); }
+@media (max-width: 560px) { .studio-subject-filters { grid-template-columns: minmax(0, 1fr); } }
+.studio-recommended-template h2 { margin: 0 0 6px; }
+.studio-recommended-template p { margin: 0 0 12px; }

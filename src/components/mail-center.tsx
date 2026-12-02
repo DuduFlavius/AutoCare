@@ -12,8 +12,10 @@ import { EmailGallery, defaultStudioStyle } from './mail-studio-gallery';
 import MailRichText from './mail-rich-text';
 import {MailPresetField} from './mail-preset-field';
 import {mailTopic,mailTopics} from '@/lib/mail-topics';
+import { MailSubjectPicker } from './mail-subject-picker';
+import type { MailSubject } from '@/lib/mail-subjects';
 import {signatureTemplateMetadata} from '@/lib/mail-signature-templates';
-import {studioStyles,type StudioStyle} from '@/lib/mail-studio-templates';
+import {studioStyles,studioVisuals,type StudioStyle} from '@/lib/mail-studio-templates';
 import type { mailCenterOverview, campaignDetail } from '@/lib/mail-center';
 import { emailCategory, emailCategories } from '@/lib/mail-preference-categories';
 import { requestConfirmation } from './premium-dialogs';
@@ -89,6 +91,7 @@ export default function MailCenter() {
   const design={style,preheader,englishPreheader,formatted};
   const [previewError,setPreviewError]=useState('');
   const [step,setStep]=useState(0);
+  const [suggestedSubject, setSuggestedSubject] = useState<MailSubject | null>(null);
   const [releaseMode,setReleaseMode]=useState<'approval'|'auto'>('approval');
   const [releaseVersion, setReleaseVersion] = useState('');
   const [releaseDate, setReleaseDate] = useState('');
@@ -289,7 +292,7 @@ export default function MailCenter() {
     <div className="mail-center mail-studio">
       <header className="studio-masthead">
         <div className="studio-brand"><span className="studio-brand-mark"><Mail size={24}/></span><div><h2>Mail Studio</h2><p>{t('Comunicări AutoCare','AutoCare communications')}</p></div></div>
-        <button type="button" className="studio-primary" disabled={busy} onClick={()=>{choose('administrative');setRecipients([]);setSegment('');setSearch('');setSelectedOnly(false);setDetail(null);setSection('compose');setStep(0);}}>
+        <button type="button" className="studio-primary" disabled={busy} onClick={()=>{choose('administrative');setSuggestedSubject(null);setRecipients([]);setSegment('');setSearch('');setSelectedOnly(false);setDetail(null);setSection('compose');setStep(0);}}>
           <Plus size={17}/>{t('Ciornă nouă','New draft')}
         </button>
       </header>
@@ -324,14 +327,43 @@ export default function MailCenter() {
           <article><h3>{section==='delivery'?t('Confirmarea livrării','Delivery confirmation'):t('Automatizări','Automations')}</h3><p>{section==='delivery'?t('Confirmările provin din evenimentele providerului. Gmail raportează acceptarea mesajului.','Delivery confirmations come from provider events. Gmail reports message acceptance.'):data.automation.enabled?t('Autorizate pe server','Authorized on the server'):t('În așteptarea configurării','Awaiting setup')}</p><button type="button" onClick={()=>setSection(section==='delivery'?'history':'automation')}><ArrowRight size={16}/>{section==='delivery'?t('Vezi istoricul','View history'):t('Deschide automatizările','Open automations')}</button></article>
         </div>}
       </section>}
+      {section==='overview' && <section className="studio-surface">
+        <h2>{t('Pregătește o comunicare', 'Prepare a message')}</h2>
+        <div className="studio-quick-options">
+          {([
+            ['app_update', 'Actualizare', 'App update'],
+            ['maintenance_notice', 'Mentenanță', 'Maintenance'],
+            ['operation_restore_check', 'Serviciu restabilit', 'Service restoration'],
+            ['newsletter_editorial', 'Newsletter', 'Newsletter'],
+            ['support_details', 'Suport', 'Support'],
+            ['billing_plan_confirm', 'Utilizatori Premium', 'Premium users'],
+            ['report_month_reconcile', 'Raport', 'Report'],
+          ] as const).map(([id, ro, english]) => <button key={id} type="button" disabled={busy}
+            onClick={() => { setSuggestedSubject(null); setRecipients([]); setSegment(''); chooseFromGallery(id); }}>
+            {t(ro, english)}<ArrowRight size={16}/>
+          </button>)}
+        </div>
+      </section>}
       {section==='compose'&&<ol className="studio-steps" aria-label={t('Pași de redactare','Composition steps')}>
         {steps.map(([ro,english],index)=><li key={ro}><button type="button" aria-current={step===index?'step':undefined} disabled={busy || index>=2 && !hasAudience || index===3 && !messageReady} onClick={()=>setStep(index)}><span>{step>index?<CircleCheck size={15}/>:index+1}</span>{t(ro,english)}</button></li>)}
       </ol>}
       {section==='compose'&&step===0&&<section className="studio-surface studio-quick-templates">
-        <h2>{t('Alege un șablon','Choose a template')}</h2>
-        <div className="studio-quick-options">
-          {(['administrative','welcome','document_update','support_details'] as const).map(id=><button type="button" key={id} disabled={busy} onClick={()=>chooseFromGallery(id)}>{en?englishEmailCopy[id]?.title:data.templates[id].label}<ArrowRight size={16}/></button>)}
-        </div>
+        {suggestedSubject ? <div className="studio-recommended-template">
+          <div>
+            <h2>{suggestedSubject[en ? 'en' : 'ro']}</h2>
+            <p>{t('Șablon recomandat', 'Recommended template')} · {en ? englishEmailCopy[suggestedSubject.template].title : data.templates[suggestedSubject.template].label}</p>
+          </div>
+          <div className="studio-quick-options">
+            <button type="button" onClick={() => setSuggestedSubject(null)}>{t('Schimbă subiectul', 'Change the subject')}</button>
+            <button type="button" className="studio-primary" disabled={busy} onClick={() => {
+              chooseFromGallery(suggestedSubject.template);
+              setSubject(suggestedSubject.ro);
+              setEnglishSubject(suggestedSubject.en);
+              setEnglishMessage(englishEmailCopy[suggestedSubject.template].body);
+              setEnglishCta(englishEmailCopy[suggestedSubject.template].cta);
+            }}>{t('Folosește șablonul', 'Use the template')}<ArrowRight size={16}/></button>
+          </div>
+        </div> : <MailSubjectPicker language={en ? 'en' : 'ro'} disabled={busy} onPick={setSuggestedSubject}/>}
         <button className="studio-freeform" type="button" disabled={busy} onClick={()=>{choose('administrative');setSubject('');setMessage('');setPreheader('');setEnglishPreheader('');setStep(1);}}><PenLine size={16}/>{t('Scrie de la zero','Write from scratch')}</button>
         <details><summary>{t('Toate șabloanele','All templates')}</summary>{gallery}</details>
       </section>}
@@ -443,7 +475,7 @@ export default function MailCenter() {
           </details>
           <details><summary>{t('Buton, stil și text de previzualizare','Button, style and preview text')}</summary>
           <label>{t('Preheader','Preheader')}<input value={preheader} disabled={saved||busy} maxLength={130} onChange={e=>setPreheader(e.target.value)}/></label>
-          <label>{t('Stil vizual','Visual style')}<FilterSelect value={style} disabled={saved||busy} onChange={e=>setStyle(e.target.value as StudioStyle)}>{studioStyles.map(id=><option key={id}>{id}</option>)}</FilterSelect></label>
+          <label>{t('Stil vizual','Visual style')}<FilterSelect value={style} disabled={saved||busy} onChange={e=>setStyle(e.target.value as StudioStyle)}>{studioStyles.map(id=><option key={id} value={id}>{studioVisuals[id].label}</option>)}</FilterSelect></label>
           <label>
             Text buton CTA
             <input

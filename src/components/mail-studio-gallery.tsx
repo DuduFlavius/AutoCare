@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ArrowUpRight, Search, Star, Mail, SlidersHorizontal } from 'lucide-react';
 import { englishEmailCopy } from '@/lib/email-copy-en';
 import { emailTemplates, templateCategory, type EmailTemplate } from '@/lib/email-templates';
-import { studioStyles, type StudioDesign, type StudioStyle } from '@/lib/mail-studio-templates';
+import { studioStyles, studioVisuals, type StudioDesign, type StudioStyle } from '@/lib/mail-studio-templates';
 import {signatureTemplateMetadata} from '@/lib/mail-signature-templates';
 import {mailTopic,mailTopics} from '@/lib/mail-topics';
 import { FilterSelect } from './filter-select';
@@ -73,7 +73,7 @@ export function EmailGallery({ entries, language, onChoose, disabled }: {
     <details className="studio-advanced"><summary><SlidersHorizontal size={15}/>{t('Filtre avansate','Advanced filters')}</summary><div className="studio-filters">
       <label>{t('Categorie','Category')}<FilterSelect value={category} onChange={e=>{setPage(0);setCategory(e.target.value);}}><option value="">{t('Toate','All')}</option><option value="transactional">{t('Tranzacțional','Transactional')}</option><option value="promotional">{t('Promoțional','Promotional')}</option></FilterSelect></label>
       <label>{t('Subiect tematic','Topic')}<FilterSelect value={topic} onChange={e=>{setPage(0);setTopic(e.target.value);}}><option value="">{t('Toate subiectele','All topics')}</option>{mailTopics.map(item=><option key={item.id} value={item.id}>{en?item.en:item.ro}</option>)}</FilterSelect></label>
-      <label>{t('Stil','Style')}<FilterSelect value={style} onChange={e=>{setPage(0);setStyle(e.target.value);}}><option value="">{t('Toate','All')}</option>{studioStyles.map(value=><option key={value}>{value}</option>)}</FilterSelect></label>
+      <label>{t('Stil','Style')}<FilterSelect value={style} onChange={e=>{setPage(0);setStyle(e.target.value);}}><option value="">{t('Toate','All')}</option>{studioStyles.map(value=><option key={value} value={value}>{studioVisuals[value].label}</option>)}</FilterSelect></label>
       <label>{t('Limba modelului','Template language')}<FilterSelect value={lang} onChange={e=>setLang(e.target.value==='en'?'en':'ro')}><option value="ro">Română</option><option value="en">English</option></FilterSelect></label>
     </div></details>
     <p className="studio-gallery-count" role="status">{filtered.length} {t('modele disponibile','available templates')}</p>
@@ -86,11 +86,11 @@ export function EmailGallery({ entries, language, onChoose, disabled }: {
         const heading=subject||item.label;
         const topic=mailTopics.find(group=>group.id===mailTopic(item.template));
         return <article className="studio-template" key={item.id}>
-          <div className="studio-thumbnail" data-style={design.style} aria-hidden="true">
+          <div className="studio-thumbnail" data-style={design.style} style={{ backgroundColor: studioVisuals[design.style].palette }} aria-hidden="true">
             <div><Mail size={18}/><span>AutoCare</span></div>
             <strong>{heading}</strong>
           </div>
-          <div className="studio-template-copy"><strong>{lang==='en'?(copy?.title??item.label):item.label}</strong><span>{topic?t(topic.ro,topic.en):design.style} · {item.category==='promotional'?t('Promoțional','Promotional'):t('Tranzacțional','Transactional')}</span></div>
+          <div className="studio-template-copy"><strong>{lang==='en'?(copy?.title??item.label):item.label}</strong><span>{topic?t(topic.ro,topic.en):studioVisuals[design.style].label} · {item.category==='promotional'?t('Promoțional','Promotional'):t('Tranzacțional','Transactional')}</span></div>
           <div className="studio-template-actions">
             <button type="button" disabled={disabled} onClick={()=>{update({...marks,recent:[item.id,...marks.recent.filter(id=>id!==item.id)].slice(0,20)});onChoose(item.id);}}>{t('Folosește modelul','Use template')} <ArrowUpRight size={14}/></button>
             <button type="button" aria-pressed={marks.favorites.includes(item.id)} aria-label={t('Favorit','Favourite')+' · '+item.label} onClick={()=>update({...marks,favorites:marks.favorites.includes(item.id)?marks.favorites.filter(id=>id!==item.id):[...marks.favorites,item.id]})}><Star size={16} fill={marks.favorites.includes(item.id)?'currentColor':'none'}/></button>

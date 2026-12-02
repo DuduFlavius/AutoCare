@@ -593,7 +593,28 @@ test('vehicle onboarding stores optional documents and rejects duplicate identif
   const noVin = await svc.createVehicle(id,{...input,plate:'TM44TEST',vin:null});
   await svc.createVehicle(id,{...input,plate:'TM45TEST',vin:null});
   await assert.rejects(()=>svc.editVehicle(id,noVin.id,{...input,plate:'TM44TEST'}),{status:409});
-  assert.equal((await svc.editVehicle(id,vehicle.id,{...input,vin:input.vin.toLowerCase()})).id,vehicle.id);
+  assert.equal((await svc.editVehicle(id,vehicle.id,{...input,vin:input.vin.toLowerCase()})).vin,input.vin);
+  await assert.rejects(() => svc.createVehicle(id, { ...input, plate:'QA SPACE', vin:' uu1 lsdabh12345678 ' }), { status:409 });
+
+  for (let count = 2; count < 100; count++) {
+    const row = await svc.createVehicle(id, { ...input, plate:'QA NO VIN '+count, vin:count % 2 ? '' : null });
+    assert.equal(row.vin,null);
+  }
+  const fleet = await db().select().from(s.vehicles).where(eq(s.vehicles.userId, id));
+  assert.equal(fleet.filter(row => row.vin === null).length,100);
+
+  const sameVin = await Promise.allSettled(['QA VIN1','QA VIN2'].map(plate =>
+    svc.createVehicle(id, { ...input, plate, vin:'WBA3A51010F123456' }),
+  ));
+  assert.equal(sameVin.filter(result => result.status === 'fulfilled').length,1);
+  assert.equal(sameVin.filter(result => result.status === 'rejected' && result.reason.status === 409).length,1);
+  await assert.rejects(
+    () => db().insert(s.vehicles).values({ ...input, id:crypto.randomUUID(), userId:id, plate:'INDEX', vin:' uu1lsdab h12345678 ' }),
+    error => (error as { cause?: { constraint?: string } }).cause?.constraint === 'vehicle_owner_normalized_vin',
+  );
+  const withoutVin = await svc.editVehicle(id,vehicle.id,{...input,vin:' '});
+  assert.equal(withoutVin.vin,null);
+  assert.equal((await db().select().from(s.records).where(eq(s.records.vehicleId,vehicle.id)))[0].id,documents[0].id);
 });
 test('16 Vehicle photos stay private and reject document files', async () => {
   const png = Buffer.concat([
