@@ -37,7 +37,7 @@ main()
     if (failure.code === '23505' && failure.constraint === 'vehicle_owner_normalized_vin') {
       console.error('Production migration blocked by existing duplicate VINs within an account.');
     } else {
-      console.error('Production additive migrations failed. No connection details are logged.');
+      console.error('Mail Center migration failed. No connection details are logged.');
     }
     process.exit(1);
   });
