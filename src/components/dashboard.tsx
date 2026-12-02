@@ -69,6 +69,7 @@ import ServiceForecastCards from './service-forecast-cards';
 import { SignatureDialog } from './signature-form';
 import RecordEditor from './record-editor';
 import './targeted-green-ui-fixes.css';
+import './application/reference-board.css';
 import ServiceMileage from './service-mileage';
 import {parseServiceDetails} from '@/lib/service-details';
 import {completedServiceSeed} from '@/lib/completed-service';
@@ -1058,7 +1059,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
       </aside>
       {data&&!previewData&&<NativeTripSync ownerId={data.profile.userId} vehicles={data.vehicles.filter(v=>!v.archived)} onUpdated={refresh} onReview={()=>navigate('Plan întreținere')} english={language==='en'}/>}
       <SiteLanguage language={language} />
-      <ApplicationHeader onMenu={()=>setRacingMenu(true)} reference onLanguage={changeLanguage} title={tab === 'Dashboard' ? (language==='en'?'Home':'Acasă') : (tab==='Feedback utilizatori'?(language==='en'?'User feedback':'Feedback utilizatori'):(workspaceSections.find(s=>s.id===tab)?.[language] ?? tab))} name={name} unread={data?.notifications.filter(n=>!n.readAt).length ?? 0} premium={!!data?.premium} onSearch={()=>setLauncherOpen(true)} onNotifications={()=>navigate('Notificări')} onAccount={()=>navigate('Cont')} onPremium={()=>navigate('Premium')} onSignOut={()=>void signOut()} signingOut={signingOut} preview={!!previewData}/>
+      <ApplicationHeader onMenu={()=>setRacingMenu(true)} onHome={()=>void navigate('Dashboard')} reference onLanguage={changeLanguage} title={tab === 'Dashboard' ? (language==='en'?'Home':'Acasă') : (tab==='Feedback utilizatori'?(language==='en'?'User feedback':'Feedback utilizatori'):(workspaceSections.find(s=>s.id===tab)?.[language] ?? tab))} name={name} unread={data?.notifications.filter(n=>!n.readAt).length ?? 0} premium={!!data?.premium} onSearch={()=>setLauncherOpen(true)} onNotifications={()=>navigate('Notificări')} onAccount={()=>navigate('Cont')} onPremium={()=>navigate('Premium')} onSignOut={()=>void signOut()} signingOut={signingOut} preview={!!previewData}/>
       <MobileNavigation tab={tab} navigate={navigate} path={previewData?'/previzualizare':'/cont'} onAdd={()=>setLauncherOpen(true)}/>
       <main id="workspace-main" tabIndex={-1} aria-busy={busy||!data}
         className={

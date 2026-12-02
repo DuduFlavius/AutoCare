@@ -5,9 +5,9 @@ import { reportBrandLogo } from './report-brand';
 
 export const reportInk = rgb(.055,.15,.21);
 export const reportMuted = rgb(.30,.38,.43);
-export const reportAccent = rgb(.025,.39,.43);
-const rule = rgb(.84,.89,.90);
-const tint = rgb(.94,.97,.97);
+export const reportAccent = rgb(.04,.40,.29);
+const rule = rgb(.83,.89,.86);
+const tint = rgb(.94,.97,.95);
 export const reportPalette = [reportAccent,rgb(.26,.39,.63),rgb(.205,.52,.39),rgb(.59,.32,.26),rgb(.41,.34,.59),rgb(.51,.40,.20)];
 const white = rgb(1,1,1);
 export const A4 = { width:595.28, height:841.89, margin:42 };

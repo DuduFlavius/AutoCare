@@ -23,6 +23,8 @@ type Props = {
   onSelect?: (index: number) => void;
   selectedIndex?: number;
   referenceLabel?: string;
+  compact?: boolean;
+  axisTicks?: {label:string;position:number}[];
 };
 
 const width = 720;
@@ -32,7 +34,7 @@ const left = 20;
 const right = 700;
 const ticks = [1, .75, .5, .25, 0];
 
-export function SignaturePlot({ points, title, format, empty, selectLabel, mode = 'line', zeroBaseline = false, onSelect, selectedIndex, referenceLabel }: Props) {
+export function SignaturePlot({ points, title, format, empty, selectLabel, mode = 'line', zeroBaseline = false, onSelect, selectedIndex, referenceLabel, compact = false, axisTicks }: Props) {
   const gradient = useId();
   const [picked, setPicked] = useState<string>();
   const values = points.flatMap(point => [point.value, point.reference].filter((value): value is number => value != null));
@@ -74,7 +76,7 @@ export function SignaturePlot({ points, title, format, empty, selectLabel, mode 
   }
   const landmarks = [...new Set([0, Math.floor((points.length-1)/2), points.length-1])];
   const barWidth = Math.min(42,(right-left)/points.length*.62);
-  return <figure className="rg-signature-plot" aria-label={title}>
+  return <figure className="rg-signature-plot" data-compact={compact || undefined} aria-label={title}>
     <figcaption className="rg-signature-chart-readout">
       <span>{item.label}{item.detail && <small>{item.detail}</small>}</span>
       <strong>{item.value===null ? '—' : format(item.value)}{referenceLabel&&<small>{referenceLabel} · {item.reference==null?'—':format(item.reference)}</small>}</strong>
@@ -104,7 +106,10 @@ export function SignaturePlot({ points, title, format, empty, selectLabel, mode 
             style={{left:x(i)/width*100+'%',top:y(point.value!)/188*100+'%'}}/>;
         })}
       </div>
-      <div className="rg-signature-chart-dates" aria-hidden="true">{landmarks.map(i=><span key={points[i].key}>{points[i].label}</span>)}</div>
+      <div className="rg-signature-chart-dates" aria-hidden="true" data-positioned={!!axisTicks || undefined}>
+        {axisTicks ? axisTicks.map(tick=><span key={tick.label} style={{insetInlineStart:(left+(right-left)*tick.position)/width*100+'%'}}>{tick.label}</span>)
+          : landmarks.map(i=><span key={points[i].key}>{points[i].label}</span>)}
+      </div>
     </div>
     {points.length>1&&<input className="rg-signature-chart-slider" type="range" min="0" max={points.length-1} value={index} aria-label={selectLabel}
       aria-valuetext={item.label+' · '+(item.value===null?empty:format(item.value))} onChange={event=>select(Number(event.target.value))}/>}

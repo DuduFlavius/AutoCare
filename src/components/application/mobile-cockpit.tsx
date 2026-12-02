@@ -6,11 +6,14 @@ import {fuelConsumption} from '@/lib/fuel-log';
 import {mileageSeries} from '@/lib/mileage-history';
 import type {OdometerReading} from '@/lib/smartdrive-metrics';
 import {FilterSelect} from '../filter-select';
-import {SignaturePlot} from './signature-plot';
-import { CalendarDays, CarFront, ChevronRight, Files, Fuel, Gauge, Plus, Sparkles, Coins, Wrench, ShieldCheck, Route } from 'lucide-react';
+import {SignatureDonut, SignaturePlot} from './signature-plot';
+import { CalendarDays, CarFront, ChevronRight, Files, Fuel, Gauge, Plus, Sparkles, Coins, Wrench, ShieldCheck } from 'lucide-react';
 import type { dashboard } from '@/lib/service';
 import { useApplicationLanguage, useApplicationLocale } from '../application-locale';
 import { financeOverview } from '@/lib/finance-overview';
+import { isPlannedService } from '@/lib/planned-service';
+import { translateApplicationCopy } from '@/lib/application-language';
+import { parseServiceDetails } from '@/lib/service-details';
 import { documentStatus, localDate } from '@/lib/config';
 
 type Data=Awaited<ReturnType<typeof dashboard>>;
@@ -31,9 +34,24 @@ export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onD
  const active=data.vehicles.filter(row=>!row.archived);
  const consumption=fuelConsumption(rows.filter(row=>row.date&&row.date<=today));
  const km=(value:number)=>value.toLocaleString(locale,{maximumFractionDigits:0})+' km';
- const monthly=mileageSeries(readings.map((row,i)=>({...row,id:String(i),createdAt:row.recordedAt,source:''})),data.profile.timezone,today.slice(0,7)+'-01',today);
- const first=+new Date(monthly.first?.recordedAt??''), last=+new Date(monthly.last?.recordedAt??'');
- const plot=monthly.rows.map(row=>({key:row.id,label:date(row.date),position:first===last?.5:(+new Date(row.recordedAt)-first)/(last-first),value:row.odometer}));
+ const monthStart=today.slice(0,7)+'-01';
+ const trendStart=new Date(monthStart+'T12:00:00Z');
+ trendStart.setUTCMonth(trendStart.getUTCMonth()-5);
+ const history=mileageSeries(readings.map((row,i)=>({...row,id:String(i),createdAt:row.recordedAt,source:''})),data.profile.timezone,trendStart.toISOString().slice(0,10),today);
+ const monthlyDistance=history.rows.filter(row=>row.date>=monthStart);
+ const monthly=mileageSeries(monthlyDistance,data.profile.timezone,monthStart,today);
+ const first=Date.parse(trendStart.toISOString().slice(0,10)), last=Date.parse(today);
+ const monthLabels=new Intl.DateTimeFormat(locale,{month:'short',timeZone:'UTC'});
+ const position=(date:string)=>(Date.parse(date)-first)/Math.max(1,last-first);
+ const plot=history.rows.map(row=>({key:row.id,label:date(row.date),position:position(row.date),value:row.odometer}));
+ const axisTicks=Array.from({length:6},(_,i)=>{
+   const tick=new Date(trendStart);
+   tick.setUTCMonth(tick.getUTCMonth()+i);
+   return {label:monthLabels.format(tick),position:position(tick.toISOString().slice(0,10))};
+ });
+ const planned=rows.filter(row=>isPlannedService(row,today)&&!parseServiceDetails(row.parts??'').completedBy);
+ const colors=['#12825c','#398cad','#8f6394','#688239','#a56e2c','#627ab9','#ad554c','#64746c'];
+ const breakdown=finance.categories('month').filter(item=>item.bani>0).sort((a,b)=>b.bani-a.bani).map((item,i)=>({...item,key:item.group,amount:item.bani,color:colors[i]}));
  const firstVehicle=data.vehicles.length===0;
  return <div className="rg-mobile-home" data-empty-garage={!car||undefined} data-first-vehicle={firstVehicle||undefined} data-workspace-ui>
   {firstVehicle?<><section className="ac-home-empty-garage ac-home-first-vehicle" aria-labelledby="home-empty-garage-title">
@@ -56,22 +74,32 @@ export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onD
     </div>
     <div className="rg-home-snapshot">
       <button type="button" className="rg-home-odometer" onClick={()=>onVehicle(car.id)}>
-        <Gauge size={19} aria-hidden="true"/><span>{t('Kilometraj actual','Current odometer')}</span><strong>{km(car.odometer)}</strong>
+        <span className="rg-home-metric-label"><Gauge size={16} aria-hidden="true"/>{t('Kilometraj actual','Current odometer')}</span><strong>{km(car.odometer)}</strong>
+        {monthly.distance!=null&&<small>+{km(monthly.distance)} {t('luna aceasta','this month')}</small>}
       </button>
       {[
         {Icon:Coins,label:t('Cheltuieli în luna curentă','Current month expenses'),value:finance.monthKnown?money(finance.monthBani):'—',run:()=>onDrill('Cheltuieli',car.id,finance.entries.map(r=>r.id),t('Cheltuielile mașinii','Vehicle expenses'))},
         {Icon:Fuel,label:t('Consum mediu confirmat','Confirmed average consumption'),value:consumption?consumption.litersPer100Km.toLocaleString(locale,{maximumFractionDigits:2})+' L/100 km':'—',run:()=>navigate('Rapoarte')},
-        {Icon:Route,label:t('Distanță în luna curentă','Current month distance'),value:monthly.distance==null?'—':km(monthly.distance),run:()=>navigate('Kilometraj')},
-      ].map(({Icon,label,value,run})=><button type="button" key={label} onClick={run}><Icon size={17}/><span>{label}</span><strong>{value}</strong></button>)}
+        {Icon:Wrench,label:t('Întrețineri active','Planned maintenance'),value:planned.length.toLocaleString(locale),run:()=>navigate('Întreținere')},
+      ].map(({Icon,label,value,run})=><button type="button" key={label} onClick={run}><span className="rg-home-metric-label"><Icon size={16} aria-hidden="true"/>{label}</span><strong>{value}</strong></button>)}
     </div>
     <div className="rg-home-workbench">
       <section className="rg-home-insights">
-        <header><h2>{t('Evoluția kilometrajului','Mileage trend')}</h2><button type="button" onClick={()=>navigate('Kilometraj')}>{t('Detalii','Details')}<ChevronRight size={16}/></button></header>
-        <SignaturePlot key={car.id} title={t('Citirile din luna curentă','Current month readings')} points={plot} format={km}
-          selectLabel={t('Alege citirea','Choose reading')} empty={t('Citirile confirmate din luna curentă vor apărea aici.','Confirmed readings from this month will appear here.')}/>
+        <header><div><h2>{t('Evoluția kilometrajului','Mileage trend')}</h2><small className="rg-home-trend-range">{t('6 luni','6 months')}</small></div><button type="button" onClick={()=>navigate('Kilometraj')}>{t('Detalii','Details')}<ChevronRight size={16}/></button></header>
+        <SignaturePlot key={car.id} title={t('Citiri din ultimele 6 luni','Readings from the last 6 months')} points={plot} format={km} axisTicks={axisTicks} compact
+          selectLabel={t('Alege citirea','Choose reading')} empty={t('Citirile confirmate din ultimele 6 luni vor apărea aici.','Confirmed readings from the last 6 months will appear here.')}/>
         {exchangeNote&&<small>{exchangeNote}</small>}
       </section>
-      <section className="rg-home-attention">
+      <section className="rg-home-distribution">
+        <header><h2>{t('Distribuția cheltuielilor','Expense breakdown')}</h2></header>
+        {breakdown.length>0?<div className="rg-home-donut">
+          <SignatureDonut segments={breakdown} label={t('Luna curentă','This month')} total={money(finance.monthBani).replace(/[\u00a0\u202f]/g,' ')}/>
+          <ul>{breakdown.map(item=><li key={item.key}><i aria-hidden="true" style={{background:item.color}}/><span>{translateApplicationCopy(item.group,en?'en':'ro')}</span><strong>{Math.round(item.share)}%</strong></li>)}</ul>
+        </div>:<p>{t('Cheltuielile din luna curentă vor apărea aici.','This month’s expenses will appear here.')}</p>}
+      </section>
+    </div>
+    <div className="rg-home-activity">
+      <section className="rg-home-secondary rg-home-attention">
         <header><h2>{t('Întreținere și documente','Maintenance and documents')}</h2></header>
         <button type="button" className="rg-home-service-row" onClick={onNextService}><Wrench size={20}/><span><strong>{next?.service.title??t('Planifică o intervenție','Schedule maintenance')}</strong><small>{next?.status.remainingKm!=null?km(Math.max(0,next.status.remainingKm)):next?.raw?date(next.raw):t('Următoarea intervenție','Next maintenance')}</small></span><ChevronRight size={16}/></button>
         {['ITP','RCA','Rovinietă','CASCO'].map(category=>{
@@ -80,8 +108,6 @@ export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onD
           return <button type="button" className="rg-home-doc-row" key={category} onClick={()=>onDrill('Documente',car.id,record?[record.id]:[],category)}><ShieldCheck size={18}/><span>{category==='Rovinietă'?t('Rovinietă','Vignette'):category}</span><small>{badge}</small><ChevronRight size={15}/></button>;
         })}
       </section>
-    </div>
-    <div className="rg-home-activity">
       <section className="rg-home-secondary">
         <header><h2>{t('Cheltuieli recente','Recent expenses')}</h2><button type="button" onClick={()=>navigate('Cheltuieli')}>{t('Vezi toate','View all')}<ChevronRight size={16}/></button></header>
         {recent.length?<ul>{recent.map(row=><li key={row.id}><button type="button" onClick={()=>onRecord(row)}><span data-user-content>{row.title}</span><strong>{row.amountKnown===false?'—':money(row.amountBani)}</strong></button></li>)}</ul>:<p>{t('Cheltuielile înregistrate vor apărea aici.','Your recorded expenses will appear here.')}</p>}

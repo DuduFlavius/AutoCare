@@ -31,7 +31,11 @@ export function RacingSupport({ role, accountId, preview, onFeedback, initialThr
   };
   const visibleArticles = relevantResults(articles,query,article=>article);
 
-  return <section className="ac-support-page ac-reference-support sc-signature">
+  return <section className="ac-support-page ac-reference-support sc-signature" data-customer={!staff || undefined}>
+    <details className="sc-board-overview" open={staff || undefined}>
+      <summary><Headphones size={17} aria-hidden="true"/>{t('Echipa AutoCare','AutoCare team')}
+        {!staff && availability && <span>{states[availability.state]}</span>}
+      </summary>
     <header className="sc-hero" data-staff={staff}>
       <div>
         <div className="sc-brand"><Headphones size={18} aria-hidden="true" /> AutoCare Support</div>
@@ -44,6 +48,7 @@ export function RacingSupport({ role, accountId, preview, onFeedback, initialThr
       </div>}
       {staff && role === 'founder' && <a href="/admin?support=inbox" className="sc-studio-link">{t('Deschide Panoul Fondator', 'Open Founder Studio')} <ArrowUpRight size={16} /></a>}
     </header>
+    </details>
     <nav className="sc-navigation" aria-label={t('Secțiuni suport', 'Support sections')}>
       <button type="button" aria-pressed={tab === 'chat'} onClick={() => {setTab('chat');if(!staff)setNewRequest(value=>value+1);}}><MessageSquarePlus size={17} />{staff ? t('Inbox echipă', 'Team inbox') : t('Trimite o solicitare', 'Send a request')}</button>
       {!staff && <button type="button" aria-pressed={tab === 'requests'} onClick={() => setTab('requests')}><MessageCircle size={17} />{t('Conversațiile mele', 'My conversations')}</button>}

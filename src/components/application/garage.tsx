@@ -92,14 +92,17 @@ export function ApplicationGarage({
             )}
           </div>
         </header>
-        {data.vehicles.length>0&&<div className="rg-garage-refinements">
+        {data.vehicles.length>0&&<details className="rg-board-garage-filters">
+          <summary>{t('Filtrează vehiculele','Filter vehicles')}</summary>
+          <div className="rg-garage-refinements">
           <label>{t('Marcă','Make')}<FilterSelect value={make} onChange={e=>{setMake(e.target.value);setModel('');}}><option value="">{t('Toate mărcile','All makes')}</option>{makes.map(value=><option key={value} value={value}>{value}</option>)}</FilterSelect></label>
           <label>{t('Model','Model')}<FilterSelect value={model} onChange={e=>setModel(e.target.value)}><option value="">{t('Toate modelele','All models')}</option>{models.map(value=><option key={value} value={value}>{value}</option>)}</FilterSelect></label>
           <label>{t('Stare','Status')}<FilterSelect value={status} onChange={e=>{setStatus(e.target.value);if(e.target.value==='archived')onShowArchived(true);}}><option value="">{t('Toate stările afișate','All shown statuses')}</option><option value="active">{t('Active','Active')}</option><option value="archived" disabled={!data.vehicles.some(vehicle=>vehicle.archived)}>{t('Arhivate','Archived')}</option></FilterSelect></label>
           <label>{t('Document înregistrat','Recorded document')}<FilterSelect value={document} onChange={e=>setDocument(e.target.value)}><option value="">{t('Orice document','Any document')}</option>{['ITP','RCA','CASCO','Rovinietă'].map(value=><option key={value} value={value}>{value}</option>)}</FilterSelect></label>
           <label>{t('Sortare','Sort by')}<FilterSelect value={sort} onChange={e=>setSort(e.target.value)}><option value="">{t('Ordine implicită','Default order')}</option><option value="name">{t('Marcă și model','Make and model')}</option><option value="year">{t('An descrescător','Newest year')}</option><option value="mileage">{t('Kilometraj descrescător','Highest mileage')}</option></FilterSelect></label>
           <button type="button" onClick={reset}>{t('Resetează filtrele','Reset filters')}</button>
-        </div>}
+          </div>
+        </details>}
         <div className="rg-garage-vehicles">
           {visible.map(vehicle => {
             const primary = !vehicle.archived && primaryId === vehicle.id;

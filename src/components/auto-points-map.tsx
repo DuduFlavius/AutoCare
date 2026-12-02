@@ -466,8 +466,8 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
           onStart={()=>{setNavigating(true);requestLocate();lastReroute.current=0}}/>}
         {navigating && <div className="sd-route-strip">
           <div className="sd-route-arrival">
-            <strong aria-label={t('Ora estimată a sosirii', 'Estimated arrival')}>{eta ?? '—'}</strong>
-            <span>{progress ? `${minutes} min · ${remaining != null ? distance(remaining) : '—'}` :
+            <strong aria-label={progress?t('Durata rămasă','Time remaining'):t('Ora estimată a sosirii','Estimated arrival')}>{progress ? `${minutes} min` : eta ?? '—'}</strong>
+            <span>{progress ? `${remaining != null ? distance(remaining) : '—'}${eta ? ' · '+t('Sosire','Arrival')+' '+eta : ''}` :
               !online ? t('Fără internet', 'Offline') : arrived ? t('Destinație atinsă', 'Destination reached') : t('Estimare indisponibilă', 'Estimate unavailable')}</span>
           </div>
           <button type="button" aria-label={t('Detalii traseu', 'Route details')} aria-expanded={details} onClick={() => setDetails(value => !value)}><ChevronDown size={20}/></button>

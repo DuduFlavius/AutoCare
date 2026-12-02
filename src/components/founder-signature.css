@@ -1,9 +1,9 @@
 html body .founder-signature {
-  --fc-bg: #f2f4f7; --fc-panel: #fff; --fc-sidebar: #e9edf1; --fc-text: #17232d; --fc-muted: #4f606f; --fc-border: #cfd7e0;
+  --fc-bg: #f3f7f5; --fc-panel: #fff; --fc-sidebar: #eaf2ee; --fc-text: #162923; --fc-muted: #4a6158; --fc-border: #cadbd3;
   background: var(--fc-bg); color: var(--fc-text);
   --color-bg: var(--fc-bg); --color-surface: var(--fc-panel); --surface-card: var(--fc-panel);
   --color-text: var(--fc-text); --color-muted: var(--fc-muted); --color-border: var(--fc-border);
-  --color-surface-muted: var(--fc-sidebar); --color-primary-soft: #dbe7eb; --color-primary-ink: #214d60;
+  --color-surface-muted: var(--fc-sidebar); --color-primary-soft: #dcefe7; --color-primary-ink: #087052;
 }
 html body .founder-signature[data-appearance=dark] {
   --fc-bg: #161a20; --fc-panel: #202730; --fc-sidebar: #1c222a; --fc-text: #eef4f9; --fc-muted: #b1bfcc; --fc-border: #3d4b58;
@@ -76,3 +76,16 @@ html body .founder-signature .founder-sidebar nav button:is(.active,:hover) { ba
 .founder-signature .founder-command-progress progress::-webkit-progress-value { background:var(--founder-accent, var(--color-primary-ink)); }
 .founder-signature .founder-command-progress progress::-moz-progress-bar { background:var(--founder-accent, var(--color-primary-ink)); }
 .founder-signature .founder-command-audit { display:flex; align-items:center; gap:9px; min-height:44px; padding:9px 14px; margin-inline-start:auto; }
+
+@media (max-width:900px) {
+  html body .ac-admin-frame .founder-signature .founder-sidebar {
+    background:#082e25!important;color:#effbf5!important;
+  }
+  html body .ac-admin-frame .founder-signature .founder-sidebar :is(.founder-brand,.founder-owner,.founder-back,nav button) {
+    color:#effbf5!important;
+  }
+  html body .ac-admin-frame .founder-signature .founder-sidebar nav button:is([aria-current=page],:hover) {
+    background:#17654d!important;color:white!important;border-color:#629a86!important;
+  }
+  html body .ac-admin-frame .founder-signature .founder-tool-search {color:#b4edda}
+}
