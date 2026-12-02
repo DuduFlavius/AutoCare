@@ -34,7 +34,7 @@ export function RacingSupport({ role, accountId, preview, onFeedback, onBack, in
 
   return <section className="ac-support-page ac-reference-support sc-signature" data-customer={!staff || undefined} data-menu-open={menuOpen || undefined}>
     <header className="sc-board-mobile">
-      <button type="button" onClick={onBack} aria-label={t('Înapoi la Acasă','Back to Home')}><ArrowLeft size={20}/></button>
+      <button type="button" onClick={onBack} aria-label={t('Înapoi la Acasă','Back to Home')}><ArrowLeft size={20} stroke="#effbf5"/></button>
       <strong>{t('Suport','Support')}</strong>
       <button type="button" aria-label={t('Secțiuni suport','Support sections')} aria-expanded={menuOpen} aria-controls="sc-board-navigation" onClick={()=>setMenuOpen(open=>!open)}><MoreHorizontal size={22}/></button>
     </header>
