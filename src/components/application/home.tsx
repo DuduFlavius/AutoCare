@@ -1,5 +1,6 @@
 'use client';
 import './reference-home.css';
+import './home-expenses.css';
 import SmartDriveHomeCard from './smartdrive-home-card';
 import type {dashboard} from '@/lib/service';
 import {selectActiveVehicle,upcomingMaintenance} from '@/lib/application-home';

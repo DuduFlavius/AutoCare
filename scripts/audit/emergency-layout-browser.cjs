@@ -30,6 +30,8 @@ async function run() {
     parts:'AutoCareFuel:'+JSON.stringify({liters,full})});
   }
   await post('/api/v1/records',{kind:'expense',category:'Frâne',title:'Plăcuțe de frână și verificarea sistemului de frânare',vehicleId:car.id,date:today,amountBani:14000});
+  cursor.setUTCMonth(cursor.getUTCMonth()-7);
+  await post('/api/v1/records',{kind:'expense',category:'Service',title:'Service mai vechi',vehicleId:car.id,date:cursor.toISOString().slice(0,7)+'-10',amountBani:8200});
   await post('/api/v1/records',{kind:'document',category:'ITP',title:'Inspecție tehnică',vehicleId:car.id,date:today,expiresAt:'2027-10-10'});
   const storageState=await fixture.storageState();
   await fixture.close();
@@ -156,7 +158,22 @@ async function run() {
           assert.equal(metrics.collisions,0,'Dashboard status and labels collide');
           assert.equal(metrics.clipped,false,'Dashboard cards extend outside their grid');
           assert.equal(metrics.ordered,true,'Dashboard groups share the same row');
-          await main.getByRole('heading',{name:'Evoluția kilometrajului'}).waitFor();
+          await main.getByRole('heading',{name:'Cheltuielile',exact:true}).waitFor();
+          const expensePanel=main.locator('.rg-home-expenses');
+          const figure=expensePanel.getByRole('figure',{name:'Cheltuieli cumulative',exact:true});
+          await figure.waitFor();
+          const total=expensePanel.locator('.rg-home-expense-summary strong');
+          assert.match(await total.innerText(),/682,00/);
+          await expensePanel.getByRole('button',{name:'12 luni',exact:true}).click();
+          assert.match(await total.innerText(),/764,00/);
+          await expensePanel.getByRole('button',{name:'Tot',exact:true}).click();
+          assert.match(await total.innerText(),/764,00/);
+          await expensePanel.getByRole('button',{name:'6 luni',exact:true}).click();
+          const cursor=figure.getByRole('slider');
+          await cursor.press('Home');
+          assert.match(await cursor.getAttribute('aria-valuetext'),/0,00/);
+          await cursor.press('End');
+          assert.match(await cursor.getAttribute('aria-valuetext'),/682,00/);
         }
       });
     }
