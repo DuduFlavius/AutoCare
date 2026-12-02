@@ -30,7 +30,7 @@ export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onD
  const date=(value:string)=>new Date(value+'T12:00:00Z').toLocaleDateString(locale,{day:'numeric',month:'short',timeZone:'UTC'});
  const active=data.vehicles.filter(row=>!row.archived);
  const consumption=fuelConsumption(rows.filter(row=>row.date&&row.date<=today));
- const km=(value:number)=>value.toLocaleString(locale)+' km';
+ const km=(value:number)=>value.toLocaleString(locale,{maximumFractionDigits:0})+' km';
  const monthly=mileageSeries(readings.map((row,i)=>({...row,id:String(i),createdAt:row.recordedAt,source:''})),data.profile.timezone,today.slice(0,7)+'-01',today);
  const first=+new Date(monthly.first?.recordedAt??''), last=+new Date(monthly.last?.recordedAt??'');
  const plot=monthly.rows.map(row=>({key:row.id,label:date(row.date),position:first===last?.5:(+new Date(row.recordedAt)-first)/(last-first),value:row.odometer}));
@@ -50,17 +50,14 @@ export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onD
    <button type="button" className="rg-m-primary" onClick={()=>onCreate('vehicle')}><Plus size={18} aria-hidden="true"/>{t('Adaugă vehicul','Add vehicle')}</button>
   </section>:<>
    <div className="rg-reborn-home">
-    <section className="rg-home-odometer">
-      <div>
-        <span>{t('Kilometraj actual','Current odometer')}</span><strong>{km(car.odometer)}</strong>
-        <button type="button" onClick={()=>onVehicle(car.id)}><CarFront size={17}/><span data-user-content>{car.brand} {car.model} · {car.plate}</span><ChevronRight size={17}/></button>
-      </div>
-      <div>
-        <Gauge aria-hidden="true" size={47}/>
-        {active.length>1&&<FilterSelect aria-label={t('Schimbă vehiculul','Switch vehicle')} value={car.id} onChange={event=>onSelectVehicle(event.target.value)}>{active.map(vehicle=><option key={vehicle.id} value={vehicle.id}>{vehicle.brand} {vehicle.model} · {vehicle.plate}</option>)}</FilterSelect>}
-      </div>
-    </section>
+    <div className="rg-home-vehicle">
+      <button type="button" onClick={()=>onVehicle(car.id)}><CarFront size={17} aria-hidden="true"/><span data-user-content>{car.brand} {car.model} · {car.plate}</span><ChevronRight size={17} aria-hidden="true"/></button>
+      {active.length>1&&<FilterSelect aria-label={t('Schimbă vehiculul','Switch vehicle')} value={car.id} onChange={event=>onSelectVehicle(event.target.value)}>{active.map(vehicle=><option key={vehicle.id} value={vehicle.id}>{vehicle.brand} {vehicle.model} · {vehicle.plate}</option>)}</FilterSelect>}
+    </div>
     <div className="rg-home-snapshot">
+      <button type="button" className="rg-home-odometer" onClick={()=>onVehicle(car.id)}>
+        <Gauge size={19} aria-hidden="true"/><span>{t('Kilometraj actual','Current odometer')}</span><strong>{km(car.odometer)}</strong>
+      </button>
       {[
         {Icon:Coins,label:t('Cheltuieli în luna curentă','Current month expenses'),value:finance.monthKnown?money(finance.monthBani):'—',run:()=>onDrill('Cheltuieli',car.id,finance.entries.map(r=>r.id),t('Cheltuielile mașinii','Vehicle expenses'))},
         {Icon:Fuel,label:t('Consum mediu confirmat','Confirmed average consumption'),value:consumption?consumption.litersPer100Km.toLocaleString(locale,{maximumFractionDigits:2})+' L/100 km':'—',run:()=>navigate('Rapoarte')},
@@ -84,7 +81,14 @@ export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onD
         })}
       </section>
     </div>
-    <details className="rg-home-secondary"><summary>{t('Acțiuni rapide','Quick actions')}</summary><div>
+    <div className="rg-home-activity">
+      <section className="rg-home-secondary">
+        <header><h2>{t('Cheltuieli recente','Recent expenses')}</h2><button type="button" onClick={()=>navigate('Cheltuieli')}>{t('Vezi toate','View all')}<ChevronRight size={16}/></button></header>
+        {recent.length?<ul>{recent.map(row=><li key={row.id}><button type="button" onClick={()=>onRecord(row)}><span data-user-content>{row.title}</span><strong>{row.amountKnown===false?'—':money(row.amountBani)}</strong></button></li>)}</ul>:<p>{t('Cheltuielile înregistrate vor apărea aici.','Your recorded expenses will appear here.')}</p>}
+      </section>
+      <section className="rg-home-secondary">
+        <header><h2>{t('Acțiuni rapide','Quick actions')}</h2></header>
+        <div className="rg-home-actions">
       {[
         {Icon:Files,title:t('Adaugă document','Add document'),run:()=>onCreate('document',car.id)},
         {Icon:Wrench,title:t('Adaugă intervenție','Add maintenance'),run:()=>onCreate('service',car.id)},
@@ -93,12 +97,10 @@ export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onD
         {Icon:CalendarDays,title:t('Calendar','Calendar'),run:()=>navigate('Calendar')},
         {Icon:Sparkles,title:'AutoCare AI',run:()=>navigate(data.premium?'AutoCare AI':'Premium')},
       ].map(({Icon,title,run})=><button type="button" key={title} onClick={run}><Icon size={17}/>{title}</button>)}
-    </div></details>
+        </div>
+      </section>
+    </div>
     {smartDrive}
-    <details className="rg-home-secondary"><summary>{t('Cheltuieli recente','Recent expenses')}</summary>
-      {recent.length?<ul>{recent.map(row=><li key={row.id}><button type="button" onClick={()=>onRecord(row)}><span data-user-content>{row.title}</span><strong>{row.amountKnown===false?'—':money(row.amountBani)}</strong></button></li>)}</ul>:<p>{t('Cheltuielile înregistrate vor apărea aici.','Your recorded expenses will appear here.')}</p>}
-      <button type="button" onClick={()=>navigate('Cheltuieli')}>{t('Vezi toate','View all')}<ChevronRight size={16}/></button>
-    </details>
    </div>
   </>}
   {!car&&smartDrive}

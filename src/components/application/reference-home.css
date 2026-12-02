@@ -83,7 +83,7 @@
 .rg-home-reference .rg-m-shortcuts strong{font-size:12px;overflow-wrap:anywhere}
 .rg-home-reference .rg-m-shortcuts small{display:block;font-size:10px;line-height:1.25}
 .rg-home-reference .rg-m-next-service,.rg-home-reference .ac-home-finance{grid-row:4}
-.ac-home-smartdrive-compact{grid-column:1/-1;grid-row:3;min-width:0}
+.rg-mobile-home>.ac-home-smartdrive-compact{grid-column:1/-1;grid-row:3;min-width:0}
 .ac-home-smartdrive-compact>button{
  display:flex;align-items:center;gap:12px;width:100%;min-height:92px;padding:12px;text-align:start;
  border:1px solid #c8dfe3;border-radius:17px;background:linear-gradient(110deg,#f7fbfc,#e5f2f4);
@@ -101,7 +101,7 @@
 @media(max-width:900px){
  .rg-mobile-home{gap:11px}
  .rg-home-reference .rg-m-shortcuts{grid-row:3}
- .ac-home-smartdrive-compact{grid-row:4}
+ .rg-mobile-home>.ac-home-smartdrive-compact{grid-row:4}
  .rg-home-reference .rg-m-next-service{grid-row:5}
  .rg-home-reference .ac-home-finance{grid-row:6}
 }
@@ -156,13 +156,13 @@
  .rg-home-reference .rg-m-next-service{grid-row:6}
  .rg-home-reference .ac-home-finance{grid-row:7}
 }
-.rg-home-welcome{min-height:112px;padding-block:16px}
+.rg-home-welcome{min-height:86px;padding-block:12px}.rg-home-welcome h1{overflow-wrap:anywhere}
 .rg-home-welcome::before{
  inset:0;border-radius:18px;opacity:1;
  background:linear-gradient(90deg,var(--color-bg) 17%,transparent 86%),url('/images/autocare-carpathian-road.webp') right 59% / cover no-repeat;
 }
 @media(max-width:600px){
- .rg-home-welcome{min-height:106px;padding-block:14px}
+ .rg-home-welcome{min-height:76px;padding-block:12px}
  .rg-home-welcome::before{background-image:linear-gradient(90deg,var(--color-bg) 12%,#f3f8f9ab 47%,transparent 100%),url('/images/autocare-carpathian-road.webp')}
  .rg-home-welcome>div{max-width:78%}
 }
@@ -173,7 +173,7 @@
  .rg-mobile-home{grid-template-columns:repeat(12,minmax(0,1fr))}
  .rg-m-vehicle{grid-column:1/7;grid-row:1}
  .ac-home-documents{grid-column:7/-1;grid-row:1}
- .ac-home-smartdrive-compact{grid-column:1/5;grid-row:2}
+ .rg-mobile-home>.ac-home-smartdrive-compact{grid-column:1/5;grid-row:2}
  .rg-home-reference .rg-m-next-service{grid-column:5/9;grid-row:2;align-self:stretch}
  .rg-home-reference .ac-home-finance{grid-column:9/-1;grid-row:2}
  .ac-home-smartdrive-compact>button{min-height:108px}
@@ -186,7 +186,7 @@
 @media(max-width:900px){
  html body .app-shell.ac-workspace.ac-studio[data-workspace-section=Dashboard] main.main#workspace-main{padding-top:calc(78px + env(safe-area-inset-top,0px))!important}
  .rg-home-reference .rg-m-shortcuts{grid-row:2}
- .ac-home-smartdrive-compact{grid-row:3}
+ .rg-mobile-home>.ac-home-smartdrive-compact{grid-row:3}
  .rg-home-expiries{grid-row:4}
  .ac-home-documents{grid-row:5}
 }
@@ -246,33 +246,63 @@
 /* The heading is a programmatic focus destination after workspace navigation. */
 .rg-home-welcome h1[tabindex="-1"]:focus { outline: none; }
 
-.rg-reborn-home {grid-column:1/-1;min-width:0;display:grid;gap:12px;}
-.rg-home-odometer {display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0;padding:clamp(14px,3vw,26px);border-radius:16px;background:var(--color-primary);color:var(--color-on-primary);}
-.rg-home-odometer > div {display:grid;gap:6px;min-width:0;}
-.rg-home-odometer > div:last-child {justify-items:end;}
-.rg-home-odometer > div > span {font-size:.85rem;}
-.rg-home-odometer strong {color:var(--color-on-primary,#fff)!important;font-variant-numeric:tabular-nums;letter-spacing:-.05em;line-height:1;font-size:clamp(1.7rem,5vw,3.55rem);overflow-wrap:anywhere;}
-.rg-home-odometer button {display:flex;align-items:center;gap:6px;text-align:start;padding:4px 0;min-height:44px;background:transparent;color:inherit;border:0;font-size:.81rem;}
-.rg-home-odometer button svg {flex:none;}
-.rg-home-odometer .ac-filter-select button {background:var(--color-surface);color:var(--color-text);padding-inline:7px;}
-.rg-home-snapshot {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;}
-.rg-home-snapshot > button {min-width:0;display:grid;justify-items:start;gap:5px;text-align:start;padding:9px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface);color:var(--color-text);}
-.rg-home-snapshot > button > span {font-size:.72rem;color:var(--color-muted);}
-.rg-home-snapshot > button > strong {font-size:clamp(.86rem,2.4vw,1.35rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+/* Each dashboard section owns its columns. Legacy Home item placement applies only to direct children. */
+.rg-reborn-home {
+  grid-column:1/-1;
+  min-width:0;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:14px;
+  container:home-board / inline-size;
+}
+.rg-home-vehicle {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;min-width:0;}
+.rg-home-vehicle > button {display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;padding:6px 12px;text-align:start;}
+.rg-home-vehicle > button span {min-width:0;overflow-wrap:anywhere;}
+.rg-home-vehicle svg {flex:none;}
+.rg-home-vehicle .ac-filter-select {width:min(100%,320px);min-width:0;}
+.rg-home-snapshot {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.rg-home-snapshot > button {
+  min-width:0;min-height:108px;display:grid;align-content:start;justify-items:start;gap:6px;
+  text-align:start;padding:clamp(10px,2cqw,20px);border:1px solid var(--color-border);
+  border-radius:14px;background:var(--color-surface);color:var(--color-text);
+}
+.rg-home-snapshot > button > span {color:var(--color-muted);font-size:.79rem;overflow-wrap:anywhere;}
+.rg-home-snapshot > button > strong {font-size:clamp(1.05rem,2cqw,1.55rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
 .rg-home-snapshot > button > svg {color:var(--color-primary-ink);}
-.rg-home-workbench {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.85fr);gap:10px;}
-.rg-home-workbench > section,.rg-home-secondary {min-width:0;background:var(--color-surface);border:1px solid var(--color-border);border-radius:13px;padding:12px;}
-.rg-home-workbench header {display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:42px;}
-.rg-home-workbench header h2 {margin:0;font-size:1.04rem;}
-.rg-home-workbench button,.rg-home-secondary button {display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:44px;padding:5px;color:var(--color-text);background:transparent;border:0;text-align:start;font-size:.82rem;}
+.rg-home-snapshot > .rg-home-odometer {background:var(--color-primary);color:var(--color-on-primary);}
+.rg-home-snapshot > .rg-home-odometer > :is(svg,span,strong) {color:var(--color-on-primary,#fff);}
+.rg-home-workbench,.rg-home-activity {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;}
+.rg-home-workbench > section,.rg-home-secondary {
+  min-width:0;background:var(--color-surface);border:1px solid var(--color-border);border-radius:14px;
+  padding:clamp(12px,2cqw,20px);overflow-wrap:anywhere;
+}
+.rg-reborn-home :is(.rg-home-workbench,.rg-home-activity) header {
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;min-height:44px;
+}
+.rg-reborn-home :is(.rg-home-workbench,.rg-home-activity) h2 {margin:0;font-size:1.04rem;}
+.rg-home-workbench button,.rg-home-secondary button {
+  display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;padding:5px;color:var(--color-text);
+  background:transparent;border:0;text-align:start;font-size:.84rem;
+}
 .rg-home-workbench button svg,.rg-home-secondary button svg {flex:none;color:var(--color-primary-ink);}
-.rg-home-workbench section small {font-size:.73rem;color:var(--color-muted);}
-.rg-home-service-row,.rg-home-doc-row {width:100%;border-block-start:1px solid var(--color-border)!important;}
-.rg-home-attention button span {flex:1;min-width:0;}
+.rg-home-workbench section small,.rg-home-secondary p {color:var(--color-muted);}
+.rg-home-service-row,.rg-home-doc-row,.rg-home-secondary li button {
+  width:100%;border-block-start:1px solid var(--color-border)!important;
+}
+.rg-home-attention button span,.rg-home-secondary li span {flex:1;min-width:0;}
 .rg-home-service-row small {display:block;}
-.rg-home-doc-row small {color:var(--color-muted);}
-.rg-home-secondary summary {cursor:pointer;font-weight:650;}
+.rg-home-doc-row small {min-width:0;max-inline-size:45%;text-align:end;}
 .rg-home-secondary ul {list-style:none;margin:0;padding:0;}
-.rg-home-secondary li button {width:100%;}
-.rg-home-secondary div {display:flex;flex-wrap:wrap;gap:6px;}
-@media(max-width:720px){.rg-home-workbench {grid-template-columns:minmax(0,1fr);}.rg-home-odometer {flex-wrap:wrap;}.rg-home-odometer > div:last-child {margin-inline-start:auto;}}
+.rg-home-secondary li strong {min-width:0;max-inline-size:50%;text-align:end;}
+.rg-home-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;}
+.rg-home-actions button {justify-content:flex-start;text-align:start;}
+@container home-board (min-width: 700px) {
+  .rg-home-workbench {grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);}
+  .rg-home-activity {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@container home-board (min-width: 820px) {
+  .rg-home-snapshot {grid-template-columns:repeat(4,minmax(0,1fr));}
+}
+@container home-board (max-width: 265px) {
+  .rg-home-snapshot,.rg-home-actions {grid-template-columns:minmax(0,1fr);}
+}

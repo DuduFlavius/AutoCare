@@ -1,0 +1,164 @@
+// Run against a local build and seeded QA accounts only.
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { chromium, devices } = require(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES
+  ? path.join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES, 'playwright') : 'playwright');
+
+const base = 'http://127.0.0.1:' + (process.env.QA_PORT || '3038');
+const evidence = process.env.QA_EVIDENCE_DIR;
+const phase = process.argv[2] || 'after';
+async function run() {
+ const browser=await chromium.launch({executablePath:process.env.AUTOCARE_BROWSER_EXECUTABLE,args:['--disable-dev-shm-usage']});
+ try{
+  const fixture=await browser.newContext();
+  async function post(path,data){
+   const res=await fixture.request.post(base+path,{data,headers:{Origin:base,'x-real-ip':'198.51.100.55'}});
+   assert.ok(res.ok(),await res.text());return res.json();
+  }
+  await post('/api/auth/sign-in/email',{email:'alpha@example.invalid',password:process.env.QA_FIXTURE_PASSWORD});
+  const car=await post('/api/v1/vehicles',{brand:'Citroën',model:'C5',plate:'TM426QA',year:2021,fuel:'Diesel',odometer:86000});
+  const today=new Date().toISOString().slice(0,10), cursor=new Date(today.slice(0,7)+'-01T00:00:00Z');
+  cursor.setUTCMonth(cursor.getUTCMonth()-1);
+  const lastMonth=cursor.toISOString().slice(0,7);
+  for(const [date,odometer] of [[lastMonth+'-10',86100],[lastMonth+'-13',86300],[lastMonth+'-26',86750],[today,87050],[today,87250]]){
+   await post('/api/v1/smartdrive/vehicles/'+car.id+'/readings',{date,odometer,notes:'Fixture'});
+  }
+  for(const [day,odometer,liters,full,amountBani] of [[10,86100,40,true,29000],[13,86300,12,false,8400],[26,86750,24,true,16800]]){
+   const date=lastMonth+'-'+day;
+   await post('/api/v1/records',{kind:'expense',category:'Combustibil',title:'Alimentare '+day,vehicleId:car.id,date,amountBani,odometer,
+    parts:'AutoCareFuel:'+JSON.stringify({liters,full})});
+  }
+  await post('/api/v1/records',{kind:'expense',category:'Frâne',title:'Plăcuțe de frână și verificarea sistemului de frânare',vehicleId:car.id,date:today,amountBani:14000});
+  await post('/api/v1/records',{kind:'document',category:'ITP',title:'Inspecție tehnică',vehicleId:car.id,date:today,expiresAt:'2027-10-10'});
+  const storageState=await fixture.storageState();
+  await fixture.close();
+  if (evidence) await fs.mkdir(evidence,{recursive:true});
+  const failures = [];
+  const views = [
+    ['Dashboard','dashboard'], ['Garaj','garage'], ['Documente','documents'],
+    ['Întreținere','maintenance'], ['Calendar','calendar'], ['Kilometraj','mileage'],
+    ['Cheltuieli','expenses'], ['Rapoarte','reports'], ['Rapoarte','fuel'],
+    ['Istoric auto','history'], ['Plan întreținere','smartdrive'], ['AutoCare AI','ai'],
+    ['Centru de suport','support'], ['Notificări','notifications'], ['Abonament','subscription'],
+    ['Cont','account'], ['Setări','settings'], ['RCA & Rovinietă','renewals'],
+  ];
+  const profiles = [
+    {name:'desktop',width:1440,height:900},
+    {name:'tablet',width:820,height:1024},
+    {name:'android-sim',width:390,height:844,mobile:true,native:true},
+    {name:'compact-zoom',width:360,height:740,mobile:true,zoom:1.25,homeOnly:true},
+  ];
+  for (const profile of profiles.filter(item=>!process.env.QA_PROFILE||item.name===process.env.QA_PROFILE)){
+    const ctx = await browser.newContext({
+      ...(profile.mobile ? devices['Pixel 7'] : {}), storageState,
+      viewport:{width:profile.width,height:profile.height},
+    });
+    if (profile.native) await ctx.addInitScript(()=>{ window.androidBridge={postMessage(){}}; });
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(7500);
+    const main = page.locator('#workspace-main[aria-busy=false]');
+    async function check(name,action) {
+      try {
+        await action();
+        const dimensions = await page.evaluate(()=>({
+          width:innerWidth, height:innerHeight,
+          overflow:document.documentElement.scrollWidth-innerWidth,
+          pageHeight:document.documentElement.scrollHeight,
+        }));
+        if (evidence) await page.screenshot({path:path.join(evidence,`${phase}-${name}-${profile.name}.png`),scale:'css'});
+        assert.ok(dimensions.overflow<=1,`Horizontal document overflow: ${dimensions.overflow}px`);
+        console.log(JSON.stringify({profile:profile.name,name,status:'PASS',...dimensions}));
+      } catch (error) {
+        failures.push(`${profile.name}/${name}: ${error.message}`);
+        console.log(JSON.stringify({profile:profile.name,name,status:'FAIL',reason:error.message.split('\n')[0]}));
+      }
+    }
+    const open = async tab => {
+      const response = await page.goto(base+'/cont?tab='+encodeURIComponent(tab));
+      assert.ok(response?.ok());
+      await main.waitFor();
+      if(profile.zoom) await page.evaluate(zoom=>{document.documentElement.style.zoom=String(zoom);},profile.zoom);
+    };
+    for (const [tab,name] of profile.homeOnly?views.slice(0,1):views){
+      await check(name,async()=>{
+        await open(tab);
+        const section=await main.evaluate(el=>el.closest('[data-workspace-section]')?.dataset.workspaceSection);
+        assert.ok(section===tab||(tab==='Plan întreținere'&&['Dashboard','Kilometraj','SmartDrive GPS'].includes(section)),`Expected ${tab}, found ${section}`);
+        assert.ok((await main.innerText()).trim().length>0,'Workspace is blank');
+        if(name==='fuel') await main.getByRole('button',{name:'Alimentări',exact:true}).click();
+        if(name==='dashboard'){
+          const metrics = await main.locator('.rg-reborn-home').evaluate(board=>{
+            const groups = ['.rg-home-vehicle','.rg-home-snapshot','.rg-home-workbench','.rg-home-activity','.ac-home-smartdrive-compact']
+              .map(selector=>board.querySelector(selector));
+            const positions=groups.map(group=>group.getBoundingClientRect());
+            const snapshot=Array.from(groups[1].children,child=>child.getBoundingClientRect());
+            const panels=groups.slice(2,4).flatMap(group=>Array.from(group.children,child=>child.getBoundingClientRect()));
+            const boardBounds=board.getBoundingClientRect();
+            const hits=Array.from(board.querySelectorAll('.rg-home-doc-row,.rg-home-secondary li button')).flatMap(row=>{
+              const children=Array.from(row.children,child=>child.getBoundingClientRect());
+              return children.slice(1).filter((child,index)=>children[index].right>child.left+1);
+            });
+            return {
+              width:board.clientWidth,
+              grid:getComputedStyle(board).gridTemplateColumns,
+              smartDrive:getComputedStyle(groups[4]).gridColumn,
+              metricCount:snapshot.length,
+              metricRow:snapshot.filter(rect=>Math.abs(rect.top-snapshot[0].top)<1).length,
+              panelWidths:panels.map(rect=>Math.round(rect.width)),
+              clipped:panels.concat(snapshot).some(rect=>rect.width<=0||rect.left<boardBounds.left-1||rect.right>boardBounds.right+1),
+              collisions:hits.length,
+              ordered:positions.slice(1).every((rect,i)=>rect.top>=positions[i].bottom-1),
+            };
+          });
+          console.log(JSON.stringify({profile:profile.name,dashboard:metrics}));
+          assert.equal(metrics.grid.split(' ').length,1);
+          assert.equal(metrics.smartDrive,'auto');
+          assert.equal(metrics.metricCount,4);
+          assert.equal(metrics.metricRow,metrics.width>=820?4:metrics.width<=265?1:2);
+          assert.equal(metrics.collisions,0,'Dashboard status and labels collide');
+          assert.equal(metrics.clipped,false,'Dashboard cards extend outside their grid');
+          assert.equal(metrics.ordered,true,'Dashboard groups share the same row');
+          await main.getByRole('heading',{name:'Evoluția kilometrajului'}).waitFor();
+        }
+      });
+    }
+    if (!profile.homeOnly){
+      await check('garage-filter',async()=>{
+        await open('Garaj');
+        await main.getByRole('button',{name:'Adaugă vehicul',exact:true}).first().click();
+        const dialog=page.getByRole('dialog',{name:'Adaugă vehicul'});
+        const input=dialog.getByRole('combobox',{name:'Marcă',exact:true});
+        await input.fill('citroen');
+        const result=page.getByRole('option',{name:'Citroën',exact:true});
+        await result.waitFor();
+        if(profile.mobile){
+          await page.setViewportSize({width:profile.width,height:510});
+          const bounds=await result.boundingBox();
+          assert.ok(bounds && bounds.y>=0 && bounds.y+bounds.height<=510,'Result outside reduced viewport');
+        }
+      });
+      await page.setViewportSize({width:profile.width,height:profile.height});
+      await check('founder',async()=>{
+        const response=await page.goto(base+'/admin');
+        assert.ok(response?.ok());
+        await page.locator('.founder-sidebar').getByRole('button',{name:'Mail Studio',exact:true}).waitFor();
+      });
+      await check('mail-studio',async()=>{
+        await page.locator('.founder-sidebar').getByRole('button',{name:'Mail Studio',exact:true}).click();
+        await page.getByRole('button',{name:'Ciornă nouă',exact:true}).click();
+        await page.getByText('Caută un subiect din bibliotecă',{exact:true}).click();
+        const library=page.getByRole('region',{name:'Bibliotecă de subiecte'});
+        await library.getByLabel('Caută subiecte').fill('statusul unei mentenatne');
+        await library.getByText('Statusul unei mentenanțe în curs',{exact:true}).first().waitFor();
+      });
+    }
+    await ctx.close();
+  }
+  assert.equal(failures.length,0,failures.join('\n'));
+ } finally {
+  await browser.close();
+ }
+}
+
+run().catch(error=>{console.error(error);process.exitCode=1;});
