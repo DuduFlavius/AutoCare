@@ -34,7 +34,7 @@ export function ExpenseStepChart({ selection, en, locale, money }: {
     <div className="ac-step-grid" aria-hidden="true">
       {[1,.5,0].map(level => <span key={level}>{money(Math.round(total * level))}</span>)}
     </div>
-    <div className="ac-step-plot">
+    <div className="ac-step-plot rg-chart-surface">
       <svg viewBox={`0 0 ${width} 160`} preserveAspectRatio="none" aria-hidden="true"
         onPointerMove={event => {
           const rect = event.currentTarget.getBoundingClientRect();

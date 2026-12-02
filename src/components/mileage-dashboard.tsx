@@ -84,7 +84,7 @@ export default function MileageDashboard({cars,primaryId,timezone,preview,onUpda
   const min=series.rows.reduce((value,row)=>Math.min(value,row.odometer),Infinity);
   const max=series.rows.reduce((value,row)=>Math.max(value,row.odometer),-Infinity);
   const firstTime=series.first?+new Date(series.first.recordedAt):0,lastTime=series.last?+new Date(series.last.recordedAt):0;
-  const points=series.rows.map(row=>({row,x:8+(firstTime===lastTime?.5:(+new Date(row.recordedAt)-firstTime)/(lastTime-firstTime))*84,y:10+(min===max?.5:(max-row.odometer)/(max-min))*80}));
+  const points=series.rows.map(row=>({row,x:(firstTime===lastTime?.5:(+new Date(row.recordedAt)-firstTime)/(lastTime-firstTime))*100,y:(min===max?.5:(max-row.odometer)/(max-min))*100}));
   const selected=points.find(point=>point.row.id===active)??points.at(-1);
   const columns=[t('Data și ora','Date and time'),t('Kilometraj','Odometer'),t('Diferență','Change'),t('Sursă','Source'),t('Status','Status'),t('Acțiuni','Actions')];
   if(!car) return <EmptyState module="mileage" needsVehicle onAction={onAddVehicle}/>;
@@ -114,12 +114,12 @@ export default function MileageDashboard({cars,primaryId,timezone,preview,onUpda
         <h3>{t('Evoluția kilometrajului','Mileage trend')}</h3>
         <div className="ac-mileage-controls">{[['7',t('7 zile','7 days')],['30',t('30 zile','30 days')],['m3',t('3 luni','3 months')],['m6',t('6 luni','6 months')],['m12',t('1 an','1 year')],['custom',t('Personalizat','Custom')]].map(([id,label])=><button type="button" key={id} aria-pressed={range===id} onClick={()=>{setRange(id);setPage(0);setActive(null);}}>{label}</button>)}</div>
         {range==='custom'&&<div className="ac-mileage-controls"><label>{t('De la','From')} <input type="date" value={from} onChange={event=>{setFrom(event.target.value);setPage(0);}}/></label><label>{t('Până la','To')} <input type="date" value={to} onChange={event=>{setTo(event.target.value);setPage(0);}}/></label></div>}
-        {invalid?<p role="alert">{t('Interval invalid.','Invalid range.')}</p>:data?.url===url&&data.error?<p role="alert">{data.error}</p>:!preview&&data?.url!==url?<p role="status">{t('Se încarcă citirile…','Loading readings…')}</p>:selected?<figure className="ac-mileage-chart">
+        {invalid?<p role="alert">{t('Interval invalid.','Invalid range.')}</p>:data?.url===url&&data.error?<p role="alert">{data.error}</p>:!preview&&data?.url!==url?<p role="status">{t('Se încarcă citirile…','Loading readings…')}</p>:selected?<figure className="ac-mileage-figure">
           <figcaption aria-live="polite">{timestamp.format(new Date(selected.row.recordedAt))} · <strong>{km(selected.row.odometer)}</strong> · {sourceLabel(selected.row.source)}</figcaption>
-          <div className="ac-mileage-chart-grid"><div className="ac-mileage-y">{[...new Set([max,(max+min)/2,min])].map(value=><span key={value}>{km(value)}</span>)}</div><div className="ac-mileage-plot">
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 10H100 M0 50H100 M0 90H100" stroke="#dde8eb" vectorEffect="non-scaling-stroke"/><polyline points={points.map(({x,y})=>x+','+y).join(' ')} fill="none" stroke="#075565" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/></svg>
-            {points.map(({row,x,y})=><button type="button" key={row.id} aria-pressed={selected.row.id===row.id} style={{left:x+'%',top:y+'%'}} aria-label={timestamp.format(new Date(row.recordedAt))+' · '+km(row.odometer)} onFocus={()=>setActive(row.id)} onClick={()=>setActive(row.id)}/>)}
-          </div></div>
+          <div className="ac-mileage-chart-grid"><div className="ac-mileage-y">{[...new Set([max,(max+min)/2,min])].map(value=><span key={value}>{km(value)}</span>)}</div><div className="ac-mileage-plot rg-chart-surface"><div className="ac-mileage-drawing">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H100 M0 50H100 M0 100H100" stroke="#dde8eb" vectorEffect="non-scaling-stroke"/><polyline points={points.map(({x,y})=>x+','+y).join(' ')} fill="none" stroke="#075565" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/></svg>
+            {points.map(({row,x,y})=><button type="button" className="rg-mileage-point" key={row.id} aria-pressed={selected.row.id===row.id} style={{left:x+'%',top:y+'%'}} aria-label={timestamp.format(new Date(row.recordedAt))+' · '+km(row.odometer)} onFocus={()=>setActive(row.id)} onClick={()=>setActive(row.id)}/>)}
+          </div></div></div>
           <div className="ac-mileage-x">{[...new Set([series.first?.date,series.last?.date])].map(date=>date&&<span key={date}>{dateLabel(date)}</span>)}</div>
         </figure>:<p>{t('Nu există citiri confirmate în acest interval.','There are no confirmed readings in this period.')}</p>}
       </section>

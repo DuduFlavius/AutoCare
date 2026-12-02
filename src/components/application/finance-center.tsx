@@ -188,7 +188,7 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
           <div className="ac-finance-toggle">{(['month', 'year'] as const).map(value => <button key={value} type="button" aria-pressed={view === value} onClick={() => { setView(value); setRange(value); setPage(0); setPoint(null); }}>{value === 'month' ? t('Lunar', 'Monthly') : t('Anual', 'Annual')}</button>)}</div>
         </header>
         {data.premium ? <>
-          <div className="ac-finance-plot">
+          <div className="ac-finance-plot rg-chart-surface">
             <svg viewBox="0 0 800 240" role="group" aria-label={t('Cheltuieli în perioada curentă și precedentă','Expenses in current and previous periods')}>
               <defs><linearGradient id="financeFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-primary)" stopOpacity=".3"/><stop offset="100%" stopColor="var(--color-primary)" stopOpacity="0"/></linearGradient></defs>
               {[0,1,2,3,4].map(i=><line key={i} x1="24" x2="776" y1={20+i*44} y2={20+i*44} stroke="currentColor" opacity=".1"/>)}

@@ -1,0 +1,9 @@
+/* Keep plot paint and hit targets in their own surface, including in WebView. */
+.rg-chart-surface {
+  position: relative;
+  min-inline-size: 0;
+  isolation: isolate;
+  overflow: hidden;
+  overflow: clip;
+  contain: paint;
+}
