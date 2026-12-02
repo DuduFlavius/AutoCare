@@ -94,7 +94,7 @@ export default function MileageDashboard({cars,primaryId,timezone,preview,onUpda
   const difference=series.distance!=null&&previous?.distance!=null?series.distance-previous.distance:null;
   const columns=[t('Data și ora','Date and time'),t('Kilometraj','Odometer'),t('Diferență','Change'),t('Sursă','Source'),t('Status','Status'),t('Acțiuni','Actions')];
   if(!car) return <EmptyState module="mileage" needsVehicle onAction={onAddVehicle}/>;
-  if(preview || (data?.url===url && !data.error && !all.length)) return <EmptyState module="mileage">
+  if(preview) return <EmptyState module="mileage">
     <InlineMileageEditor key={car.id} vehicleId={car.id} currentKm={car.odometer} preview={preview}
       onSaved={refresh} triggerLabel={t('Înregistrează kilometrajul','Record mileage')}/>
   </EmptyState>;
@@ -151,7 +151,7 @@ export default function MileageDashboard({cars,primaryId,timezone,preview,onUpda
       <section className="ac-mileage-panel">
         <h3>{t('Istoricul citirilor','Reading history')}</h3>
         <div className="ac-mileage-controls">
-          <label>{t('Caută după dată','Search by date')} <input type="date" value={search} onChange={event=>{setSearch(event.target.value);setPage(0);}}/></label>
+          <label>{t('Caută după dată','Search by date')} <input type="date" aria-label={t('Caută după dată','Search by date')} value={search} onChange={event=>{setSearch(event.target.value);setPage(0);}}/></label>
           <FilterSelect aria-label={columns[3]} value={source} onChange={event=>{setSource(event.target.value);setPage(0);}}><option value="">{t('Toate sursele','All sources')}</option><option value="manual">{t('Manual','Manual')}</option><option value="gps">GPS</option></FilterSelect>
           <FilterSelect aria-label={t('Sortare','Sort order')} value={sort} onChange={event=>{setSort(event.target.value);setPage(0);}}><option value="newest">{t('Recente','Newest')}</option><option value="oldest">{t('Vechi','Oldest')}</option><option value="highest">{t('Kilometraj descrescător','Highest mileage')}</option></FilterSelect>
           <button type="button" onClick={()=>{setSource('');setSearch('');setSort('newest');setRange('30');setFrom('');setTo('');setPage(0);}}>{t('Resetează filtrele','Reset filters')}</button>
