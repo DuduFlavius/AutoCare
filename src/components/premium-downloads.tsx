@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, CarFront, ChartNoAxesCombined, ChevronDown, Download, Eye, FileText, Fuel, Gauge, History, Library, Search, ShieldCheck, Table2, Wrench } from 'lucide-react';
+import { Archive, CarFront, ChartNoAxesCombined, ChevronDown, Download, Eye, FileText, Fuel, Gauge, History, Library, Search, ShieldCheck, Table2, Wrench, Wallet } from 'lucide-react';
 import { relevantResults } from '@/lib/relevant-search';
 import { isFinancialEntry } from '@/lib/finance-overview';
 import { expenseSelection } from '@/lib/finance-selection';
@@ -10,6 +10,8 @@ import { DocumentPreview, type PreviewSource } from './document-preview';
 import { documentDownloadError, downloadDocument } from '@/lib/document-download-client';
 import { currencyRateLabel, formatDisplayMoney, validExchangeRate, type DisplayCurrency, type ExchangeRate } from '@/lib/exchange-rate';
 import { ReportOverview } from './application/report-overview';
+import { AndroidHomeBreakdown, AndroidHomeChart } from './application/android-home-chart';
+import { fuelIntervals } from '@/lib/fuel-log';
 import { FuelAnalysis } from './application/fuel-analysis';
 import { upcomingMaintenance } from '@/lib/application-home';
 import { localDate } from '@/lib/config';
@@ -52,8 +54,8 @@ function readRecent(key: string): RecentReport[] {
   } catch { return []; }
 }
 
-export default function PremiumDownloads({data,language,currency,rate,preview,navigate}:{
-  data:Data; language:'ro'|'en'; currency:DisplayCurrency; rate?:ExchangeRate|null; preview:boolean; navigate?:(tab:string)=>void;
+export default function PremiumDownloads({data,language,currency,rate,preview,navigate,android=false}:{
+  data:Data; language:'ro'|'en'; currency:DisplayCurrency; rate?:ExchangeRate|null; preview:boolean; android?:boolean; navigate?:(tab:string)=>void;
 }){
   const en=language==='en';
   const t=(ro:string,english:string)=>en?english:ro;
@@ -107,13 +109,13 @@ export default function PremiumDownloads({data,language,currency,rate,preview,na
   const [measured,setMeasured]=useState<{key:string;distance:Record<string,number>}>();
   const mileageQuery=new URLSearchParams({...(vehicle?{vehicleId:vehicle}:{}),...(period.from?{from:period.from}:{}),...(period.to?{to:period.to}:{})}).toString();
   useEffect(()=>{
-    if(view!=='finance'||preview||invalid||!cars.length)return;
+    if((view!=='finance'&&(!android||view!=='overview'))||preview||invalid||!cars.length)return;
     const controller=new AbortController();
     void fetch('/api/v1/reports/distances?'+mileageQuery,{signal:controller.signal}).then(response=>response.ok?response.json():null).then(value=>{
       if(value&&!controller.signal.aborted)setMeasured({key:mileageQuery,distance:value});
     }).catch(()=>{});
     return ()=>controller.abort();
-  },[cars.length,invalid,mileageQuery,preview,view]);
+  },[android,cars.length,invalid,mileageQuery,preview,view]);
   function reportURL(report:LibraryKind,format:'pdf'|'csv'='pdf'){
     const params=new URLSearchParams({format,language:docLanguage,...(period.from?{from:period.from}:{}),...(period.to?{to:period.to}:{})});
     if(report==='mileage')return '/api/v1/smartdrive/vehicles/'+encodeURIComponent(vehicle||cars[0]?.id||'')+'/readings?'+params;
@@ -172,9 +174,9 @@ export default function PremiumDownloads({data,language,currency,rate,preview,na
       <p>{t('Adaugă un vehicul pentru a genera rapoarte.','Add a vehicle to generate reports.')}</p>
       {navigate&&<button className="ed-report-primary" type="button" onClick={()=>navigate('Garaj')}>{t('Deschide garajul','Open garage')}</button>}
     </aside>:<>
-      <nav className="signature-view-nav" aria-label={t('Categorii de rapoarte','Report categories')}>
+      {!android&&<nav className="signature-view-nav" aria-label={t('Categorii de rapoarte','Report categories')}>
         {reportViews.map(([id,ro,english])=><button key={id} type="button" aria-pressed={view===id} onClick={()=>setView(id)}>{t(ro,english)}</button>)}
-      </nav>
+      </nav>}
       <section className="signature-report-filters" aria-label={t('Filtrele rapoartelor','Report filters')}>
         <div className="ed-filter-fields signature-report-main-filters">
           <label>{t('Vehicul','Vehicle')}<FilterSelect value={vehicle} onChange={event=>{setVehicle(event.target.value);setCategory('');}}>
@@ -203,7 +205,15 @@ export default function PremiumDownloads({data,language,currency,rate,preview,na
         {selectedCurrency==='EUR'&&<p>{currencyRateLabel(language,selectedRate)}</p>}
         {invalid&&<p role="alert">{t('Data finală trebuie să fie egală cu sau după data de început.','The end date must be on or after the start date.')}</p>}
       </section>
-      {view==='overview'&&!invalid&&<dl className="signature-report-metrics">
+      {android&&view==='overview'&&!invalid&&<AndroidReportsSummary
+        key={mileageQuery+':'+category+':'+kind}
+        en={en} money={money} today={period.to||today} from={period.from} rows={rows}
+        selection={total} distance={measured?.key===mileageQuery?measured.distance:undefined}
+        onFinance={()=>setView('finance')} onFuel={()=>setView('fuel')} onMileage={()=>setView('mileage')} onService={()=>setView('service')}/>}
+      {android&&<nav className="signature-view-nav a21-report-nav" aria-label={t('Categorii de rapoarte','Report categories')}>
+        {reportViews.map(([id,ro,english])=><button key={id} type="button" aria-pressed={view===id} onClick={()=>setView(id)}>{t(ro,english)}</button>)}
+      </nav>}
+      {!android&&view==='overview'&&!invalid&&<dl className="signature-report-metrics">
         <div><dt>{t('Costuri înregistrate','Recorded expenses')}</dt><dd>{total.known.length?money(total.total):'—'}</dd></div>
         <div><dt>{t('Înregistrări în perioadă','Records in period')}</dt><dd>{inPeriod.length}</dd></div>
         <div><dt>{t('Vehicule incluse','Vehicles included')}</dt><dd>{selectedCars.length}</dd></div>
@@ -250,5 +260,58 @@ export default function PremiumDownloads({data,language,currency,rate,preview,na
         vehicleCount={selectedCars.length} distance={measured?.key===mileageQuery?measured.distance:undefined} en={en} nextKm={nextKm} money={money}/>}
     </>}
     {previewSource&&<DocumentPreview source={previewSource} onClose={()=>setPreviewSource(null)}/>}
+  </section>;
+}
+
+
+function AndroidReportsSummary({en,money,today,from,rows,selection,distance,onFinance,onFuel,onMileage,onService}:{
+  en:boolean;money:(bani:number)=>string;today:string;from?:string;rows:Data['records'];
+  selection:ReturnType<typeof expenseSelection>;distance?:Record<string,number>;
+  onFinance:()=>void;onFuel:()=>void;onMileage:()=>void;onService:()=>void;
+}) {
+  const t=(ro:string,english:string)=>en?english:ro;
+  const locale=en?'en-GB':'ro-RO';
+  const carRows=new Map<string,Data['records']>();
+  for (const row of rows) {
+    if (!row.date||row.date>today) continue;
+    const items=carRows.get(row.vehicleId);
+    if(items) items.push(row);
+    else carRows.set(row.vehicleId,[row]);
+  }
+  const intervals=[...carRows.values()].flatMap(items=>fuelIntervals(items)).filter(row=>!from||row.date>=from);
+  const fuelKm=intervals.reduce((sum,row)=>sum+row.distance,0);
+  const fuelLiters=intervals.reduce((sum,row)=>sum+row.liters,0);
+  const liters=(value:number)=>value.toLocaleString(locale,{maximumFractionDigits:2})+' L/100 km';
+  const km=(value:number)=>value.toLocaleString(locale)+' km';
+  const upkeep=selection.known.filter(row=>row.kind==='service');
+  const confirmed=Object.values(distance??{});
+  const label=(day:string)=>new Date(day+'T12:00:00Z').toLocaleDateString(locale,{day:'numeric',month:'short',timeZone:'UTC'});
+  const changes=selection.changes.map(row=>({key:String(row.day),label:label(new Date(row.day*86400000).toISOString().slice(0,10)),value:row.total,
+    position:selection.end===selection.start?.5:(row.day-selection.start)/(selection.end-selection.start)}));
+  return <section className="a21-report-summary" aria-label={t('Sinteza perioadei','Period overview')}>
+    <div className="a21-report-metrics">
+      {[
+        [Wallet,t('Cheltuieli','Expenses'),selection.known.length?money(selection.total):'—',onFinance],
+        [Gauge,t('Distanță confirmată','Confirmed distance'),confirmed.length?km(confirmed.reduce((value,v)=>value+v,0)):'—',onMileage],
+        [Fuel,t('Consum mediu','Average fuel use'),fuelKm?liters(fuelLiters/fuelKm):'—',onFuel],
+        [Wrench,t('Întreținere','Maintenance'),upkeep.length?money(upkeep.reduce((sum,row)=>sum+row.amountBani,0)):'—',onService],
+      ].map(([Icon,title,value,action])=>{
+        const Symbol=Icon as typeof Wallet;
+        return <button type="button" key={String(title)} onClick={action as ()=>void}><Symbol size={20}/><span>{String(title)}</span><strong>{String(value)}</strong></button>;
+      })}
+    </div>
+    <div className="a21-analytics">
+      <h3>{t('Evoluția cheltuielilor','Expense trend')}</h3>
+      <AndroidHomeChart title={t('Cheltuieli cumulative','Cumulative expenses')} points={changes} mode="step" format={money} en={en}/>
+    </div>
+    <div className="a21-report-detail">
+      <div className="a21-analytics"><h3>{t('Cheltuieli pe categorii','Expenses by category')}</h3>
+        <AndroidHomeBreakdown points={selection.categories.map(row=>({key:row.name,label:translateApplicationCopy(row.name,en?'en':'ro'),value:row.bani}))} en={en} format={money}/>
+      </div>
+      <div className="a21-analytics"><h3>{t('Consum mediu','Average fuel use')}</h3>
+        <AndroidHomeChart points={intervals.toSorted((a,b)=>a.date.localeCompare(b.date)).map((row,i)=>({key:String(i),label:label(row.date),value:100*row.liters/row.distance}))}
+          title={t('Consum confirmat','Confirmed fuel use')} mode="line" format={liters} en={en}/>
+      </div>
+    </div>
   </section>;
 }

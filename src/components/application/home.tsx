@@ -1,5 +1,6 @@
 'use client';
 import './reference-home.css';
+import dynamic from 'next/dynamic';
 import './home-expenses.css';
 import {ArrowUpRight, Sparkles} from 'lucide-react';
 import SmartDriveHomeCard from './smartdrive-home-card';
@@ -10,12 +11,14 @@ import {useMileageUsage} from '../use-mileage-usage';
 import {MobileCockpit} from './mobile-cockpit';
 type Data=Awaited<ReturnType<typeof dashboard>>;
 type Row=Data['records'][number];
-type Props={androidSmartDrive?:boolean;data:Data;name:string;selectedVehicle:string;onSelectVehicle:(id:string)=>void;onDrill:(tab:string,vehicleId:string,ids:string[],label:string)=>void;navigate:(tab:string)=>void;onVehicle:(id:string)=>void;onCreate:(kind:'vehicle'|'service'|'document'|'expense',vehicleId?:string)=>void;onRecord:(row:Row)=>void;onRefresh:()=>Promise<void>;money:(bani:number)=>string;exchangeNote:string;preview:boolean};
-export default function ApplicationHome(props:Props){
+const AndroidHome = dynamic(() => import('./android-home'));
+export type ApplicationHomeProps={android?:boolean;androidSmartDrive?:boolean;data:Data;name:string;selectedVehicle:string;onSelectVehicle:(id:string)=>void;onDrill:(tab:string,vehicleId:string,ids:string[],label:string)=>void;navigate:(tab:string)=>void;onVehicle:(id:string)=>void;onCreate:(kind:'vehicle'|'service'|'document'|'expense',vehicleId?:string)=>void;onRecord:(row:Row)=>void;onRefresh:()=>Promise<void>;money:(bani:number)=>string;exchangeNote:string;preview:boolean};
+export default function ApplicationHome(props:ApplicationHomeProps){
  const {data,name,selectedVehicle,navigate,onRecord,preview}=props;
  const en=useApplicationLanguage()==='en',t=(ro:string,english:string)=>en?english:ro;
  const car=selectActiveVehicle(data.vehicles.filter(v=>!v.archived),selectedVehicle);
  const usage=useMileageUsage(car?.id??'',car?.odometer??0,preview);
+ if(props.android) return <AndroidHome {...props} readings={usage.readings??[]} dailyKm={usage.dailyKm}/>;
  const rows=data.records.filter(r=>!r.cancelled&&r.vehicleId===car?.id);
  const next=car?upcomingMaintenance(rows,car.odometer,usage.dailyKm,data.profile.timezone)[0]:undefined;
  const openNext=()=>{const r=rows.find(r=>r.id===next?.service.id||next?.service.id.startsWith(r.id+':'));if(r)onRecord(r);else navigate('Întreținere');};
