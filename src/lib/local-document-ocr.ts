@@ -1,13 +1,12 @@
 import { copyFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import sharp from 'sharp';
 import { createWorker, OEM, PSM, type Worker } from 'tesseract.js';
 import { AppError } from './service';
 import { scanFieldsFromText } from './scan-fields';
 
-const resolvePackage = createRequire(join(process.cwd(), 'package.json')).resolve;
+const dependencies = join(process.cwd(),'node_modules');
 let modelFolder: Promise<string> | undefined;
 let active: symbol | undefined;
 
@@ -17,7 +16,7 @@ function prepareModels() {
     await mkdir(dir, {recursive:true, mode:0o700});
     for (const language of ['ron','eng']) {
       const file = language + '.traineddata.gz';
-      const source = dirname(resolvePackage(language === 'ron' ? '@tesseract.js-data/ron' : '@tesseract.js-data/eng'));
+      const source = join(dependencies,'@tesseract.js-data',language);
       await copyFile(join(source,'4.0.0_best_int',file),join(dir,file));
     }
     return dir;
@@ -27,7 +26,7 @@ function prepareModels() {
 
 async function readPdf(bytes: Buffer, recognize: (image: Buffer) => Promise<string>) {
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const fontPath=join(dirname(resolvePackage('pdfjs-dist/package.json')),'standard_fonts')+'/';
+  const fontPath=join(dependencies,'pdfjs-dist','standard_fonts')+'/';
   const job = getDocument({data:new Uint8Array(bytes), useSystemFonts:true, standardFontDataUrl:fontPath,
     enableXfa:false, disableFontFace:true, maxImageSize:16_000_000, stopAtErrors:true});
   try {
@@ -69,8 +68,8 @@ export async function localDocumentOcr(bytes: Buffer, mime: string) {
       if (expired) throw new Error('OCR_TIMEOUT');
       worker ??= await createWorker(['ron','eng'],OEM.LSTM_ONLY,{
         langPath:await prepareModels(),cacheMethod:'none',
-        workerPath:join(dirname(resolvePackage('tesseract.js')),'worker-script','node','index.js'),
-        corePath:join(dirname(resolvePackage('tesseract.js-core')),'tesseract-core-lstm.wasm.js'),
+        workerPath:join(dependencies,'tesseract.js','src','worker-script','node','index.js'),
+        corePath:join(dependencies,'tesseract.js-core','tesseract-core-lstm.wasm.js'),
         errorHandler:()=>{},
       });
       if (expired) throw new Error('OCR_TIMEOUT');
