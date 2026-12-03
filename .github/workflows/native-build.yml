@@ -3,7 +3,21 @@ on:
   push:
     branches: [feature/autocare-native-gps-20261104, feature/autocare-ai-integrated, audit/rca-gps-play-20261117, release/smartdrive-61, release/play-readiness, release/signature-forms, release/signature-3-final, release/enterprise-audit, release/supreme-5, feature/signature-experience-10, feature/project-reborn-11, feature/emergency-layout, feature/reference-board, feature/signature-updates, feature/signature-16]
     # Recheck native packaging when the Android-backed dashboard or navigation changes.
-    paths: ["mobile/**", "src/components/dashboard.tsx", "src/components/auto-points-map.tsx", "src/components/smartdrive-*.css", "src/components/mileage-dashboard.*", "src/components/application/signature-plot.*", "src/components/application/mobile-cockpit.tsx", "src/components/application/reference-home.css", "src/components/application/reference-board.css", "scripts/audit/emergency-layout-browser.cjs", "tests/mobile-reference.test.ts", "package-lock.json", ".github/workflows/native-build.yml"]
+    paths:
+      - "mobile/**"
+      - "src/components/dashboard.tsx"
+      - "src/components/app-workspace.tsx"
+      - "src/components/application/**"
+      - "src/components/auto-points-map.tsx"
+      - "src/components/document-*.tsx"
+      - "src/components/mileage-dashboard.*"
+      - "src/components/smartdrive-*"
+      - "src/components/support-chat.tsx"
+      - "src/components/use-chat-viewport.ts"
+      - "scripts/audit/emergency-layout-browser.cjs"
+      - "tests/mobile-reference.test.ts"
+      - "package-lock.json"
+      - ".github/workflows/native-build.yml"
   pull_request:
     branches: [feature/autocare-ai-integrated, feature/autocare-desktop-premium-20261102, feature/autocare-native-gps-20261104]
     paths: ["mobile/**", ".github/workflows/native-build.yml"]

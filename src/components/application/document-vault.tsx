@@ -70,6 +70,7 @@ export function DocumentVault({data,vehicleId,onVehicle,onEdit,onCreate,onArchiv
       </dl>
     </details>
     <footer>{!preview&&<DocumentSheetAction id={row.id}/>} {files[0]&&<DocumentActions file={files[0]} previewOnly/>}
+     {!row.expiresAt&&!row.cancelled&&<button type="button" disabled={busy} onClick={()=>onEdit(row)}>{t('Adaugă data de expirare','Add an expiry date')}</button>}
      <ActionMenu label={t('Acțiuni pentru ','Actions for ')+row.category}><button onClick={()=>onEdit(row)}>{t('Editează','Edit')}</button><button disabled={preview||busy} onClick={()=>{setUploadRow(row);setUploadFile(null);setUploadError('');}}><Upload size={15}/>{t('Atașează document','Attach document')}</button><button onClick={()=>onHistory(row)}>{t('Istoric modificări','Change history')}</button><button disabled={preview||busy} onClick={()=>row.cancelled?onRestore(row):onArchive(row)}>{row.cancelled?t('Restaurează','Restore'):t('Arhivează','Archive')}</button>{files.map(file=><span className="ac-action-file" key={file.id}><strong data-user-content>{file.name}</strong><DocumentActions file={file}/><button disabled={preview||busy} onClick={()=>onDeleteFile(file)}>{t('Șterge atașamentul','Delete attachment')}</button></span>)}{onDelete&&<button className="ac-action-danger" disabled={busy} onClick={()=>onDelete(row)}>{t('Șterge definitiv','Delete permanently')}</button>}</ActionMenu>
     </footer>
    </article>;
