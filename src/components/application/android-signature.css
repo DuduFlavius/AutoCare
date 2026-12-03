@@ -169,12 +169,6 @@
 .a21-settings-profile>span:nth-child(2) {display:grid;min-width:0;overflow-wrap:anywhere}
 .a21-settings-profile small {font-size:.79rem;color:var(--color-primary-ink)}
 @media (max-width:900px) {
-  .ac-workspace[data-signature-android=true] .sig-settings-nav {
-    display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding:5px;
-    background:var(--a21-paper);border:1px solid var(--a21-line);border-radius:15px;box-shadow:var(--a21-elevation);
-  }
-  .ac-workspace[data-signature-android=true] .sig-settings-nav button {min-height:48px;justify-content:start;padding:7px 10px}
-  .ac-workspace[data-signature-android=true] .sig-settings-nav button+button {border-top:1px solid var(--a21-line)}
   .ac-workspace[data-signature-android=true] :is(.rg-vault-type,.ac-document-validity-metrics button,.ac-service-history-count,.rg-garage-count) {
     background:var(--a21-tint);color:var(--color-primary-ink);
   }
@@ -206,3 +200,16 @@
   background:#09394766!important;border:1px solid #ace0ea75!important;color:#fff!important;
 }
 .a21-home .a21-cockpit .a21-vehicle-select .ac-filter-select-trigger svg {color:#fff!important}
+.a21-report-metrics>button:first-child strong {color:#fff!important;-webkit-text-fill-color:currentColor!important}
+.a21-settings-index {display:grid;min-width:0;gap:12px}
+.a21-settings-index section>h3 {font-size:.77rem;letter-spacing:.07em;text-transform:uppercase;color:var(--a21-muted);margin:0 6px 6px}
+.a21-settings-index section>div {display:grid;background:var(--a21-paper);border:1px solid var(--a21-line);border-radius:15px;box-shadow:var(--a21-elevation);padding:3px 8px;min-width:0}
+.a21-settings-index button {
+  display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:9px;text-align:start;width:100%;padding:7px 3px;min-height:56px;
+  min-width:0;border:0;border-radius:0;background:none;color:var(--a21-ink);box-shadow:none;
+}
+.a21-settings-index button+button {border-top:1px solid var(--a21-line)}
+.a21-settings-index button>span:nth-child(2) {display:grid;min-width:0;overflow-wrap:anywhere;gap:2px}
+.a21-settings-index button small {color:var(--a21-muted);font-size:.78rem}
+.a21-settings-index button[aria-expanded=true]>svg {rotate:90deg}
+.ac-workspace[data-signature-android=true] #a21-settings-panel[hidden] {display:none!important}

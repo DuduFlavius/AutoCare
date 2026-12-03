@@ -432,7 +432,11 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     else setNotice(language==='en'?'This record is unavailable in your account.':'Această înregistrare nu este disponibilă în contul tău.');
   },[data,initialRecord,tab,language]);
   const [androidApk,setAndroidApk]=useState(false);
-  useEffect(()=>setAndroidApk(Capacitor.isNativePlatform()&&Capacitor.getPlatform()==='android'),[]);
+  useEffect(()=>{
+    const native=Capacitor.isNativePlatform()&&Capacitor.getPlatform()==='android';
+    setAndroidApk(native);
+    if(native)setSettingsPanel('overview');
+  },[]);
   const [smartDriveOpened,setSmartDriveOpened]=useState(normalizeWorkspaceTab(initialTab)==='Plan întreținere');
   useEffect(()=>{if(tab==='Plan întreținere')setSmartDriveOpened(true)},[tab]);
   const dashboardRequest = useRef(0);
@@ -716,6 +720,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     setRecordDirty(false);
     setDrill(null);
     setTab(t);
+    if(androidApk&&t==='Setări'&&tab!==t)setSettingsPanel('overview');
     setVehicleDetail(t === 'Garaj' || t === 'AutoCare AI' ? vehicle : null);
     setFilter(view?.filter||'');
     setQuery(view?.query||'');
@@ -1778,20 +1783,38 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
               {androidApk&&<header className="rg-signature-settings-cover a21-settings-cover">
                 <h2>{language==='en'?'Settings':'Setări'}</h2>
                 <p>{language==='en'?'Manage your account and app preferences.':'Gestionează contul, preferințele și aplicația.'}</p>
-                <button type="button" className="a21-settings-profile" onClick={()=>navigate('Cont')}>
+                <button type="button" className="a21-settings-profile" onClick={()=>setSettingsPanel('account')}>
                   <span>{name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toLocaleUpperCase()}</span>
                   <span><strong data-user-content>{name}</strong><small>{data.premium?(language==='en'?'Premium active':'Premium activ'):(language==='en'?'Account profile':'Profilul contului')}</small></span><ChevronRight size={19}/>
                 </button>
               </header>}
-              <nav className="ws-settings-nav sig-settings-nav" aria-label={language==='en'?'Settings categories':'Categorii setări'} data-workspace-ui>
+              {androidApk?<nav className="rg-signature-settings-index a21-settings-index" aria-label={language==='en'?'Settings categories':'Categorii setări'}>
+                {([
+                  ['Cont și aplicație','Account and app',[
+                    ['account','Cont','Account','Date personale, email și parolă','Personal details, email and password',Shield],
+                    ['alerts','Notificări','Notifications','Alerte, termene și abonament','Alerts, deadlines and subscription',BellRing],
+                    ['device','Preferințe','Preferences','Limbă, monedă și afișare','Language, currency and display',SlidersHorizontal],
+                  ]],
+                  ['Ajutor și informații','Help and information',[
+                    ['help','Ajutor și suport','Help and support','Întrebări frecvente și contact','Frequently asked questions and contact',MessageSquare],
+                  ]],
+                ] as const).map(([group,enGroup,items])=><section key={group}>
+                  <h3>{language==='en'?enGroup:group}</h3>
+                  <div>{items.map(([id,ro,en,description,enDescription,Icon])=><button type="button" key={id}
+                    aria-expanded={settingsPanel===id} aria-controls="a21-settings-panel" onClick={()=>setSettingsPanel(value=>value===id?'overview':id)}>
+                    <span className="a21-tile-icon"><Icon size={20} aria-hidden="true"/></span>
+                    <span><strong>{language==='en'?en:ro}</strong><small>{language==='en'?enDescription:description}</small></span><ChevronRight size={17} aria-hidden="true"/>
+                  </button>)}</div>
+                </section>)}
+              </nav>:<nav className="ws-settings-nav sig-settings-nav" aria-label={language==='en'?'Settings categories':'Categorii setări'} data-workspace-ui>
                 {([
                   ['account','Setări cont','Account Settings',Shield],['alerts','Notificări și email','Notifications & email',BellRing],
                   ['device','Aplicație și afișare','App & display',SlidersHorizontal],['help','Ajutor','Help',MessageSquare],
                 ] as const).map(([id,ro,en,Icon])=><button type="button" key={id} aria-current={settingsPanel===id?'page':undefined} onClick={()=>setSettingsPanel(id)}>
                   <Icon size={18} aria-hidden="true"/><span>{language==='en'?en:ro}</span><ChevronRight size={15} aria-hidden="true"/>
                 </button>)}
-              </nav>
-              <div className="grid2 settings-workspace">
+              </nav>}
+              <div className="grid2 settings-workspace" id={androidApk?'a21-settings-panel':undefined} hidden={androidApk&&settingsPanel==='overview'}>
                 <section hidden={settingsPanel!=='device'} className="card ac-install-settings sig-device-settings">
                   <div><h3>{language==='en'?'Display preferences':'Preferințe de afișare'}</h3>
                     <WorkspacePreferences language={language} currency={preferredCurrency} onLanguage={changeLanguage} onCurrency={changeCurrency}/>
