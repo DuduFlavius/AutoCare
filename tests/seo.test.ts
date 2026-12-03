@@ -136,5 +136,11 @@ test('Android updater and download pages use the same available signed release',
     version: release.version,
     versionCode: release.versionCode,
     url: release.url,
+    bytes:release.bytes,
+    minSdk:release.minSdk,
+    sha256:release.sha256,
+    publishedAt:release.publishedAt,
+    changes:release.changes,
+    previous:release.previous,
   });
 });

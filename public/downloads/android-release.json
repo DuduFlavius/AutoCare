@@ -4,6 +4,7 @@
   "url": "/downloads/AutoCare-1.7.5.apk",
   "publishedAt": "2026-11-25",
   "minSdk": 24,
+  "sha256": "2465883b4d34580935e8c9a465b1f96a594069cdf45f2c74d7cf156112cce6b3",
   "changes": {
     "ro": [
       "Actualizare Android din AutoCare cu descărcare internă și confirmare de instalare.",

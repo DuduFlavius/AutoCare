@@ -15,6 +15,7 @@ import * as feedback from '@/lib/feedback';
 import {documentDownloadName,documentDisposition} from '@/lib/document-presentation';
 import {accountPreferences,accountPreferencesKey,accountPreferencesSchema} from '@/lib/account-preferences';
 import {playBillingConfigured,playProducts,playAccountId,verifyPlayPurchase} from '@/lib/play-billing';
+import * as releases from '@/lib/release-center';
 import {nativePushConfigured} from '@/lib/native-push';
 import {dailyMileageProjection} from '@/lib/daily-mileage-projection';
 import {languageCookie} from '@/lib/language-preference';
@@ -129,6 +130,10 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
     if(route==='jobs/mail'&&method==='GET'){
       if(!secret(req))return json({error:'Neautorizat'},401);
       return json(await dispatchMailSafely());
+    }
+    if (route === 'jobs/releases' && method === 'GET') {
+      if (!secret(req)) return json({error:'Neautorizat'},401);
+      return json(await releases.dispatchReleasePush());
     }
     if (route === 'jobs/reminders' && method === 'GET') {
       if (!secret(req)) return json({ error: 'Neautorizat' }, 401);
@@ -398,6 +403,20 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       // Deny before reading inputs or dispatching any founder operation, including future routes.
       if (path[1] === 'mail') await mailCenter.requireMailStaff(uid);
       else await founder.requireFounder(uid);
+      if (route === 'founder/releases' && method === 'GET') return json(await releases.releaseOverview());
+      if (route === 'founder/releases' && method === 'POST') {
+        await rate(uid,'release-draft',30);
+        return json(await releases.saveRelease(await body(req)));
+      }
+      if (route === 'founder/releases/approve' && method === 'POST') {
+        await rate(uid,'release-approve',12);
+        const {id}=z.object({id:z.string().min(4).max(64)}).parse(await body(req));
+        return json(await releases.approveRelease(id));
+      }
+      if (route === 'founder/releases/test' && method === 'POST') {
+        await rate(uid,'release-test',6);
+        return json(await releases.testRelease(uid,await body(req)));
+      }
       if (route === 'founder/mail' && method === 'GET') return json(await mailCenter.mailCenterOverview(uid));
       if (route === 'founder/mail/approval-request' && method === 'POST') return json(await mailCenter.requestAutomationApproval(uid));
       if (path.length === 5 && path[1] === 'mail' && path[2] === 'campaigns' && path[4] === 'request-approval' && method === 'POST') return json(await mailCenter.requestCampaignApproval(uid, path[3]));
@@ -850,12 +869,12 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
     }
     if (route === 'push/native' && method === 'GET') return json({configured:nativePushConfigured()});
     if (route === 'push/native' && (method === 'POST' || method === 'DELETE')) {
-      const {token} = z.object({token:z.string().min(20).max(4096).regex(/^[A-Za-z0-9_:.-]+$/)}).parse(await body(req));
+      const {token,device} = z.object({token:z.string().min(20).max(4096).regex(/^[A-Za-z0-9_:.-]+$/),device:releases.releaseDeviceSchema.optional()}).parse(await body(req));
       if (method === 'DELETE') {
         await db().delete(s.nativePushTokens).where(and(eq(s.nativePushTokens.token,token),eq(s.nativePushTokens.userId,uid)));
       } else {
         if (!nativePushConfigured()) throw new svc.AppError(503,'Notificările Android nu sunt încă configurate.');
-        await db().insert(s.nativePushTokens).values({token,userId:uid}).onConflictDoUpdate({target:s.nativePushTokens.token,set:{userId:uid,updatedAt:new Date()}});
+        await db().insert(s.nativePushTokens).values({token,userId:uid,releaseDevice:device??null}).onConflictDoUpdate({target:s.nativePushTokens.token,set:{userId:uid,releaseDevice:device??null,updatedAt:new Date()}});
         await db().update(s.profiles).set({pushEnabled:true}).where(eq(s.profiles.userId,uid));
       }
       return json({ok:true});

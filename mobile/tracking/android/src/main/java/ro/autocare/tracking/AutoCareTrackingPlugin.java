@@ -110,7 +110,7 @@ public class AutoCareTrackingPlugin extends Plugin {
         }, "AutoCare-document-save").start();
     }
     @PluginMethod public void appVersion(PluginCall call){
-        try{android.content.pm.PackageInfo info=getContext().getPackageManager().getPackageInfo(getContext().getPackageName(),0);JSObject value=new JSObject();value.put("version",info.versionName);value.put("versionCode",AndroidUpdate.versionCode(info));value.put("directUpdate",declaresDirectUpdate());call.resolve(value);}catch(Exception e){call.reject("Unable to read app version",e);}
+        try{android.content.pm.PackageInfo info=getContext().getPackageManager().getPackageInfo(getContext().getPackageName(),0);JSObject value=new JSObject();value.put("version",info.versionName);value.put("versionCode",AndroidUpdate.versionCode(info));value.put("directUpdate",declaresDirectUpdate());value.put("sdkInt",Build.VERSION.SDK_INT);call.resolve(value);}catch(Exception e){call.reject("Unable to read app version",e);}
     }
     private boolean declaresDirectUpdate() throws PackageManager.NameNotFoundException {
         String[] permissions = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(),
@@ -165,10 +165,20 @@ public class AutoCareTrackingPlugin extends Plugin {
         }
         new Thread(() -> {
             try {
-                java.io.File apk = AndroidUpdate.download(getContext(), uri, version, code);
+                java.io.File apk = AndroidUpdate.download(getContext(), uri, version, code, call.getString("sha256", ""),
+                    (phase, bytes, total) -> {
+                        JSObject progress = new JSObject();
+                        progress.put("phase", phase);
+                        progress.put("bytes", bytes);
+                        progress.put("total", total);
+                        getActivity().runOnUiThread(() -> notifyListeners("androidUpdateProgress", progress));
+                    });
                 getActivity().runOnUiThread(() -> {
                     try {
                         if (updateBlocked()) { call.reject("Save the active trip first.", "UPDATE_TRIP_ACTIVE"); return; }
+                        JSObject progress = new JSObject();
+                        progress.put("phase", "preparing");
+                        notifyListeners("androidUpdateProgress", progress);
                         getActivity().startActivity(AndroidUpdate.installer(getContext(), apk));
                         call.resolve();
                     } catch (Exception e) {
@@ -177,7 +187,8 @@ public class AutoCareTrackingPlugin extends Plugin {
                 });
             } catch (Exception e) {
                 updating.set(false);
-                call.reject("Unable to download and verify the update.", "UPDATE_FAILED");
+                call.reject("Unable to download and verify the update.",
+                    e instanceof AndroidUpdate.UpdateFailure failure ? failure.code : "UPDATE_FAILED");
             }
         }, "AutoCare-update").start();
     }

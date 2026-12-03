@@ -1,15 +1,8 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import type { AndroidUpdateRelease } from './update-center';
 
-type ReleaseNotes = { publishedAt?: string; changes?: { ro: string[]; en: string[] } };
-type AndroidRelease = ReleaseNotes & {
-  version: string;
-  versionCode: number;
-  url: string;
-  bytes: number;
-  minSdk?: number;
-  previous?: ({ version: string } & ReleaseNotes)[];
-};
+type AndroidRelease = AndroidUpdateRelease & {bytes:number};
 
 export function readAndroidRelease(): AndroidRelease | null {
   try {

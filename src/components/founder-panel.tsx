@@ -26,6 +26,7 @@ import {
   ChevronLeft,
   ChevronRight,
   LockKeyhole,
+  Radio,
   ArrowUpRight,
 } from 'lucide-react';
 import SupportChat from './support-chat';
@@ -38,6 +39,7 @@ import BillingCatalogAudit from './billing-catalog-audit';
 import SearchConsoleSettings from './search-console-settings';
 import GoogleMailSettings from './google-mail-settings';
 import MailCenter from './mail-center';
+import FounderReleaseCenter from './founder-release-center';
 import { savings } from '@/lib/pricing-display';
 import type { founderOverview, founderUsers, founderUserDetail, founderAudit } from '@/lib/founder';
 type Overview = Awaited<ReturnType<typeof founderOverview>>;
@@ -55,6 +57,7 @@ const nav = [
   ['Feedback utilizatori', MessageSquare, 'Feedback utilizatori', 'User feedback'],
   ['Jurnal de audit', ScrollText, 'Jurnal de audit', 'Audit log'],
   ['Mail Center', Mail, 'Mail Studio', 'Mail Studio'],
+  ['Versiuni', Radio, 'Centrul de versiuni', 'Release Center'],
   ['Setări administrative', Settings, 'Setări administrative', 'Admin settings'],
 ] as const;
 const formatMoney = (b: number,locale:string) =>
@@ -920,6 +923,7 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
             </div>
           </section>
         )}
+        {tab === 'Versiuni' && <FounderReleaseCenter />}
         {tab === 'Chat și suport' && <section className="founder-support-studio">
           <SupportAvailabilitySettings accountId={accountId} />
           <SupportChat accountId={accountId} role="founder" onFeedback={()=>setTab('Feedback utilizatori')} />

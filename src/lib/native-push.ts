@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { getApps, initializeApp, cert } from 'firebase-admin/app';
 import { getMessaging } from 'firebase-admin/messaging';
 import { db } from './db';
+import type {ReleaseDraft} from './update-center';
 import { nativePushTokens } from './schema';
 
 export function nativePushConfigured() { return !!process.env.AUTOCARE_FIREBASE_SERVICE_ACCOUNT; }
@@ -34,4 +35,16 @@ export async function sendNativePush(uid: string, payload: {id:string;title:stri
   }
   if(!accepted && providerError) throw new Error('NATIVE_PUSH_PROVIDER_ERROR', {cause:providerError});
   return accepted;
+}
+
+
+export async function sendReleasePush(token:string, id:string, release:ReleaseDraft, language:'ro'|'en', test=false) {
+  if (!nativePushConfigured()) throw new Error('NATIVE_PUSH_NOT_CONFIGURED');
+  const label = test ? 'Test · ' : '';
+  return messaging().send({
+    token,
+    notification:{title:label+release.title[language], body:release.changes[language][0]},
+    data:{kind:'release',notificationId:id,url:'/cont?update=1'},
+    android:{priority:'normal',ttl:86400000,notification:{channelId:'autocare-updates',tag:id}},
+  });
 }

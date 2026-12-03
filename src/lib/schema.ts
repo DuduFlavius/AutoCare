@@ -1,3 +1,4 @@
+import type {ReleaseDevice, ReleaseDraft} from './update-center';
 import {sql} from 'drizzle-orm';
 import {
   pgTable,
@@ -10,6 +11,7 @@ import {
   index,
   uniqueIndex,
   foreignKey,
+  primaryKey,
   unique,
 } from 'drizzle-orm/pg-core';
 export const user = pgTable('app_user', {
@@ -561,6 +563,7 @@ export const nativePushTokens = pgTable('native_push_tokens', {
   token: text().primaryKey(),
   userId: text('user_id').notNull().references(() => user.id, {onDelete:'cascade'}),
   updatedAt: timestamp('updated_at',{withTimezone:true}).notNull().defaultNow(),
+  releaseDevice:jsonb('release_device').$type<ReleaseDevice>(),
 }, t => [index('native_push_user').on(t.userId)]);
 
 export const playSubscriptions = pgTable('play_subscriptions', {
@@ -595,3 +598,16 @@ export const feedbackPreferences=pgTable('feedback_preferences',{
 export const feedbackNotices=pgTable('feedback_notices',{
  id:text().primaryKey(),userId:text().notNull().references(()=>user.id,{onDelete:'cascade'}),feedbackId:text().notNull().references(()=>feedbackItems.id,{onDelete:'cascade'}),kind:text().notNull(),readAt:timestamp({withTimezone:true}),pushState:text().notNull().default('pending'),createdAt:timestamp({withTimezone:true}).notNull().defaultNow(),
 },t=>[index('feedback_notice_owner').on(t.userId,t.readAt)]);
+
+export const appReleases = pgTable('app_releases',{
+  id:text().primaryKey(),
+  details:jsonb().$type<ReleaseDraft>().notNull(),
+  approvedAt:timestamp('approved_at',{withTimezone:true}),
+  createdAt:timestamp('created_at',{withTimezone:true}).notNull().defaultNow(),
+});
+
+export const appReleaseDeliveries = pgTable('app_release_deliveries',{
+  releaseId:text('release_id').notNull().references(()=>appReleases.id,{onDelete:'cascade'}),
+  token:text().notNull().references(()=>nativePushTokens.token,{onDelete:'cascade'}),
+  state:text().notNull().default('claimed'),
+}, t=>[primaryKey({columns:[t.releaseId,t.token]})]);

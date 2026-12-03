@@ -1,4 +1,4 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { z } from 'zod';
 import {parseDrivingRoutes,parseRoadDestinations} from './road-provider-data';
 import type { GPSFix } from './gps-tracking';
@@ -30,6 +30,7 @@ export type NavigationAudioMode = 'off' | 'alerts' | 'full';
 type NavigationVoiceEvent = 'arrival' | 'reroute';
 type NativeNavigationStep = { coordinates: [number, number][]; meters: number; instruction: string };
 export type NativeDocumentFile = { name: string; mime: string; data: string };
+type AndroidUpdateProgress = {phase:"downloading"|"verifying"|"preparing"; bytes?:number; total?:number};
 interface TrackingPlugin {
   saveDocument(input: NativeDocumentFile): Promise<{ saved: boolean }>;
   shareDocument(input: NativeDocumentFile): Promise<void>;
@@ -38,9 +39,10 @@ interface TrackingPlugin {
   navigationSnapshot(input: { ownerId: string }): Promise<unknown>;
   navigationAudio(input: { ownerId: string; muted: boolean; mode: NavigationAudioMode; test: boolean; event?: NavigationVoiceEvent }): Promise<void>;
   navigationStop(input: { ownerId: string }): Promise<void>;
-  installAndroidUpdate(input: {url: string; version: string; versionCode: number}): Promise<void>;
+  installAndroidUpdate(input: {url: string; version: string; versionCode: number; sha256?:string}): Promise<void>;
   recognizeDestination(input: {english: boolean}): Promise<{text: string}>;
-  appVersion(): Promise<{version: string; versionCode: number; directUpdate?: boolean}>;
+  appVersion(): Promise<{version: string; versionCode: number; directUpdate?: boolean; sdkInt?:number}>;
+  addListener(event: "androidUpdateProgress", callback:(progress:AndroidUpdateProgress)=>void):Promise<PluginListenerHandle>;
   start(input: {
     id: string;
     ownerId: string;
@@ -122,7 +124,8 @@ export function hasNativeTracking() {
 }
 export const nativeTracking = {
   async appVersion() { return plugin.appVersion(); },
-  async installAndroidUpdate(release: {url: string; version: string; versionCode: number}) { return plugin.installAndroidUpdate(release); },
+  async installAndroidUpdate(release: {url: string; version: string; versionCode: number; sha256?:string}) { return plugin.installAndroidUpdate(release); },
+  onUpdateProgress(callback:(progress:AndroidUpdateProgress)=>void) {return plugin.addListener("androidUpdateProgress",callback);},
   async recognizeDestination(english: boolean) { return (await plugin.recognizeDestination({english})).text; },
   async snapshot(ownerId: string) {
     return readNativeTrip(await plugin.snapshot({ ownerId }), ownerId);

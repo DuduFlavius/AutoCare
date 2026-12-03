@@ -2,9 +2,21 @@ package ro.autocare.garage;
 import android.os.Bundle;
 import android.content.Intent;
 import com.getcapacitor.BridgeActivity;
+import androidx.activity.result.contract.ActivityResultContracts;
+import com.google.android.play.core.appupdate.AppUpdateInfo;
+import com.google.android.play.core.appupdate.AppUpdateManager;
+import com.google.android.play.core.appupdate.AppUpdateOptions;
 public class MainActivity extends BridgeActivity {
+ private final androidx.activity.result.ActivityResultLauncher<androidx.activity.result.IntentSenderRequest> playUpdate =
+     registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), result -> {});
+ boolean startPlayUpdate(AppUpdateManager manager, AppUpdateInfo info, AppUpdateOptions options) {
+  return BuildConfig.PLAY_DISTRIBUTION && manager.startUpdateFlowForResult(info, playUpdate, options);
+ }
  @Override public void onCreate(Bundle savedInstanceState){
-  if (BuildConfig.PLAY_DISTRIBUTION) registerPlugin(AutoCareBillingPlugin.class);
+  if (BuildConfig.PLAY_DISTRIBUTION) {
+   registerPlugin(AutoCareBillingPlugin.class);
+   registerPlugin(AutoCarePlayUpdatePlugin.class);
+  }
   super.onCreate(savedInstanceState);
   if(getBridge()!=null&&getBridge().getWebView()!=null){
    getBridge().getWebView().setBackgroundColor(android.graphics.Color.rgb(246,249,251));

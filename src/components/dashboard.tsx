@@ -1044,7 +1044,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     catch(cause) { signOutPending.current = false; setError(cause instanceof Error?cause.message:'Deconectarea nu a reușit. Încearcă din nou.'); setSigningOut(false); }
   }
   return (
-    <ApplicationLanguageProvider language={language}><div className="app-shell ac-workspace ac-studio ac-reference-theme" data-language={language} data-settings-panel={settingsPanel} data-workspace-section={tab}>
+    <ApplicationLanguageProvider language={language}><div className="app-shell ac-workspace ac-studio ac-reference-theme" data-language={language} data-settings-panel={settingsPanel} data-workspace-section={tab} data-update-busy={!!(modal || busy || recordDirty || recordSaving)} data-update-preview={!!previewData}>
       <WorkspaceViewport service={tab==='Întreținere'}/>
       <a className="ws-skip" data-workspace-ui href="#workspace-main">{language==='en'?'Skip to workspace':'Sari la conținut'}</a>
       {launcherOpen && <Dialog title={language==='en'?'Search & quick actions':'Căutare și acțiuni rapide'} onClose={()=>setLauncherOpen(false)}><WorkspaceLauncher data={data} language={language} navigate={navigate} onCreate={kind=>{setLauncherOpen(false);setError('');setModal({kind: kind === 'vehicle' || activeCars.length ? kind : 'vehicle'});}} onRecord={record=>{setLauncherOpen(false);setModal({kind:record.kind as 'document'|'service'|'expense',record});}} onVehicle={id=>navigate('Garaj', 'push', id)} /></Dialog>}
@@ -1711,6 +1711,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                 />
                 <section className="card autocare-notifications">
                   <div className="autocare-notifications-header">
+                    <AppUpdateSettings />
                     <div><h3>{language === 'en' ? 'Your alerts' : 'Alertele tale'}</h3><p>{language === 'en' ? 'Review, mark as read or dismiss.' : 'Consultă, marchează ca citite sau elimină alertele.'}</p></div>
                     <button type="button" className="autocare-notifications-settings" onClick={async () => { if (await navigate('Setări')) setSettingsPanel('alerts'); }}>
                       {language === 'en' ? 'Preferences' : 'Preferințe'}

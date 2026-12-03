@@ -30,6 +30,8 @@ const tables = {
   notifications: s.notifications,
   pushes: s.pushes,
   nativePushTokens: s.nativePushTokens,
+  appReleases:s.appReleases,
+  appReleaseDeliveries:s.appReleaseDeliveries,
   playSubscriptions:s.playSubscriptions,
   webhookEvents: s.webhookEvents,
   jobRuns: s.jobRuns,
@@ -123,7 +125,7 @@ export async function restoreEncrypted(bytes: Buffer, key: Buffer) {
     ])
       if (!(key in backup.tables)) backup.tables[key] = [];
   if (backup.version === 2 && backup.tables) for(const key of ['nativePushTokens','playSubscriptions']) if(!(key in backup.tables))backup.tables[key]=[];
-  for(const key of ['mailConsents','mailSuppressions','mileageReadingCorrections','feedbackItems','feedbackReplies','feedbackFiles','feedbackEvents','feedbackPreferences','feedbackNotices']) if(backup.tables && !(key in backup.tables)) backup.tables[key]=[];
+  for(const key of ['appReleases','appReleaseDeliveries','mailConsents','mailSuppressions','mileageReadingCorrections','feedbackItems','feedbackReplies','feedbackFiles','feedbackEvents','feedbackPreferences','feedbackNotices']) if(backup.tables && !(key in backup.tables)) backup.tables[key]=[];
   if (![1,2].includes(backup.version) || Object.keys(tables).some((k) => !Array.isArray(backup.tables[k])))
     throw new Error('Invalid backup');
   await db().transaction(async (tx) => {
