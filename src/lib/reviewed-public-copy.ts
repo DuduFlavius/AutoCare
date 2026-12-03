@@ -209,6 +209,7 @@ Object.assign(reviewedPublicCopy, {
   "← Înapoi la AutoCare": "← Back to AutoCare",
   "AutoCare pe telefonul tău": "AutoCare on your phone",
   "Adaugă aplicația web pe ecranul principal. Mașinile și documentele rămân în același cont.": "Add the web app to your home screen. Vehicles and documents stay in the same account.",
+  "AutoCare este deja instalată.": "AutoCare is already installed.",
   "AutoCare este deja deschisă ca aplicație instalată.": "AutoCare is already running as an installed app.",
   "Instalează AutoCare gratuit": "Install AutoCare for free",
   "Pentru instalare pe Android, deschide această pagină în Google Chrome și alege «Adaugă pe ecranul principal».": "To install on Android, open this page in Google Chrome and choose “Add to home screen”.",
