@@ -206,6 +206,8 @@ html body .app-shell.ac-workspace.ac-reference-theme {
   @layer autocare-workspace {
     html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .rg-sidebar .ws-navigation a:not([aria-current=page]) :is(svg,span),
     html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .rg-sidebar .rg-membership :is(strong,small,svg) {color:var(--color-text)!important}
+    html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .rg-sidebar :is(.rg-sidebar-profile strong,.rg-admin-link,.rg-admin-link svg,.rg-signout,.rg-signout svg) {color:var(--color-text)!important}
+    html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .rg-sidebar .rg-sidebar-profile small {color:var(--color-muted)!important}
     html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .rg-sidebar .ws-navigation a:hover:not([aria-current=page]) {background:var(--color-secondary)!important;color:var(--color-text)!important}
     html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .rg-sidebar .ws-nav-group>p {font-size:.7rem;letter-spacing:.11em;text-transform:uppercase;font-weight:720;color:var(--color-muted)!important;margin:8px 10px 4px!important}
   }
