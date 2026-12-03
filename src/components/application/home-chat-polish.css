@@ -35,7 +35,7 @@ html body .ac-reference-theme .rg-home-welcome-actions>.rg-home-ai-entry:hover {
   overflow-wrap:anywhere;
 }
 .sc-board-mobile-title {display:grid;min-width:0;flex:1}
-.sc-board-mobile-title small {color:#c3e0e9!important;font-size:.66rem}
+.sc-board-mobile-title small {font-size:.66rem}
 
 @media(max-width:900px) {
   .ac-reference-theme .rg-home-welcome .rg-home-welcome-actions {
@@ -81,15 +81,23 @@ html body .ac-reference-theme .rg-home-welcome-actions>.rg-home-ai-entry:hover {
 
 @layer autocare-workspace {
   @media(max-width:900px) {
+    html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .sc-board-mobile .sc-board-mobile-title>small {
+      color:#c3e0e9!important;
+    }
+    html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .sc-board-mobile>button svg {
+      color:#effbf5!important;
+      stroke:currentColor!important;
+    }
     html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-chat-header {
       padding:5px 12px!important;
       min-height:44px!important;
     }
-    html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-message.is-own {
+    html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-messages .support-message.is-own {
       background:#dceef1!important;
       border-color:#bbd7df!important;
+      color:var(--brand-petrol-dark)!important;
     }
-    html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-message.is-own :is(p,strong,time,small,a,.support-rank) {
+    html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-messages .support-message.is-own :is(p,strong,time,small,a,.support-rank) {
       color:var(--brand-petrol-dark)!important;
     }
     html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-composer button.primary:not(:disabled) {
