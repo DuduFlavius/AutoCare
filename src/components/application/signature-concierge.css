@@ -111,3 +111,5 @@ html body .ac-signature-intelligence .ac-ai-heading :is(h3,button,svg){color:var
  html:has(.sc-signature[data-customer][data-support-view=chat]) .rg-mobile-dock{visibility:hidden!important;pointer-events:none!important;height:0!important;min-height:0!important;padding:0!important}
  html body #autocare-support#autocare-support.ac-support-center .sc-rating-card{max-height:min(230px,37dvh);overflow:auto}
 }
+html body #autocare-support#autocare-support.ac-support-center .sc-topic-strip{order:1!important;flex:none!important;padding:4px 12px}
+.sc-topic-strip .sc-topic-trigger{padding:6px 12px;border-radius:12px;background:var(--color-primary-soft);color:var(--color-text)}

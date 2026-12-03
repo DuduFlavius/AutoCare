@@ -1036,6 +1036,8 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
           <ConciergeRating key={current.id} rating={detail?.rating} comment={detail?.ratingComment}
             en={en} disabled={busy||preview} onSave={rateConversation}/>
         )}
+        {!staff && !historyView && status!=='trashed' && detail?.thread.status!=='open' &&
+          <section className="sc-topic-strip"><ConciergeCategory value={category} onChange={setCategory} en={en} disabled={busy||preview}/></section>}
         {(staff && !canWrite) || (!staff && status === 'trashed') ? (
           <footer className="support-readonly">
             <ShieldCheck size={16} />
@@ -1053,7 +1055,7 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
           </footer>
         ) : (
           <form className="support-composer" onSubmit={send} aria-busy={busy}>
-            {!staff && detail?.thread.status !== 'open' && <ConciergeCategory value={category} onChange={setCategory} en={en} disabled={busy||preview}/>}
+
             {draftFile&&<div className="sc-attachment-draft">
               <Paperclip size={17}/><span data-user-content>{draftFile.file.name}</span>
               <small>{Math.ceil(draftFile.file.size/1024)} KB</small>

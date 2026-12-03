@@ -106,11 +106,11 @@ html body .ac-reference-theme .sc-signature .sc-navigation button[aria-pressed=t
 }
 @layer autocare-workspace {
   html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-messages .support-message.is-own {
-    background:#dceef1!important;border-color:#a9ccd5!important;color:#12313c!important;
+    background:#1d4e62!important;border-color:#a9ccd5!important;color:#f8fcff!important;
     border-radius:14px 14px 3px 14px!important;
   }
   html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-messages .support-message.is-own :is(p,strong,time,small,a,.support-rank) {
-    color:#12313c!important;
+    color:#f8fcff!important;
   }
   html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-composer button.primary:not(:disabled) {
     background:#005365!important;color:white!important;border-radius:50%!important;

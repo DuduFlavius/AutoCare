@@ -93,12 +93,12 @@ html body .ac-reference-theme .rg-home-welcome-actions>.rg-home-ai-entry:hover {
       min-height:44px!important;
     }
     html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-messages .support-message.is-own {
-      background:#dceef1!important;
-      border-color:#bbd7df!important;
-      color:var(--brand-petrol-dark)!important;
+      background:#1d4e62!important;
+      border-color:#1d4e62!important;
+      color:#f8fcff!important;
     }
     html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-messages .support-message.is-own :is(p,strong,time,small,a,.support-rank) {
-      color:var(--brand-petrol-dark)!important;
+      color:#f8fcff!important;
     }
     html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-composer button.primary:not(:disabled) {
       background:var(--brand-petrol)!important;
