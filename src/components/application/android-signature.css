@@ -194,3 +194,15 @@
     html body .app-shell.ac-workspace.ac-studio.ac-reference-theme[data-signature-android=true] .rg-app-header button.a21-header-avatar {color:#fff!important;-webkit-text-fill-color:currentColor!important}
   }
 }
+.a21-home .a21-chart-picker > .sr-only,
+.a21-home .a21-chart-range:not(:focus-visible) {
+  position:absolute;inline-size:1px;block-size:1px;min-block-size:0;
+  overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0;padding:0;border:0;
+}
+.a21-home .a21-chart-picker select {display:block;max-inline-size:min(36vw,12rem);min-block-size:44px;border-radius:10px}
+.a21-home .a21-chart-toolbar {gap:4px}
+.a21-home .a21-drive strong {color:#fff!important;-webkit-text-fill-color:currentColor!important}
+.a21-home .a21-cockpit .a21-vehicle-select .ac-filter-select-trigger {
+  background:#09394766!important;border:1px solid #ace0ea75!important;color:#fff!important;
+}
+.a21-home .a21-cockpit .a21-vehicle-select .ac-filter-select-trigger svg {color:#fff!important}
