@@ -1,6 +1,6 @@
 'use client';
 import {useState} from 'react';
-import {BookOpen, ChevronDown, Headset, LifeBuoy, Search, X} from 'lucide-react';
+import {ChevronDown, Headset, LifeBuoy, Search, X} from 'lucide-react';
 import {useApplicationLanguage} from '../application-locale';
 import {relevantResults} from '@/lib/relevant-search';
 import './help-center.css';
@@ -29,9 +29,9 @@ export default function HelpCenter({onSupport,onFeedback}:{onSupport:()=>void;on
   const [category,setCategory]=useState('');
   const results=relevantResults(articles.filter(article=>!category||article[0]===category),query,article=>[...article]);
   return <section className="ac-help-library" data-workspace-ui>
+    <h1 id="workspace-page-title" tabIndex={-1}>{en?'Help Center':'Centrul de ajutor'}</h1>
     <header className="ac-help-hero">
-      <BookOpen aria-hidden="true" size={24}/>
-      <h1 id="workspace-page-title" tabIndex={-1}>{en?'Help Center':'Centrul de ajutor'}</h1>
+      <h2>{en?'How can we help?':'Cu ce te putem ajuta?'}</h2>
       <label className="ac-help-search">
         <Search size={20} aria-hidden="true"/>
         <input type="search" value={query} onChange={event=>setQuery(event.target.value)} aria-label={en?'Search the help center':'Caută în centrul de ajutor'} placeholder={en?'Search the help center':'Caută în centrul de ajutor'}/>

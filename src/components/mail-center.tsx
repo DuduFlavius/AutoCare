@@ -1,4 +1,5 @@
 'use client';
+import {SignaturePlot} from './application/signature-plot';
 import { SearchSuggestions } from './search-suggestions';
 import { relevantResults } from '@/lib/relevant-search';
 import {FilterSelect} from '@/components/filter-select';
@@ -339,9 +340,12 @@ export default function MailCenter() {
           {([['accepted','Acceptate','Accepted'],['delivered','Livrare confirmată','Confirmed deliveries'],['failed','Eșecuri / incerte','Failed / uncertain'],['bounces','Respingeri','Bounces'],['unsubscribed','Dezabonări','Unsubscribes']] as const).map(([key,ro,english])=>
             <article key={key}><span>{t(ro,english)}</span><strong>{data.stats[key].toLocaleString(locale)}</strong></article>)}
         </div>
-        {section==='analytics' ? <div className="studio-chart" aria-label={t('Comparație a rezultatelor','Delivery outcome comparison')}>
-          {([['accepted','Acceptate','Accepted'],['delivered','Confirmate','Confirmed'],['failed','Eșuate','Failed']] as const).map(([key,ro,english])=><div key={key}><span>{t(ro,english)}</span><meter min={0} max={Math.max(1,data.stats.accepted,data.stats.delivered,data.stats.failed)} value={data.stats[key]} aria-label={t(ro,english)}/><strong>{data.stats[key]}</strong></div>)}
-        </div> : <div className="studio-overview-bottom">
+        {section==='analytics' ? <SignaturePlot compact accent="operations" mode="bar"
+          title={t('Comparație a rezultatelor','Delivery outcome comparison')}
+          selectLabel={t('Alege rezultatul','Select an outcome')}
+          empty={t('Nu există rezultate înregistrate.','No outcomes are recorded.')}
+          format={value=>new Intl.NumberFormat(locale,{maximumFractionDigits:0}).format(value)}
+          points={([['accepted','Acceptate','Accepted'],['delivered','Confirmate','Confirmed'],['failed','Eșuate','Failed']] as const).map(([key,ro,english])=>({key,label:t(ro,english),value:data.stats[key]}))}/> : <div className="studio-overview-bottom">
           <article><h3>{t('Conexiune Gmail','Gmail connection')}</h3><p>{gmailStatus?.connected&&gmailStatus.testedAt&&!gmailStatus.reconnectRequired?t('Conectată și testată','Connected and tested'):t('Necesită configurare sau test','Setup or testing required')}</p><button type="button" onClick={()=>setSection('settings')}><Settings2 size={16}/>{t('Deschide configurarea','Open settings')}</button></article>
           <article><h3>{section==='delivery'?t('Confirmarea livrării','Delivery confirmation'):t('Automatizări','Automations')}</h3><p>{section==='delivery'?t('Confirmările provin din evenimentele providerului. Gmail raportează acceptarea mesajului.','Delivery confirmations come from provider events. Gmail reports message acceptance.'):data.automation.enabled?t('Autorizate pe server','Authorized on the server'):t('În așteptarea configurării','Awaiting setup')}</p><button type="button" onClick={()=>setSection(section==='delivery'?'history':'automation')}><ArrowRight size={16}/>{section==='delivery'?t('Vezi istoricul','View history'):t('Deschide automatizările','Open automations')}</button></article>
         </div>}

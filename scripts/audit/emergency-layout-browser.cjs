@@ -45,7 +45,10 @@ async function run() {
     ['Centru de suport','support'], ['Centru de ajutor','help'], ['Notificări','notifications'], ['Abonament','subscription'],
     ['Cont','account'], ['Setări','settings'], ['RCA & Rovinietă','renewals'],
   ];
-  const profiles = [
+  const evidenceWidths=process.env.QA_WIDTHS?.split(',').map(Number);
+  const profiles = evidenceWidths ? evidenceWidths.map(width=>({
+    name:String(width),width,height:width<768?844:900,mobile:width<768,native:width<768,
+  })) : [
     {name:'desktop',width:1440,height:900},
     {name:'tablet',width:820,height:1024},
     {name:'android-sim',width:390,height:844,mobile:true,native:true},
@@ -55,7 +58,7 @@ async function run() {
   for (const profile of profiles.filter(item=>!process.env.QA_PROFILE||item.name===process.env.QA_PROFILE)){
     const ctx = await browser.newContext({
       ...(profile.mobile ? devices['Pixel 7'] : {}), storageState,
-      viewport:{width:profile.width,height:profile.height},
+      viewport:{width:profile.width,height:profile.height}, deviceScaleFactor:1,
     });
     if (profile.native) await ctx.addInitScript(()=>{ window.androidBridge={postMessage(){}}; });
     if (profile.mobile) await ctx.addInitScript(()=>{
@@ -90,7 +93,7 @@ async function run() {
           overflow:document.documentElement.scrollWidth-innerWidth,
           pageHeight:document.documentElement.scrollHeight,
         }));
-        if (evidence) await page.screenshot({path:path.join(evidence,`${phase}-${name}-${profile.name}.png`),scale:'css',fullPage:name==='dashboard'});
+        if (evidence) await page.screenshot({path:path.join(evidence,`${phase}-${name}-${profile.name}.png`),scale:'css',fullPage:!evidenceWidths&&name==='dashboard'});
         assert.ok(dimensions.overflow<=1,`Horizontal document overflow: ${dimensions.overflow}px`);
         console.log(JSON.stringify({profile:profile.name,name,status:'PASS',...dimensions}));
       } catch (error) {
@@ -130,7 +133,7 @@ async function run() {
           const metrics = await main.locator('.rg-reborn-home').evaluate(board=>{
             const groups = ['.rg-home-vehicle','.rg-home-snapshot','.rg-home-workbench','.rg-home-activity','.ac-home-smartdrive-compact']
               .map(selector=>board.querySelector(selector));
-            const positions=groups.map(group=>group.getBoundingClientRect());
+            const positions=groups.map(group=>group?.getBoundingClientRect());
             const snapshot=Array.from(groups[1].children,child=>child.getBoundingClientRect());
             const panels=groups.slice(2,4).flatMap(group=>Array.from(group.children,child=>child.getBoundingClientRect()));
             const boardBounds=board.getBoundingClientRect();
@@ -141,23 +144,22 @@ async function run() {
             return {
               width:board.clientWidth,
               grid:getComputedStyle(board).gridTemplateColumns,
-              smartDrive:getComputedStyle(groups[4]).gridColumn,
+              sidebar:positions[3].left>positions[2].left,
               metricCount:snapshot.length,
               metricRow:snapshot.filter(rect=>Math.abs(rect.top-snapshot[0].top)<1).length,
               panelWidths:panels.map(rect=>Math.round(rect.width)),
               clipped:panels.concat(snapshot).some(rect=>rect.width<=0||rect.left<boardBounds.left-1||rect.right>boardBounds.right+1),
               collisions:hits.length,
-              ordered:positions.slice(1).every((rect,i)=>rect.top>=positions[i].bottom-1),
+              ordered:positions[1].top>=positions[0].bottom-1&&positions[2].top>=positions[1].bottom-1,
             };
           });
           console.log(JSON.stringify({profile:profile.name,dashboard:metrics}));
-          assert.equal(metrics.grid.split(' ').length,1);
-          assert.equal(metrics.smartDrive,'auto');
+          if(!profile.zoom) assert.equal(metrics.sidebar,profile.width>1050);
           assert.equal(metrics.metricCount,3);
-          assert.equal(metrics.metricRow,metrics.width<300?1:3);
+          assert.equal(metrics.metricRow,3);
           assert.equal(metrics.collisions,0,'Dashboard status and labels collide');
           assert.equal(metrics.clipped,false,'Dashboard cards extend outside their grid');
-          assert.equal(metrics.ordered,true,'Dashboard groups share the same row');
+          assert.equal(metrics.ordered,true,'Main dashboard groups overlap');
           await main.getByRole('heading',{name:'Cheltuielile',exact:true}).waitFor();
           const expensePanel=main.locator('.rg-home-expenses');
           const figure=expensePanel.getByRole('figure',{name:'Cheltuieli cumulative',exact:true});
@@ -212,6 +214,10 @@ async function run() {
         await library.getByText('Statusul unei mentenanțe în curs',{exact:true}).first().waitFor();
       });
     }
+    if(evidenceWidths) await check('updates',async()=>{
+      await page.goto(base+'/cont?update=1');
+      await page.locator('dialog.uc-dialog').getByRole('heading',{name:'Centrul de actualizare',exact:true}).waitFor();
+    });
     await ctx.close();
   }
   assert.equal(failures.length,0,failures.join('\n'));

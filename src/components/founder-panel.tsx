@@ -1,4 +1,5 @@
 'use client';
+import {SignaturePlot} from './application/signature-plot';
 import {requestConfirmation} from '@/components/premium-dialogs';
 
 import {FilterSelect} from '@/components/filter-select';
@@ -333,18 +334,16 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
               </section>
               <section className="founder-command-panel">
                 <header><span className="founder-command-icon"><MessageSquare size={18}/></span><h2>{t('Solicitări de suport','Support tickets')}</h2></header>
-                {[
-                  ['open', t('Deschise','Open')],
-                  ['completed', t('Rezolvate','Resolved')],
-                  ['trashed', t('În coș','Trash')],
-                ].map(([key, label]) => {
-                  const count = overview.conversations[key] || 0;
-                  return <div key={key} className="founder-command-progress">
-                    <span>{label}</span>
-                    <progress value={count} max={Math.max(1, ...Object.values(overview.conversations))} aria-label={label}/>
-                    <strong>{new Intl.NumberFormat(locale).format(count)}</strong>
-                  </div>;
-                })}
+                <SignaturePlot compact accent="operations" mode="bar"
+                  title={t('Solicitări pe stare','Tickets by status')}
+                  selectLabel={t('Alege starea','Select ticket status')}
+                  empty={t('Nu există solicitări.','No tickets recorded.')}
+                  format={value=>new Intl.NumberFormat(locale,{maximumFractionDigits:0}).format(value)}
+                  points={[
+                    {key:'open',label:t('Deschise','Open'),value:overview.conversations.open||0},
+                    {key:'completed',label:t('Rezolvate','Resolved'),value:overview.conversations.completed||0},
+                    {key:'trashed',label:t('În coș','Trash'),value:overview.conversations.trashed||0},
+                  ]}/>
                 <p>{overview.responseTime.averageSeconds === null ? t('Nu există timpi de răspuns înregistrați.', 'No response times are recorded.') : t(
                   `Primul răspuns al echipei: ${Math.ceil(overview.responseTime.averageSeconds / 60)} min în medie, din ${overview.responseTime.answered} solicitări.`,
                   `Average first response: ${Math.ceil(overview.responseTime.averageSeconds / 60)} min, from ${overview.responseTime.answered} tickets.`,

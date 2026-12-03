@@ -1,4 +1,5 @@
 'use client';
+import {useChatViewport} from '../use-chat-viewport';
 import { relevantResults } from '@/lib/relevant-search';
 import {EmptyState} from './empty-state';
 import {requestConfirmation} from '@/components/premium-dialogs';
@@ -48,36 +49,7 @@ export function AutoAiWorkspace({ vehicles, vehicleId, onVehicle, premium, prici
   const page = useRef<HTMLDivElement>(null);
   const hasChat = premium && vehicles.length > 0;
   const vehicle = vehicles.find(item => item.id === vehicleId);
-  useLayoutEffect(() => {
-    const element = page.current;
-    if (!element || !hasChat) return;
-    let frame = 0;
-    let previousHeight = -1;
-    const update = () => {
-      frame = 0;
-      const viewport = window.visualViewport;
-      const bottom = (viewport?.height ?? window.innerHeight) + (viewport?.offsetTop ?? 0);
-      element.dataset.keyboardOpen=String(!!viewport&&window.innerHeight-viewport.height>140);
-      const navigation = document.querySelector<HTMLElement>('.rg-mobile-dock');
-      const navRect = navigation?.getBoundingClientRect();
-      const reserved = navRect && navRect.height && navRect.top < bottom && getComputedStyle(navigation!).position === 'fixed' ? bottom - navRect.top : 0;
-      const height = Math.max(0, Math.floor(bottom - element.getBoundingClientRect().top - reserved - 12));
-      if (Math.abs(height - previousHeight) < 1) return;
-      previousHeight = height;
-      element.style.setProperty('--ai-page-height', height + 'px');
-      element.toggleAttribute('data-compact-chat', height < 420);
-    };
-    update();
-    const schedule = () => { if (!frame) frame = window.requestAnimationFrame(update); };
-    const observer = new ResizeObserver(schedule);
-    observer.observe(document.querySelector('.rg-app-header, .app-topbar') ?? element);
-    const dock = document.querySelector('.rg-mobile-dock');
-    if (dock) observer.observe(dock);
-    window.addEventListener('resize', schedule);
-    window.visualViewport?.addEventListener('resize', schedule);
-    window.visualViewport?.addEventListener('scroll', schedule);
-    return () => { observer.disconnect(); window.cancelAnimationFrame(frame); window.removeEventListener('resize', schedule); window.visualViewport?.removeEventListener('resize', schedule); window.visualViewport?.removeEventListener('scroll', schedule); };
-  }, [hasChat]);
+  useChatViewport(page,hasChat,'--ai-page-height','data-compact-chat',420);
   return (
     <div ref={page} className="rg-ai-page" data-chat={hasChat || undefined} data-workspace-ui>
 

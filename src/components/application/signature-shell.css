@@ -90,3 +90,123 @@ html body .app-shell.ac-workspace.ac-reference-theme {
  .ac-reference-theme .rg-garage-actions {grid-template-columns:repeat(2,minmax(0,1fr))}
  .ac-reference-theme .rg-garage-actions>button:first-child {grid-column:1/-1}
 }
+
+/* Signature 15 dashboard and garage structure. */
+.ac-reference-theme .rg-reborn-home {
+  grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
+  grid-template-areas: "vehicle entry" "snapshot activity" "workbench activity";
+  grid-auto-rows: min-content;
+  align-items: start;
+  gap: 16px;
+}
+.ac-reference-theme .rg-home-reference[data-populated=true] .rg-home-vehicle.ac-selected-vehicle {
+  grid-area: vehicle;
+  grid-template-columns: minmax(0, 1fr);
+  grid-column: 1;
+  min-height: 160px;
+  padding: 19px 22px;
+  background: var(--brand-petrol-dark);
+  position: relative;
+  isolation: isolate;
+}
+.ac-selected-vehicle::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: repeating-linear-gradient(130deg, transparent 0 25px, #b8e4ed0d 26px 27px, transparent 28px 62px);
+  mask-image: linear-gradient(90deg, transparent 30%, #000);
+}
+.ac-selected-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.ac-selected-identity h2 {margin:0;color:#fff;overflow-wrap:anywhere;font-size:clamp(1.09rem,2cqw,1.3rem)}
+.ac-reference-theme .ac-selected-heading :is(.ac-selected-name,.ac-filter-select) {
+  flex:0 1 auto;min-width:0;max-width:62%;min-height:44px;background:#ffffff14;color:#fff;
+  border:1px solid #ffffff48;border-radius:10px;font-size:.81rem;padding:5px 9px;
+}
+.ac-reference-theme .rg-home-vehicle>.ac-selected-odometer {grid-column:1;grid-row:auto}
+.ac-selected-odometer strong {display:block;font-size:clamp(2rem,4vw,3.8rem);letter-spacing:-.07em}
+.ac-selected-odometer strong span {display:inline;color:inherit;font-size:.44em}
+.ac-selected-odometer b {overflow-wrap:anywhere}
+.ac-reference-theme .rg-home-snapshot {
+  grid-area:snapshot;grid-column:1;gap:1px;border:1px solid var(--color-border);
+  border-radius:14px;background:var(--color-border);overflow:hidden;
+}
+.ac-reference-theme .rg-home-snapshot>button {border:0;border-radius:0;box-shadow:none;padding:10px}
+.ac-reference-theme .rg-home-entry {grid-area:entry;grid-column:2}
+.ac-reference-theme .rg-home-entry button {justify-content:start;padding:6px;text-align:start}
+.ac-home-primary-actions button span {display:grid;place-items:center;inline-size:31px;block-size:31px;flex:none;border-radius:8px;background:var(--color-primary-soft)}
+.ac-reference-theme .rg-home-workbench {grid-area:workbench;grid-column:1;grid-template-columns:minmax(0,1fr)}
+.ac-reference-theme .rg-home-activity {grid-area:activity;grid-column:2;grid-template-columns:minmax(0,1fr)}
+.ac-reference-theme .rg-reborn-home > :not(.rg-home-vehicle,.rg-home-entry,.rg-home-snapshot,.rg-home-workbench,.rg-home-activity) {grid-column:1/-1}
+
+.ac-reference-theme .rg-garage-vehicle {padding:0;gap:0;overflow:hidden}
+.ac-reference-theme .rg-garage-identity {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:16px 18px;border:0;border-radius:0}
+.ac-reference-theme .rg-garage-identity-main {display:grid;gap:3px}
+.ac-reference-theme .rg-garage-identity-main .rg-garage-plate {justify-self:start}
+.ac-reference-theme .rg-garage-vehicle .rg-garage-metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;padding:0;border-block:1px solid var(--color-border);background:var(--color-border)}
+.ac-reference-theme .rg-garage-vehicle .rg-garage-metrics>div {grid-column:auto;border:0;border-radius:0;background:var(--color-surface);padding:10px 14px}
+.rg-garage-passport {padding-inline:14px}
+.rg-garage-passport-row {width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;min-height:57px;padding:8px 0;text-align:start;overflow-wrap:anywhere}
+.rg-garage-passport-row+button {border:0;border-top:1px solid var(--color-border);border-radius:0;background:none;color:var(--color-text);box-shadow:none}
+.rg-garage-passport-row :is(strong,small) {display:block}
+.rg-garage-passport-row small {color:var(--color-muted);font-size:.77rem}
+.rg-garage-passport-status {max-width:7.5rem;text-align:end}
+.rg-garage-passport-status strong {font-variant-numeric:tabular-nums;font-size:.85rem}
+.rg-garage-select {min-height:44px}
+.ac-reference-theme .ac-vehicle-tools {padding-inline:14px}
+.ac-reference-theme .ac-help-hero h2 {color:#fff;margin:0;font-size:clamp(1.2rem,2.4vw,1.5rem)}
+
+@media(max-width:1050px) {
+  .ac-reference-theme .rg-reborn-home {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"vehicle" "snapshot" "entry" "workbench" "activity";
+    gap:10px;
+  }
+  .ac-reference-theme .rg-reborn-home>:is(.rg-home-entry,.rg-home-activity) {grid-column:1}
+}
+@media(max-width:760px) {
+  .ac-reference-theme .rg-home-reference[data-populated=true] .rg-home-vehicle.ac-selected-vehicle {min-height:125px;padding:12px 14px}
+  .ac-reference-theme .rg-home-snapshot>button {padding:8px 6px}
+  .ac-reference-theme .rg-home-entry {background:none;border:0;padding:0;box-shadow:none}
+  .ac-reference-theme .rg-home-entry>header,.ac-reference-theme .rg-home-entry button:nth-child(n+3) {display:none}
+  .ac-reference-theme .rg-garage-identity {padding:12px}
+  .rg-garage-passport-row {grid-template-columns:auto minmax(0,1fr) minmax(0,auto)}
+}
+@container home-board (width < 300px) {
+  .ac-reference-theme .rg-home-snapshot {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ac-reference-theme .rg-home-snapshot>button>strong {overflow-wrap:anywhere}
+}
+
+.ac-service-tools {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.ac-service-tools>.ac-filter-select {max-width:100%;flex:0 1 270px;min-width:0}
+.ac-service-tools>button {min-height:48px;display:inline-flex;align-items:center;gap:7px}
+.ac-service-layout {display:grid;grid-template-columns:minmax(0,1.52fr) minmax(0,1fr);align-items:start;gap:16px}
+.ac-service-plan {display:grid;gap:16px;min-width:0}
+.ac-service-panel {padding:16px;border:1px solid var(--color-border);border-radius:16px;background:var(--color-surface);min-width:0}
+.ac-service-panel h2 {margin:0 0 8px;font-size:1.13rem}
+.ac-service-panel progress {width:100%;height:8px;accent-color:var(--brand-petrol)}
+.ac-service-panel .rg-m-next-service {min-height:58px;box-shadow:none}
+.ac-service-panel .rg-m-next-service strong {overflow-wrap:anywhere}
+.ac-service-history-title small {color:var(--color-muted)}
+.ac-reference-theme .ac-signature-calendar {grid-template-columns:minmax(0,1.52fr) minmax(0,1fr);align-items:start}
+.ac-signature-calendar .ac-service-tools {grid-column:1/-1}
+.ac-signature-calendar .rg-month-grid>* {min-width:0}
+@media(max-width:1050px) {
+  .ac-service-layout,.ac-reference-theme .ac-signature-calendar {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:760px) {
+  .ac-service-panel {padding:12px}
+  .ac-service-plan,.ac-service-layout {gap:10px}
+  .ac-service-tools>.ac-filter-select {flex-basis:auto}
+}
+.ac-service-history-count {display:flex;align-items:baseline;gap:4px}
+@media(min-width:901px) {
+  @layer autocare-workspace {
+    html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .rg-sidebar .ws-navigation a:not([aria-current=page]) :is(svg,span),
+    html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .rg-sidebar .rg-membership :is(strong,small,svg) {color:var(--color-text)!important}
+    html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .rg-sidebar .ws-navigation a:hover:not([aria-current=page]) {background:var(--color-secondary)!important;color:var(--color-text)!important}
+    html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .rg-sidebar .ws-nav-group>p {font-size:.7rem;letter-spacing:.11em;text-transform:uppercase;font-weight:720;color:var(--color-muted)!important;margin:8px 10px 4px!important}
+  }
+}

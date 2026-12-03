@@ -1,11 +1,10 @@
 'use client';
 import {useState} from 'react';
 import {FilterSelect} from '../filter-select';
-import VehicleSymbol from '../vehicle-symbol';
 import { translateApplicationCopy } from '@/lib/application-language';
 
 import {
-  Archive, ArrowUpRight, CalendarDays, CarFront, Check, FileText, Gauge, Layers3,
+  Archive, ArrowUpRight, ChevronRight, CarFront, Check, FileText, Gauge, Layers3,
   Pencil, Plus, Search, Sparkles, Wallet, Wrench,
 } from 'lucide-react';
 import type { dashboard } from '@/lib/service';
@@ -54,17 +53,22 @@ export function ApplicationGarage({
   const [status,setStatus]=useState('');
   const [document,setDocument]=useState('');
   const [sort,setSort]=useState('');
+  const [year,setYear]=useState('');
+  const [engine,setEngine]=useState('');
   const makes=[...new Set(data.vehicles.map(vehicle=>vehicle.brand))].sort((a,b)=>a.localeCompare(b,locale));
   const models=[...new Set(data.vehicles.filter(vehicle=>!make||vehicle.brand===make).map(vehicle=>vehicle.model))].sort((a,b)=>a.localeCompare(b,locale));
+  const variants=data.vehicles.filter(vehicle=>(!make||vehicle.brand===make)&&(!model||vehicle.model===model));
+  const years=[...new Set(variants.map(vehicle=>vehicle.year))].sort((a,b)=>b-a);
+  const engines=[...new Set(variants.filter(vehicle=>!year||String(vehicle.year)===year).map(vehicle=>vehicle.engine).filter((value):value is string=>!!value))].sort((a,b)=>a.localeCompare(b,locale));
   const visible=vehicles.filter(vehicle=>
-    (!make||vehicle.brand===make)&&(!model||vehicle.model===model)&&
+    (!make||vehicle.brand===make)&&(!model||vehicle.model===model)&&(!year||String(vehicle.year)===year)&&(!engine||vehicle.engine===engine)&&
     (!status||vehicle.archived===(status==='archived'))&&
     (!document||(records.get(vehicle.id)??[]).some(row=>row.kind==='document'&&row.category===document))
   );
   if(sort==='name')visible.sort((a,b)=>(a.brand+' '+a.model).localeCompare(b.brand+' '+b.model,locale));
   if(sort==='year')visible.sort((a,b)=>b.year-a.year);
   if(sort==='mileage')visible.sort((a,b)=>b.odometer-a.odometer);
-  const reset=()=>{setMake('');setModel('');setStatus('');setDocument('');setSort('');onQuery('');onShowArchived(false);};
+  const reset=()=>{setMake('');setModel('');setStatus('');setDocument('');setSort('');setYear('');setEngine('');onQuery('');onShowArchived(false);};
   const maintenanceLabels: Record<string, string> = {
     valid: t('În termen', 'Within interval'),
     soon: t('Se apropie', 'Due soon'),
@@ -95,8 +99,10 @@ export function ApplicationGarage({
         {data.vehicles.length>0&&<details className="rg-board-garage-filters">
           <summary>{t('Filtrează vehiculele','Filter vehicles')}</summary>
           <div className="rg-garage-refinements">
-          <label>{t('Marcă','Make')}<FilterSelect value={make} onChange={e=>{setMake(e.target.value);setModel('');}}><option value="">{t('Toate mărcile','All makes')}</option>{makes.map(value=><option key={value} value={value}>{value}</option>)}</FilterSelect></label>
-          <label>{t('Model','Model')}<FilterSelect value={model} onChange={e=>setModel(e.target.value)}><option value="">{t('Toate modelele','All models')}</option>{models.map(value=><option key={value} value={value}>{value}</option>)}</FilterSelect></label>
+          <label>{t('Marcă','Make')}<FilterSelect value={make} onChange={e=>{setMake(e.target.value);setModel('');setYear('');setEngine('');}}><option value="">{t('Toate mărcile','All makes')}</option>{makes.map(value=><option key={value} value={value}>{value}</option>)}</FilterSelect></label>
+          <label>{t('Model','Model')}<FilterSelect value={model} onChange={e=>{setModel(e.target.value);setYear('');setEngine('');}}><option value="">{t('Toate modelele','All models')}</option>{models.map(value=><option key={value} value={value}>{value}</option>)}</FilterSelect></label>
+          <label>{t('An','Year')}<FilterSelect value={year} onChange={event=>{setYear(event.target.value);setEngine('');}}><option value="">{t('Toți anii','All years')}</option>{years.map(value=><option key={value} value={value}>{value}</option>)}</FilterSelect></label>
+          <label>{t('Motorizare','Engine')}<FilterSelect value={engine} onChange={event=>setEngine(event.target.value)}><option value="">{t('Orice motorizare','Any engine')}</option>{engines.map(value=><option key={value} value={value}>{value}</option>)}</FilterSelect></label>
           <label>{t('Stare','Status')}<FilterSelect value={status} onChange={e=>{setStatus(e.target.value);if(e.target.value==='archived')onShowArchived(true);}}><option value="">{t('Toate stările afișate','All shown statuses')}</option><option value="active">{t('Active','Active')}</option><option value="archived" disabled={!data.vehicles.some(vehicle=>vehicle.archived)}>{t('Arhivate','Archived')}</option></FilterSelect></label>
           <label>{t('Document înregistrat','Recorded document')}<FilterSelect value={document} onChange={e=>setDocument(e.target.value)}><option value="">{t('Orice document','Any document')}</option>{['ITP','RCA','CASCO','Rovinietă'].map(value=><option key={value} value={value}>{value}</option>)}</FilterSelect></label>
           <label>{t('Sortare','Sort by')}<FilterSelect value={sort} onChange={e=>setSort(e.target.value)}><option value="">{t('Ordine implicită','Default order')}</option><option value="name">{t('Marcă și model','Make and model')}</option><option value="year">{t('An descrescător','Newest year')}</option><option value="mileage">{t('Kilometraj descrescător','Highest mileage')}</option></FilterSelect></label>
@@ -113,34 +119,41 @@ export function ApplicationGarage({
             return (
               <article key={vehicle.id} className="rg-garage-vehicle" data-primary={primary || undefined} aria-labelledby={'rg-garage-vehicle-' + vehicle.id}>
                 <div className="rg-garage-identity">
-                  <VehicleSymbol compact/>
+                  <span className="rg-garage-icon"><CarFront size={20} aria-hidden="true" /></span>
                   <div className="rg-garage-identity-main">
+                    <h3 id={'rg-garage-vehicle-' + vehicle.id} data-user-content>{vehicle.brand} {vehicle.model}</h3>
                     <span className="rg-garage-plate" data-user-content>{vehicle.plate}</span>
-                    <span className="rg-garage-badge" data-status={vehicle.archived ? 'archived' : primary ? 'primary' : 'active'}>
-                      {primary && <Check size={13} aria-hidden="true" />}
-                      {vehicle.archived ? t('Arhivat', 'Archived') : primary ? t('Vehicul principal', 'Primary vehicle') : t('Activ', 'Active')}
-                    </span>
+                    <p>{vehicle.year} · <span data-user-content>{translateApplicationCopy(vehicle.fuel,english?'en':'ro')}{vehicle.engine ? ' · ' + vehicle.engine : ''}{vehicle.capacity ? ' · ' + number.format(vehicle.capacity) + ' cm³' : ''}</span></p>
                   </div>
-                  <h3 id={'rg-garage-vehicle-' + vehicle.id} data-user-content>{vehicle.brand} {vehicle.model}</h3>
-                  <p>{vehicle.year} · <span data-user-content>{translateApplicationCopy(vehicle.fuel,english?'en':'ro')}{vehicle.engine ? ' · ' + vehicle.engine : ''}{vehicle.capacity ? ' · ' + number.format(vehicle.capacity) + ' cm³' : ''}</span></p>
-                </div>
-                <div className="rg-garage-mileage">
-                  <Gauge size={21} aria-hidden="true" />
-                  <div><span>{t('Kilometraj înregistrat', 'Recorded odometer')}</span><strong>{number.format(vehicle.odometer)} <small>km</small></strong></div>
+                  {vehicle.archived||primary
+                    ? <span className="rg-garage-badge" data-status={vehicle.archived?'archived':'primary'}>
+                        {primary&&<Check size={13} aria-hidden="true"/>}
+                        {vehicle.archived?t('Arhivat','Archived'):t('Selectat','Selected')}
+                      </span>
+                    : <button type="button" className="rg-garage-select" disabled={busy} onClick={()=>onSelect(vehicle.id)}>{t('Selectează','Select')}</button>}
                 </div>
                 <dl className="rg-garage-metrics">
-                  <div><dt><FileText size={14} />{t('Documente active', 'Active documents')}</dt><dd>{number.format(activeDocuments)}</dd></div>
-                  <div><dt><CalendarDays size={14} />{deadline?.overdue ? t('Scadență depășită', 'Overdue deadline') : t('Următoarea scadență', 'Next deadline')}</dt><dd data-status={deadline?.overdue ? 'overdue' : undefined}>{deadlineText}</dd>{(deadline || maintenance?.service.nextKm != null) && <small data-user-content>{deadline?.title ?? maintenance?.service.title}</small>}</div>
-                  <div><dt><Wrench size={14} />{t('Mentenanță', 'Maintenance')}</dt><dd data-status={maintenance?.status.state}>{maintenanceLabels[maintenance?.status.state ?? 'unscheduled'] ?? maintenanceLabels.unscheduled}</dd></div>
+                  <div><dt><Gauge size={15}/>{t('Kilometraj','Mileage')}</dt><dd>{number.format(vehicle.odometer)} km</dd></div>
+                  <div><dt><FileText size={15}/>{t('Documente active','Active documents')}</dt><dd>{number.format(activeDocuments)}</dd></div>
                 </dl>
-                <div className="rg-garage-actions">
-                  <button type="button" className="primary" onClick={() => onDetails(vehicle.id)}>{t('Vezi detalii', 'View details')} <ArrowUpRight size={15} /></button>
-                  <button type="button" disabled={busy || vehicle.archived} onClick={() => onEdit(vehicle)}><Pencil size={15} />{t('Editează', 'Edit')}</button>
-                  <button type="button" onClick={() => onDocuments(vehicle.id)}><FileText size={15} />{t('Documente', 'Documents')}</button>
-
+                <div className="rg-garage-passport">
+                  <div className="rg-garage-passport-row">
+                    <span className="rg-garage-icon"><Wrench size={17} aria-hidden="true"/></span>
+                    <span><strong data-user-content>{maintenance?.service.title??deadline?.title??t('Mentenanță','Maintenance')}</strong><small>{t('Următoarea întreținere','Next maintenance')}</small></span>
+                    <span className="rg-garage-passport-status"><strong>{deadlineText}</strong><small>{maintenanceLabels[maintenance?.status.state??'unscheduled']}</small></span>
+                  </div>
+                  <button type="button" className="rg-garage-passport-row" onClick={()=>onDetails(vehicle.id)}>
+                    <span className="rg-garage-icon"><ArrowUpRight size={17} aria-hidden="true"/></span>
+                    <span><strong>{t('Vezi vehiculul','View vehicle')}</strong><small>{t('Date, documente și istoric','Details, documents and history')}</small></span>
+                    <ChevronRight size={17} aria-hidden="true"/>
+                  </button>
                 </div>
                 <details className="ac-vehicle-tools">
                   <summary>{t('Mai multe acțiuni','More actions')}</summary>
+                  <div className="rg-garage-actions">
+                    <button type="button" disabled={busy||vehicle.archived} onClick={()=>onEdit(vehicle)}><Pencil size={15}/>{t('Editează','Edit')}</button>
+                    <button type="button" onClick={()=>onDocuments(vehicle.id)}><FileText size={15}/>{t('Documente','Documents')}</button>
+                  </div>
                 <div className="rg-garage-document-strip">{['ITP','RCA','Rovinietă'].map(kind=>{const doc=(records.get(vehicle.id)??[]).find(r=>r.kind==='document'&&r.category===kind);return <button type="button" key={kind} onClick={()=>onDocuments(vehicle.id)}><FileText size={13}/><span>{kind==='Rovinietă'?t('Rovinietă','Vignette'):kind}</span><small>{!doc?t('Lipsește','Missing'):doc.status.days==null?'—':doc.status.days<0?t('Expirat','Expired'):doc.status.days+' '+t('zile','days')}</small></button>})}</div>
                 {!vehicle.archived && (
                   <div className="rg-garage-secondary">

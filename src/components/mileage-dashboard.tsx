@@ -131,7 +131,7 @@ export default function MileageDashboard({cars,primaryId,timezone,preview,onUpda
       {view!=='history'&&<div className="rg-mileage-workbench">
         <section className="rg-mileage-analysis">
           <h3>{view==='trend'?t('Evoluția kilometrajului','Mileage trend'):t('Distanțe confirmate pe luni','Confirmed monthly distances')}</h3>
-          <SignaturePlot key={car.id+':'+view+':'+start+':'+end} points={view==='trend'?points:months} mode={view==='trend'?'line':'bar'} zeroBaseline={view==='distance'}
+          <SignaturePlot accent="distance" key={car.id+':'+view+':'+start+':'+end} points={view==='trend'?points:months} mode={view==='trend'?'line':'bar'} zeroBaseline={view==='distance'}
             title={view==='trend'?t('Citirile odometrului','Odometer readings'):t('Distanțe lunare confirmate','Confirmed monthly distances')}
             format={km} selectLabel={t('Alege punctul din grafic','Choose chart point')}
             empty={t('Nu există suficiente citiri confirmate în interval.','Not enough confirmed readings in this period.')}/>

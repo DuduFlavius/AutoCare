@@ -11,5 +11,10 @@ test('official search, installed-app and report marks share the Pearl Petrol ass
 });
 test('retired CSS rules have no empty selectors and AI reserves the actual mobile dock',()=>{
  for(const path of ['mobile-reference.css','auto-ai-premium.css'])assert.doesNotMatch(readFileSync('src/components/application/'+path,'utf8'),/(?:^|})\s*\{/);
- const ai=readFileSync('src/components/application/auto-ai-workspace.tsx','utf8');assert.ok(ai.includes("'.rg-mobile-dock'"));assert.ok(!ai.includes("'.autocare-mobile-dock'"));
+ const ai=readFileSync('src/components/application/auto-ai-workspace.tsx','utf8');
+ const support=readFileSync('src/components/support-chat.tsx','utf8');
+ const viewport=readFileSync('src/components/use-chat-viewport.ts','utf8');
+ assert.match(ai,/useChatViewport\(page,/);
+ assert.match(support,/useChatViewport\(/);
+ assert.match(viewport,/querySelector<HTMLElement>\('\.rg-mobile-dock/);
 });

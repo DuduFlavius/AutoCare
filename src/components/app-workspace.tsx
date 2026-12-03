@@ -76,9 +76,12 @@ export function WorkspaceNavigation({
       data-workspace-ui
     >
       {[
-        {ro:'',en:'',ids:['Dashboard','Garaj','Documente','Întreținere','Cheltuieli','Kilometraj','Plan întreținere','Calendar','AutoCare AI','Centru de suport','Centru de ajutor','Setări']},
-        {ro:'MAI MULTE',en:'MORE',ids:['RCA & Rovinietă','Rapoarte','Istoric auto','Notificări','Premium','Abonament','Cont']},
-      ].map(group => {const Group=group.ro?'details':'div';return <Group className="ws-nav-group" key={group.en}>{group.ro&&<summary>{group[language]}</summary>}{group.ids.filter(id=>androidNavigation||id!=='Plan întreținere').map(id => {
+        {ro:'Condus',en:'Driving',ids:['Dashboard','Garaj','Plan întreținere','Kilometraj']},
+        {ro:'Evidență',en:'Records',ids:['Cheltuieli','Întreținere','Documente','Rapoarte','Calendar']},
+        {ro:'Asistență',en:'Assistance',ids:['AutoCare AI','Centru de suport','Centru de ajutor']},
+        {ro:'Aplicație',en:'Application',ids:['Notificări','Setări']},
+        {ro:'Mai multe',en:'More',ids:['RCA & Rovinietă','Istoric auto','Premium','Abonament','Cont'],collapsed:true},
+      ].map(group => {const Group=group.collapsed?'details':'div';return <Group className="ws-nav-group" key={group.en}>{group.collapsed?<summary>{group[language]}</summary>:<p>{group[language]}</p>}{group.ids.filter(id=>androidNavigation||id!=='Plan întreținere').map(id => {
         const section=workspaceSections.find(section=>section.id===id)!;
         const Icon=icons[section.icon];
         const count=id==='Notificări'?notifications:id==='Centru de suport'?support:0;

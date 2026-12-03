@@ -56,7 +56,7 @@
 
 @media(min-width:901px){
  html body .ac-workspace .rg-sidebar :is(.rg-brand-lockup,.rg-brand-lockup span,.rg-brand-lockup small,.rg-brand-lockup svg,.rg-sidebar-profile small){color:#fff!important}
- html body .ac-workspace .rg-sidebar .ws-navigation a:not([aria-current=page]) :is(svg,span){color:#fff!important}
+ html body .ac-workspace:not(.ac-reference-theme) .rg-sidebar .ws-navigation a:not([aria-current=page]) :is(svg,span){color:#fff!important}
 }
 @media(max-width:900px){
  html body .ac-workspace .rg-app-header{background:linear-gradient(115deg,var(--brand-petrol),var(--brand-petrol-dark))!important;color:#fff}

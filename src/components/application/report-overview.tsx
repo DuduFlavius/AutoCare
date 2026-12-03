@@ -81,7 +81,7 @@ export function ReportOverview({rows,vehicleCount,today,en,nextKm,money,from,to,
         <article className="ed-report-card ed-report-months">
           <h4>{t('Comparație lunară','Monthly comparison')}</h4>
           {monthsInPeriod>12&&<p>{t('Ultimele 12 luni din interval','Last 12 months in period')}</p>}
-          <SignaturePlot mode="bar" zeroBaseline points={columns.map(col=>({key:col.key,label:monthLabel(col.key),value:col.bani}))}
+          <SignaturePlot accent="cost" mode="bar" zeroBaseline points={columns.map(col=>({key:col.key,label:monthLabel(col.key),value:col.bani}))}
             title={t('Comparație lunară','Monthly comparison')} selectLabel={t('Alege luna','Choose month')} format={money}
             empty={t('Nicio sumă înregistrată în acest interval.','No recorded amounts in this period.')}/>
         </article>

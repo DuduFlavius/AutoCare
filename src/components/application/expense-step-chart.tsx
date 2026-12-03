@@ -23,7 +23,7 @@ export function ExpenseStepChart({ selection, en, locale, money, compact = false
   const axisTicks = compact && end > start ? [...new Set([start, Math.floor((start+end)/2), end])].map(day => ({
     label: formatter.format(new Date(day*86400000)), position: (day-start)/(end-start),
   })) : undefined;
-  return <SignaturePlot compact={compact} axisTicks={axisTicks} mode="step" zeroBaseline title={title} points={known.length?points:[]}
+  return <SignaturePlot accent="cost" compact={compact} axisTicks={axisTicks} mode="step" zeroBaseline title={title} points={known.length?points:[]}
     format={money} empty={t('Nicio sumă înregistrată în perioada selectată.','No recorded amounts in the selected period.')}
     selectLabel={t('Alege ziua din grafic','Choose chart date')} selectedIndex={picked??dates.length-1}
     onSelect={setPicked}/>;

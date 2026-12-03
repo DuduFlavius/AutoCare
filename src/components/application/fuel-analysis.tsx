@@ -63,7 +63,7 @@ export function FuelAnalysis({rows, en, locale, money, from, to}:{
       {active.length?<table><thead><tr><th>{t('Data','Date')}</th><th>{t('Cantitate','Volume')}</th><th>{t('Cost','Cost')}</th></tr></thead>
       <tbody>{[...active].reverse().map(row=>{const fill=readFuelFill(row.parts);return <tr key={row.id}><td>{label(row.date!)}</td><td>{fill?number.format(fill.liters)+' L':'—'}</td><td>{row.amountKnown===false?'—':money(row.amountBani)}</td></tr>;})}</tbody></table>
       :<p>{t('Nu există alimentări în acest interval.','No fill-ups in this period.')}</p>}
-    </div>:<SignaturePlot key={view+':'+from+':'+to} points={points} title={t('Statistici alimentări','Fuel statistics')}
+    </div>:<SignaturePlot accent="fuel" key={view+':'+from+':'+to} points={points} title={t('Statistici alimentări','Fuel statistics')}
       mode={view==='price'?'line':'bar'} zeroBaseline={view!=='price'}
       selectLabel={t('Alege punctul din grafic','Choose chart point')}
       format={view==='price'?unit:view==='cost'?money:consumption}

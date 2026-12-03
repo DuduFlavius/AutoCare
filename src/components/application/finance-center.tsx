@@ -185,7 +185,7 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
           <div className="ac-finance-toggle">{(['month', 'year'] as const).map(value => <button key={value} type="button" aria-pressed={view === value} onClick={() => { setView(value); setRange(value); setPage(0); setPoint(null); }}>{value === 'month' ? t('Lunar', 'Monthly') : t('Anual', 'Annual')}</button>)}</div>
         </header>
         {data.premium ? <>
-          <SignaturePlot mode="bar" zeroBaseline
+          <SignaturePlot accent="cost" mode="bar" zeroBaseline
             points={chart.map(row=>({key:row.label,label:row.label,value:row.current.known?row.current.bani:null,
               reference:row.previous.known?row.previous.bani:null,detail:!row.current.known?details(row.current):undefined}))}
             selectedIndex={point??(view==='year'?m-1:Number(today.slice(-2))-1)} onSelect={setPoint}

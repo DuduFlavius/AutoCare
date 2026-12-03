@@ -7,7 +7,7 @@ import {mileageSeries} from '@/lib/mileage-history';
 import type {OdometerReading} from '@/lib/smartdrive-metrics';
 import {FilterSelect} from '../filter-select';
 import {HomeExpenses} from './home-expenses';
-import { CalendarDays, CarFront, ChevronRight, Files, Fuel, Gauge, Navigation, Plus, Coins, Sparkles, Wrench, ShieldCheck } from 'lucide-react';
+import { CalendarDays, CarFront, ChevronRight, Files, Fuel, Navigation, Plus, Coins, Sparkles, Wrench, ShieldCheck } from 'lucide-react';
 import type { dashboard } from '@/lib/service';
 import { useApplicationLanguage, useApplicationLocale } from '../application-locale';
 import { financeOverview } from '@/lib/finance-overview';
@@ -59,15 +59,18 @@ export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onD
   </section>:<>
    <div className="rg-reborn-home">
     <section className="rg-home-vehicle ac-selected-vehicle">
-      <div className="ac-selected-identity">
-        <small>{t('Vehicul selectat','Selected vehicle')}</small>
-        <button type="button" className="ac-selected-name" onClick={()=>onVehicle(car.id)}><span data-user-content>{car.brand} {car.model}</span><ChevronRight size={17} aria-hidden="true"/></button>
-        <small data-user-content>{car.plate}</small>
+      <div className="ac-selected-heading">
+        <div className="ac-selected-identity">
+          <small>{t('Vehicul selectat','Selected vehicle')}</small>
+          <h2 data-user-content>{car.brand} {car.model}</h2>
+        </div>
+        {active.length>1
+          ? <FilterSelect aria-label={t('Schimbă vehiculul','Switch vehicle')} value={car.id} onChange={event=>onSelectVehicle(event.target.value)}>{active.map(vehicle=><option key={vehicle.id} value={vehicle.id}>{vehicle.brand} {vehicle.model} · {vehicle.plate}</option>)}</FilterSelect>
+          : <button type="button" className="ac-selected-name" onClick={()=>onVehicle(car.id)}><CarFront size={17} aria-hidden="true"/>{t('Vezi vehiculul','View vehicle')}</button>}
       </div>
-      {active.length>1&&<FilterSelect aria-label={t('Schimbă vehiculul','Switch vehicle')} value={car.id} onChange={event=>onSelectVehicle(event.target.value)}>{active.map(vehicle=><option key={vehicle.id} value={vehicle.id}>{vehicle.brand} {vehicle.model} · {vehicle.plate}</option>)}</FilterSelect>}
       <button type="button" className="ac-selected-odometer" onClick={()=>navigate('Kilometraj')}>
-        <span><Gauge size={17} aria-hidden="true"/>{t('Kilometraj înregistrat','Recorded mileage')}</span>
-        <strong>{km(car.odometer)}</strong>
+        <strong>{car.odometer.toLocaleString(locale,{maximumFractionDigits:0})} <span>km</span></strong>
+        <span>{t('Kilometraj înregistrat','Recorded mileage')}{car.plate&&<> · <b data-user-content>{car.plate}</b></>}</span>
         {monthly.distance!=null&&<small>+{km(monthly.distance)} {t('luna aceasta','this month')}</small>}
       </button>
     </section>
@@ -81,17 +84,24 @@ export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onD
         {note&&<small className="rg-home-metric-note">{note}</small>}
       </button>)}
     </div>
-    <nav className="ac-home-primary-actions" aria-label={t('Acces rapid','Quick access')}>
-      <button type="button" onClick={()=>navigate(androidSmartDrive?'Plan întreținere':'Kilometraj')}><Navigation size={19} aria-hidden="true"/>{androidSmartDrive?'SmartDrive':t('Kilometraj','Mileage')}</button>
-      <button type="button" className="rg-home-ai-entry" onClick={()=>navigate('AutoCare AI')}><Sparkles size={19} aria-hidden="true"/>AutoCare AI</button>
-    </nav>
     <div className="rg-home-workbench">
       <HomeExpenses key={car.id} entries={finance.entries} today={today} money={money} exchangeNote={exchangeNote}
         onOpen={()=>onDrill('Cheltuieli',car.id,finance.entries.map(row=>row.id),t('Cheltuielile mașinii','Vehicle expenses'))}/>
     </div>
+    <section className="rg-home-secondary rg-home-entry" aria-labelledby="home-quick-access-title">
+      <header><h2 id="home-quick-access-title">{t('Acces rapid','Quick access')}</h2></header>
+      <nav className="ac-home-primary-actions" aria-label={t('Acces rapid','Quick access')}>
+        {[
+          {Icon:Navigation,label:androidSmartDrive?'SmartDrive':t('Kilometraj','Mileage'),tab:androidSmartDrive?'Plan întreținere':'Kilometraj'},
+          {Icon:Sparkles,label:'AutoCare AI',tab:'AutoCare AI'},
+          {Icon:Files,label:t('Documente','Documents'),tab:'Documente'},
+          {Icon:Wrench,label:t('Întreținere','Maintenance'),tab:'Întreținere'},
+        ].map(({Icon,label,tab},i)=><button type="button" key={tab} className={i===1?'rg-home-ai-entry':undefined} onClick={()=>navigate(tab)}><span><Icon size={19} aria-hidden="true"/></span>{label}</button>)}
+      </nav>
+    </section>
     <div className="rg-home-activity">
       <section className="rg-home-secondary rg-home-attention">
-        <header><h2>{t('Întreținere și documente','Maintenance and documents')}</h2></header>
+        <header><h2>{t('Următoarele acțiuni','Next actions')}</h2></header>
         <button type="button" className="rg-home-service-row" onClick={onNextService}><Wrench size={20}/><span><strong>{next?.service.title??t('Planifică o intervenție','Schedule maintenance')}</strong><small>{next?.status.remainingKm!=null?km(Math.max(0,next.status.remainingKm)):next?.raw?date(next.raw):t('Următoarea intervenție','Next maintenance')}</small></span><ChevronRight size={16}/></button>
         {['ITP','RCA','Rovinietă','CASCO'].map(category=>{
           const record=homeDocument(rows,car.id,category,today),status=documentStatus(record?.expiresAt??null,new Date(),data.profile.timezone);

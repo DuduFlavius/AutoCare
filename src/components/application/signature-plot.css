@@ -46,3 +46,30 @@ html body .rg-signature-plot .rg-signature-chart-slider {
 .rg-signature-ring > div {position:relative;display:grid;gap:3px;max-width:67%;overflow-wrap:anywhere;line-height:1.16;}
 .rg-signature-ring span,.rg-signature-chart-readout strong small {font-size:.72rem;color:var(--color-muted);font-weight:500;}
 .rg-signature-ring strong {font-variant-numeric:tabular-nums;font-size:clamp(.84rem,2.4vw,1.08rem);}
+
+/* Signature 16 chart surfaces. Values, series and empty periods stay in the data layer. */
+.rg-signature-plot[data-accent=cost] {--plot-ink:#087b8d}
+.rg-signature-plot[data-accent=distance] {--plot-ink:#315692}
+.rg-signature-plot[data-accent=fuel] {--plot-ink:#64518e}
+.rg-signature-plot[data-accent=operations] {--plot-ink:var(--color-primary-ink)}
+.rg-signature-plot .rg-signature-chart-readout {
+ border:0;border-bottom:1px solid var(--color-border);border-radius:0;background:transparent;
+ min-height:2.55rem;padding:4px 0 7px;
+}
+.rg-signature-plot .rg-signature-chart-readout strong {color:var(--color-text);letter-spacing:-.025em;line-height:1.15}
+.rg-signature-plot .rg-signature-chart-gridline {stroke-dasharray:none}
+.rg-signature-chart-drawing .rg-chart-tooltip {
+ position:absolute;z-index:2;top:8px;display:grid;min-width:0;width:max-content;max-width:min(132px,100%);
+ transform:translateX(-50%);padding:5px 8px;gap:2px;pointer-events:none;
+ background:var(--brand-petrol-dark);color:#fff;border-radius:8px;
+ box-shadow:0 6px 12px #112c3b35;font-size:.73rem;line-height:1.25;
+}
+.rg-chart-tooltip b,.rg-chart-tooltip span {color:#fff;overflow-wrap:anywhere}
+.rg-signature-ring > div {pointer-events:none}
+.rg-signature-ring svg [role=button] {cursor:pointer;outline:none}
+.rg-signature-ring svg [role=button]:is(:focus-visible,[aria-pressed=true]) {stroke-width:16}
+@media (prefers-reduced-motion:no-preference) {
+ .rg-signature-ring svg [role=button] {transition:stroke-width .14s ease}
+ .rg-chart-tooltip {animation:rg-chart-inspect .14s ease-out}
+}
+@keyframes rg-chart-inspect {from{opacity:0;translate:0 3px}to{opacity:1;translate:0 0}}

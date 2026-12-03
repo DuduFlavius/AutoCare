@@ -1,4 +1,5 @@
 'use client';
+import {useChatViewport} from './use-chat-viewport';
 import {Capacitor} from '@capacitor/core';
 import {activateNativePush} from '@/lib/native-push-client';
 import {requestConfirmation} from '@/components/premium-dialogs';
@@ -231,12 +232,7 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
     setError('');
     requestAnimationFrame(() => composerInput.current?.focus({preventScroll:true}));
   }, [newRequest, staff]);
-  useLayoutEffect(()=>{
-    const element=workspace.current;if(!element)return;let frame=0,lastHeight=-1;
-    const update=()=>{frame=0;const viewport=window.visualViewport,bottom=(viewport?.height??window.innerHeight)+(viewport?.offsetTop??0);element.dataset.keyboardOpen=String(!!viewport&&window.innerHeight-viewport.height>140);const dock=document.querySelector<HTMLElement>('.rg-mobile-dock, .autocare-mobile-dock');const rect=dock?.getBoundingClientRect();const reserved=rect&&rect.height&&rect.top<bottom&&getComputedStyle(dock!).position==='fixed'?bottom-rect.top:0;const height=Math.max(0,bottom-Math.max(0,element.getBoundingClientRect().top)-reserved-12);if(Math.abs(lastHeight-height)<1)return;lastHeight=height;element.style.setProperty('--support-height',height+'px');element.toggleAttribute('data-compact',height<440);};
-    const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};const observer=new ResizeObserver(schedule);observer.observe(element);const wrapper=element.closest('.ac-support-conversation');if(wrapper)observer.observe(wrapper);update();window.addEventListener('resize',schedule);window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);
-    return()=>{observer.disconnect();cancelAnimationFrame(frame);window.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('scroll',schedule);};
-  },[view,staff,historyView]);
+  useChatViewport(workspace,true,'--support-height','data-compact',440,view+':'+staff+':'+historyView);
   useLayoutEffect(()=>{const input=composerInput.current;if(!input)return;input.style.height='auto';input.style.height=Math.min(110,input.scrollHeight)+'px';},[text,selected]);
   statusRef.current = status;
   queryRef.current = serverQuery;
