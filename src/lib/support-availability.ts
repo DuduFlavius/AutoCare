@@ -10,9 +10,9 @@ const presence = 'support:presence:';
 export const states = ['available', 'busy', 'offline', 'break', 'after_hours', 'maintenance'] as const;
 export type SupportState = typeof states[number];
 export const defaultSupportMessages = {
-  available: { ro: 'Am primit mesajul. Un coleg disponibil va prelua solicitarea.', en: 'We received your message. An available team member will review your request.' },
-  busy: { ro: 'Am primit mesajul. Echipa răspunde în alte conversații și va reveni aici cât mai curând.', en: 'We received your message. Our team is assisting other customers and will reply here as soon as possible.' },
-  offline: { ro: 'Am primit mesajul. Echipa nu este conectată acum. Îți vom răspunde aici când revenim.', en: 'We received your message. Our team is offline right now and will reply here when back.' },
+  available: { ro: 'Bun venit la AutoCare! Un membru al echipei noastre va prelua solicitarea ta.', en: 'Welcome to AutoCare! A member of our team will pick up your request.' },
+  busy: { ro: 'Toți colegii noștri asistă momentan alți utilizatori. Am primit mesajul tău și vom reveni cât mai curând.', en: 'We received your message. Our team is assisting other customers and will reply here as soon as possible.' },
+  offline: { ro: 'Momentan nu suntem disponibili, însă solicitarea ta a fost înregistrată.', en: 'We received your message. Our team is offline right now and will reply here when back.' },
   break: { ro: 'Am primit mesajul. Echipa este în pauză și va reveni la solicitarea ta după pauză.', en: 'We received your message. Our team is on a break and will review your request afterward.' },
   after_hours: { ro: 'Am primit mesajul în afara programului. Revenim în timpul programului de suport.', en: 'We received your message outside support hours. We will reply during operating hours.' },
   maintenance: { ro: 'Suportul este în mentenanță. Am înregistrat mesajul și vom reveni când serviciul este disponibil.', en: 'Support is undergoing maintenance. We received your message and will reply when the service is available.' },

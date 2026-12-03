@@ -1,0 +1,113 @@
+/* Concierge and Intelligence share the workspace palette and keep their own navigation. */
+.sc-signature,.ac-signature-intelligence {
+  --concierge-petrol:#1d4e62;
+  --concierge-on-petrol:#f8fcff;
+  --concierge-surface:var(--color-surface);
+  --concierge-canvas:var(--color-surface-muted);
+}
+.sc-signature .sc-client-back {display:none}
+.sc-presence{display:inline-flex;align-items:center;gap:6px;color:var(--color-muted)}
+.sc-presence::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.sc-presence[data-state=available]{color:var(--color-success-ink)}
+.sc-presence:is([data-state=busy],[data-state=break]){color:var(--color-warning-ink)}
+.sc-topic{min-width:0}
+.sc-topic-trigger{display:flex;align-items:center;gap:8px;max-width:100%;min-height:44px}
+.sc-topic-trigger span,.sc-attachment-draft small{color:var(--color-muted)}
+.sc-topic-trigger strong{overflow-wrap:anywhere}
+.sc-topic-dialog{position:fixed;inset:auto;margin:0;top:var(--concierge-menu-y);left:var(--concierge-menu-x);padding:0;width:min(380px,calc(100vw - 24px));max-height:min(420px,calc(100dvh - 24px));border:1px solid var(--color-border);border-radius:18px;background:var(--color-surface);color:var(--color-text);box-shadow:0 12px 40px #0f243433}
+.sc-topic-dialog::backdrop{background:#10232b24}
+.sc-topic-content{display:grid;grid-template-rows:auto auto minmax(0,1fr);max-height:inherit;padding:12px;gap:8px}
+.sc-topic-content header,.sc-rating-card header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sc-topic-content h4,.sc-topic-results h5{margin:0}
+.sc-topic-content header button,.sc-rating-card header button,.sc-attachment-draft button{min-width:44px;min-height:44px;display:grid;place-items:center;padding:0}
+.sc-topic-content label{display:flex;align-items:center;gap:8px}
+.sc-topic-content input{width:100%;min-width:0}
+.sc-topic-results{overflow:auto;overscroll-behavior:contain}
+.sc-topic-results h5{padding:10px 6px 5px;color:var(--color-muted);font-size:12px}
+.sc-topic-results section>button{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;text-align:start;padding:7px 10px;border:0;border-radius:10px;background:transparent;color:var(--color-text)}
+.sc-topic-results section>button[aria-pressed=true]{background:var(--color-primary-soft);color:var(--color-primary-ink)}
+.sc-topic-results section>button:hover{background:var(--color-surface-muted)}
+.sc-rating-card,.sc-rating-summary{display:grid;gap:8px;margin:8px 12px;padding:12px;border-radius:16px;background:var(--color-surface);min-width:0}
+.sc-rating-card>div{display:flex;flex-wrap:wrap;gap:3px}
+.sc-rating-card>div button{display:grid;place-items:center;min-height:44px;min-width:44px;color:var(--color-primary-ink);padding:4px}
+.sc-rating-card textarea{min-width:0;width:100%;resize:vertical;max-height:5rem}
+.sc-rating-summary{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.sc-attachment-draft{display:flex;align-items:center;gap:8px;min-width:0;padding:4px 8px;background:var(--color-surface-muted);border-radius:12px}
+.sc-attachment-draft span{flex:1;min-width:0;overflow-wrap:anywhere}
+.sc-message-actions{justify-self:end}
+.sc-message-actions [aria-haspopup]{min-height:28px;min-width:32px}
+.sc-message-continuation{margin-block-start:-4px}
+.sc-signature [data-history=true]>.support-chat-header{display:none!important}
+.sc-ai-more-prompts{margin-inline:auto;width:min(100%,440px);font-size:13px;color:var(--color-muted)}
+.sc-ai-more-prompts summary{padding:8px 0;cursor:pointer}
+.sc-ai-more-prompts button{margin:4px}
+@layer autocare-workspace {
+  html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature[data-support-view] #autocare-support#autocare-support.ac-support-center .support-message.is-own {
+    background:var(--concierge-petrol)!important;border-color:transparent!important;color:var(--concierge-on-petrol)!important;
+  }
+  html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature[data-support-view] #autocare-support#autocare-support.ac-support-center .support-message.is-own :is(p,strong,time,small,a,.support-rank) {
+    color:var(--concierge-on-petrol)!important;
+  }
+}
+.sc-signature .support-messages .support-message.is-own,.founder-shell .support-messages .support-message.is-own{background:#1d4e62;color:#f8fcff}
+.sc-signature .support-messages .support-message.is-own :is(time,p,small),.founder-shell .support-messages .support-message.is-own :is(time,p,small){color:#f8fcff}
+.sc-signature .support-message p{overflow-wrap:anywhere}
+.sc-signature .support-system-message{max-width:min(100%,66ch);align-self:center}
+.ac-signature-intelligence .ac-ai-welcome-orbit{width:48px;height:48px;border-radius:16px;background:var(--concierge-petrol);color:#fff;box-shadow:none}
+.ac-signature-intelligence .ac-ai-greeting{gap:7px}
+.ac-signature-intelligence .ac-ai-suggestions{display:grid;grid-template-columns:1fr;width:min(100%,440px);margin-inline:auto}
+.ac-signature-intelligence .ac-ai-suggestions button{display:grid;grid-template-columns:20px minmax(0,1fr) 16px;align-items:center;min-height:46px;background:var(--concierge-surface);text-align:start;border:0;min-width:0}
+.ac-signature-intelligence .ac-ai-suggestions button>svg:last-child{display:block}
+.ac-signature-intelligence .ac-ai-composer,.sc-signature .support-input-shell{border-radius:22px}
+.ac-signature-intelligence .ac-ai-send:not(:disabled),.sc-signature .support-composer button.primary:not(:disabled){background:var(--concierge-petrol)!important;color:var(--concierge-on-petrol)!important}
+
+@media (min-width:901px){
+  .sc-signature[data-customer]{display:grid;grid-template-columns:minmax(210px,270px) minmax(0,1fr);align-content:start;align-items:start;gap:12px 18px}
+  .sc-signature[data-customer]>.sc-board-overview,.sc-signature[data-customer]>.sc-navigation{grid-column:1}
+  .sc-signature[data-customer]>.sc-navigation{display:grid}
+  .sc-signature[data-customer]>.sc-navigation button{justify-content:start}
+  .sc-signature[data-customer]>.ac-support-conversation{grid-column:2;grid-row:1/4}
+  .sc-signature[data-customer] .sc-hero{display:flex;flex-direction:column;align-items:start}
+}
+@media (max-width:900px){
+  html:has(.sc-signature[data-customer][data-support-view=chat]),body:has(.sc-signature[data-customer][data-support-view=chat]){height:100%;overflow:hidden!important;overscroll-behavior:none}
+  html:has(.sc-signature[data-customer][data-support-view=chat]) :is(.rg-app-header,.rg-mobile-dock,.autocare-mobile-dock),
+  html body .ac-reference-support.sc-signature[data-customer][data-support-view=chat]>.sc-board-mobile,
+  .sc-signature[data-customer][data-support-view=chat]>:is(.sc-board-overview,.sc-navigation){display:none!important}
+  html body .app-shell.ac-workspace.ac-studio main#workspace-main:has(.sc-signature[data-customer][data-support-view=chat]){
+    padding:max(5px,env(safe-area-inset-top)) 0 0!important;min-height:0!important;overflow:hidden!important
+  }
+  html body .ac-reference-support.sc-signature[data-customer][data-support-view=chat] #autocare-support.support-client{
+    height:var(--support-height,100dvh)!important;min-height:0!important
+  }
+  .sc-signature[data-customer] .sc-client-back{display:grid;place-items:center;min-height:44px;min-width:44px;padding:0}
+  .sc-signature[data-customer] .support-header-actions:has(.support-shield){display:none!important}
+  .sc-signature[data-customer] .support-composer{padding-bottom:max(8px,env(safe-area-inset-bottom))!important}
+  .sc-signature[data-customer] .support-composer>p{display:none}
+  .sc-topic-dialog{inset:auto 0 0;margin:0 auto;width:min(100%,540px);max-width:100%;max-height:min(68dvh,520px);border-radius:22px 22px 0 0}
+  .sc-topic-content{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  .ac-signature-intelligence .ac-ai-heading .ac-ai-online{display:none}
+  .ac-signature-intelligence .ac-ai-suggestions button>svg:last-child{display:block}
+  .ac-signature-intelligence .ac-ai-disclosure{font-size:11px}
+}
+/* Keep the transcript between its header and the compose/rating controls in both shells. */
+html body #autocare-support#autocare-support.ac-support-center .support-chat-panel:not([data-history]){display:flex!important;flex-direction:column!important}
+html body #autocare-support#autocare-support.ac-support-center .support-chat-header{order:-2!important;flex:none!important}
+html body #autocare-support#autocare-support.ac-support-center .support-messages{order:0!important;min-height:60px!important;flex:1 1 0!important;overflow:auto!important}
+html body #autocare-support#autocare-support.ac-support-center :is(.sc-rating-card,.sc-rating-summary,.support-typing-label){order:1!important;flex:none!important}
+html body #autocare-support#autocare-support.ac-support-center :is(.support-composer,.support-readonly){order:2!important;flex:none!important}
+html body #autocare-support#autocare-support.ac-support-center .sc-topic-trigger{width:auto!important;min-width:0!important;max-width:100%!important;white-space:normal!important;text-align:start}
+html body #autocare-support#autocare-support.ac-support-center .sc-topic-trigger span{flex:none}
+html body #autocare-support#autocare-support.ac-support-center .sc-topic-trigger strong{min-width:0}
+html body #autocare-support#autocare-support.ac-support-center .support-message.is-own{
+ background:var(--concierge-petrol,#1d4e62)!important;color:#f8fcff!important;border-color:transparent!important
+}
+html body #autocare-support#autocare-support.ac-support-center .support-message.is-own :is(p,strong,small,time,a){color:#f8fcff!important;-webkit-text-fill-color:currentColor!important}
+html body .ac-signature-intelligence .ac-ai-suggestions button{width:100%!important;max-width:none!important;justify-content:start!important}
+html body .ac-signature-intelligence .ac-ai-welcome-orbit{background:#1d4e62!important;color:#fff!important}
+html body .ac-signature-intelligence .ac-ai-heading{background:var(--color-surface)!important;color:var(--color-text)!important}
+html body .ac-signature-intelligence .ac-ai-heading :is(h3,button,svg){color:var(--color-text)!important;stroke:currentColor}
+@media(max-width:900px){
+ html:has(.sc-signature[data-customer][data-support-view=chat]) .rg-mobile-dock{visibility:hidden!important;pointer-events:none!important;height:0!important;min-height:0!important;padding:0!important}
+ html body #autocare-support#autocare-support.ac-support-center .sc-rating-card{max-height:min(230px,37dvh);overflow:auto}
+}

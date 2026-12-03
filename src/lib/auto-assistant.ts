@@ -104,7 +104,7 @@ export async function renameAiConversation(uid: string, vehicleId: string, conve
 export async function updateAiConversationFlags(uid: string, vehicleId: string, conversationId: string, patch: AiConversationFlags) {
   const flags = await saveConversationSetting<AiConversationFlags>(uid, vehicleId, conversationId, aiFlagsKey(uid), previous => {
     const next = { ...previous, ...patch };
-    return next.favorite || next.archived ? next : undefined;
+    return next.favorite || next.archived || next.pinned ? next : undefined;
   });
   return { flags: flags ?? {} };
 }

@@ -40,7 +40,7 @@ test('Support: messages persist, owner isolation, server rejects role injection'
   threadId = out.threadId;
   const opening = (await chat.readSupportThread(customer, threadId)).messages;
   assert.equal(opening[0].authorRole, 'system');
-  assert.match(opening[0].body, /Bine ai venit, Client Unu,/);
+  assert.equal(opening[0].body,'Momentan nu suntem disponibili, însă solicitarea ta a fost înregistrată.');
   assert.deepEqual((await chat.listSupportThreads(customer)).self, {id:customer,name:'Client Unu',role:'user'});
   assert.equal(opening[1].authorRole, 'user');
   await assert.rejects(() => chat.readSupportThread(other, threadId), status(404));
@@ -398,4 +398,24 @@ test('Support: presence and bilingual welcome are scoped to the actual team and 
   await db().insert(s.user).values({id:outsider, name:'Separate QA account', email:outsider+'@example.invalid', emailVerified:true});
   await assert.rejects(() => chat.sendSupportMessage(outsider, payload), status(409));
   await assert.rejects(() => chat.markSupportRead(outsider, first.threadId, {messageId:first.message.id}), status(404));
+});
+
+test('Support attachment retries are idempotent and rating comments remain scoped to the owner', async()=>{
+  const reviewer=crypto.randomUUID();
+  await db().insert(s.user).values({id:reviewer,name:'Reviewer',email:reviewer+'@example.invalid',emailVerified:true});
+  const {threadId:id}=await chat.sendSupportMessage(reviewer,{message:'Raport PDF de test',category:'premium',newConversation:true,language:'en'});
+  const file={name:'test.pdf',bytes:Buffer.from('%PDF-1.7\n'),clientId:crypto.randomUUID()};
+  const [first,retry]=await Promise.all([chat.attachSupportFile(reviewer,id,file),chat.attachSupportFile(reviewer,id,file)]);
+  assert.equal(first.id,retry.id);
+  assert.equal((await chat.readSupportThread(reviewer,id)).attachments.length,1);
+  await assert.rejects(()=>chat.attachSupportFile(reviewer,id,{...file,bytes:Buffer.from('%PDF-1.5\n')}),status(409));
+  await assert.rejects(()=>chat.rateSupportThread(reviewer,id,{rating:4,comment:'Useful'}),status(409));
+  await chat.changeSupportThread(reviewer,id,{action:'complete'});
+  await assert.rejects(()=>chat.rateSupportThread(customer,id,{rating:2,comment:'Not the owner'}),status(404));
+  await chat.rateSupportThread(reviewer,id,{rating:5,comment:'Useful'});
+  await chat.rateSupportThread(reviewer,id,{rating:4,comment:'Second review'});
+  const detail=await chat.readSupportThread(reviewer,id);
+  assert.equal(detail.rating,4);
+  assert.equal(detail.ratingComment,'Second review');
+  assert.equal((await chat.readSupportThread(founder,id)).ratingComment,null);
 });

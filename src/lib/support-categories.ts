@@ -9,6 +9,7 @@ export const supportCategories = {
   navigation:['SmartDrive GPS','SmartDrive GPS'],
   ai:['AutoCare AI','AutoCare AI'],
   subscriptions:['Abonamente','Subscriptions'],
+  premium:['Funcționalități Premium','Premium features'],
   payments:['Plăți','Payments'],
   android:['Aplicația Android','Android app'],
   technical:['Probleme tehnice','Technical issues'],

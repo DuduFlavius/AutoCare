@@ -4,6 +4,9 @@ import {Capacitor} from '@capacitor/core';
 import {activateNativePush} from '@/lib/native-push-client';
 import {requestConfirmation} from '@/components/premium-dialogs';
 
+import {ConciergeCategory,ConciergeRating} from './application/concierge-controls';
+import {ActionMenu} from './action-menu';
+import {DocumentPreview} from './document-preview';
 import { supportCategories } from '@/lib/support-categories';
 import {FilterSelect} from '@/components/filter-select';
 
@@ -76,6 +79,7 @@ type Detail = {
   typing?: boolean;
   operatorOnline?: boolean;
   rating?: number | null;
+  ratingComment?: string | null;
   attachments?: { id: string; messageId: string; name: string }[];
   receipts?: { userId: string; lastReadAt: string }[];
 };
@@ -116,6 +120,8 @@ export default function SupportChat({
   accountId,
   onAvailability,
   newRequest = 0,
+  availability,
+  onList,
 }: {
   role: string;
   preview?: boolean;
@@ -126,6 +132,8 @@ export default function SupportChat({
   accountId?: string;
   onAvailability?: (value: Availability) => void;
   newRequest?: number;
+  availability?:Availability;
+  onList?:()=>void;
 }) {
 
   const locale=useApplicationLocale();
@@ -193,6 +201,9 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
   useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(''),5000);return()=>clearTimeout(timer);},[notice]);
   const [team, setTeam] = useState<{ id: string; name: string; role: string }[]>([]);
   const [selfId, setSelfId] = useState('');
+  const [previewDraft,setPreviewDraft]=useState(false);
+  const [pendingFile,setPendingFile]=useState<{file:File;clientId:string;key:string}|null>(null);
+  const draftFile=pendingFile?.key===(selected??'new') ? pendingFile : null;
   const [reply, setReply] = useState<Message | null>(null);
   const [serverQuery, setServerQuery] = useState('');
   const queryRef = useRef('');
@@ -211,6 +222,8 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
     more = useRef<Record<string, boolean>>({}),
     scroll = useRef<HTMLDivElement>(null),
     follow = useRef(true),
+    positions=useRef(new Map<string,number>()),
+    restoreScroll=useRef<number|null>(null),
     polling = useRef(false),
     notificationBaseline = useRef(false),
     notifiedMessages = useRef(new Map<string, string>()),
@@ -258,7 +271,8 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
     setSelected(thread.id);
     setMobileThread(true);
     setError('');
-    follow.current = true;
+    restoreScroll.current=positions.current.get(thread.id)??null;
+    follow.current = restoreScroll.current===null;
     try {
       if (announce && staff && thread.status === 'open' && entered && (!thread.assignedTo || thread.assignedTo === selfId) && !joined.current.has(thread.id)) {
         await request('/' + thread.id + '/join', 'POST');
@@ -425,38 +439,35 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
       setBusy(false);
     }
   }
-  async function upload(file: File) {
-    if (!selected || preview) return;
-    if (busy) return;
-    if (!['application/pdf','image/png','image/jpeg'].includes(file.type)) { setError(t('Alege un PDF, JPEG sau PNG.', 'Choose a PDF, JPEG or PNG.')); return; }
-    if (file.size > 2097152) {
-      setError('Fișierul poate avea maximum 2 MB.');
+  function stageFile(file:File) {
+    if(preview||busy)return;
+    if(!['application/pdf','image/png','image/jpeg'].includes(file.type)||file.size<1||file.size>2097152) {
+      setError(t('Alege un PDF, JPEG sau PNG de cel mult 2 MB.','Choose a PDF, JPEG or PNG up to 2 MB.'));
       return;
     }
-    setBusy(true);
     setError('');
-    try {
-      const form = new FormData();
-      form.set('file', file);
-      const r = await fetch('/api/v1/support/chat/' + selected + '/files', {
-        method: 'POST',
-        body: form,
-      });
-      if (!r.ok) throw new Error((await r.json()).error || 'Încărcarea a eșuat.');
-      await refresh();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    setPendingFile({file,clientId:crypto.randomUUID(),key:selected??'new'});
+  }
+  async function upload(id:string,item:NonNullable<typeof pendingFile>) {
+    const form=new FormData();
+    form.set('file',item.file);form.set('clientId',item.clientId);
+    const response=await fetch('/api/v1/support/chat/'+id+'/files',{
+      method:'POST',body:form,headers:accountId?{'X-AutoCare-Account':accountId}:undefined,
+    });
+    if(!response.ok)throw Error((await response.json().catch(()=>({}))).error ||
+      t('Atașamentul a rămas în mesaj. Încearcă din nou.','Your attachment is still queued. Try again.'));
+    setPendingFile(previous=>previous?.clientId===item.clientId?null:previous);
   }
 
-  useEffect(() => {
-    if (follow.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [lastId, selected]);
+  useLayoutEffect(() => {
+    const element=scroll.current;
+    if(!element||!lastId||historyView)return;
+    if(restoreScroll.current!==null){element.scrollTop=restoreScroll.current;restoreScroll.current=null;}
+    else if(follow.current)element.scrollTop=element.scrollHeight;
+  }, [lastId, selected,historyView]);
   async function send(e: FormEvent) {
     e.preventDefault();
-    if (!text.trim() || busy || sendLock.current || (staff && !canWrite) || (!staff && status === 'trashed')) return;
+    if ((!text.trim() && (!draftFile || !selected || detail?.thread.status!=='open')) || busy || sendLock.current || (staff && !canWrite) || (!staff && status === 'trashed')) return;
     if (preview) {
       setNotice('Previzualizare de design: mesajele nu sunt trimise.');
       return;
@@ -466,10 +477,15 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
     setError('');
     try {
       const conversationId = selected && detail?.thread.status === 'open' ? selected : undefined;
+      if(!text.trim() && conversationId && draftFile){
+        await upload(conversationId,draftFile);
+        await refresh();
+        return;
+      }
       const draftKey = selected ?? 'new';
       const content = reply ? '↪ ' + reply.authorName + ': ' + reply.body.slice(0, 210).replace(/\s+/g, ' ') + '\n\n' + text.trim() : text.trim();
       if (content.length > 4000) throw new Error(t('Scurtează mesajul pentru a include citatul.', 'Shorten the message to include the quote.'));
-      const payloadKey = JSON.stringify([conversationId, content]);
+      const payloadKey = JSON.stringify([conversationId, content, !conversationId && category]);
       const clientId = draftIds.current.get(payloadKey) ?? crypto.randomUUID();
       draftIds.current.set(payloadKey, clientId);
       const out = await request('', 'POST', {
@@ -491,6 +507,11 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
         const messages = merge(out.threadId, [out.message]);
         setDetail(previous => previous && previous.thread.id === out.threadId ? { ...previous, messages }
           : { thread: { id: out.threadId, status: 'open' }, messages, hasMore: false });
+      }
+      if(draftFile) {
+        setPendingFile(previous=>previous?.clientId===draftFile.clientId?{...previous,key:out.threadId}:previous);
+        try { await upload(out.threadId,draftFile); }
+        catch (failure) { await refresh(); throw failure; }
       }
       await refresh();
     } catch (e) {
@@ -604,13 +625,14 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
     typingAt.current = value.trim() ? now : 0;
     void request('/' + selected + '/typing', 'POST', { typing: !!value.trim() }).catch(() => {});
   }
-  async function rateConversation(rating: number) {
-    if (!selected || busy || preview) return;
+  async function rateConversation(rating: number,comment:string) {
+    if (!selected || busy || preview) return false;
     setBusy(true); setError('');
     try {
-      const result = await request('/' + selected + '/rating', 'POST', { rating });
-      setDetail(previous => previous?.thread.id === selected ? { ...previous, rating: result.rating } : previous);
-    } catch (error) { setError((error as Error).message); }
+      const result = await request('/' + selected + '/rating', 'POST', { rating,comment });
+      setDetail(previous => previous?.thread.id === selected ? { ...previous, rating: result.rating,ratingComment:result.comment } : previous);
+      return true;
+    } catch (error) { setError((error as Error).message); return false; }
     finally { setBusy(false); }
   }
   if (view==='statistics' && staff) return <section id="autocare-support" ref={workspace} className="support-workspace ac-support-center support-statistics-mode"><SupportStatistics preview={preview} onClose={()=>setView('inbox')}/></section>;
@@ -771,6 +793,7 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
         </section>}
 
         <header className="support-chat-header">
+          {!staff && onList && <button className="sc-client-back" type="button" aria-label={t('Înapoi la conversații','Back to conversations')} onClick={onList}><ChevronLeft size={22}/></button>}
           {staff && (
             <button
               className="support-back"
@@ -781,14 +804,18 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
             </button>
           )}
           <span className="support-avatar strong">
-            {staff ? <UserRound size={22} /> : <CarFront size={24} />}
+            {staff ? <UserRound size={22} /> : <Headset size={21} />}
           </span>
           <div className="support-header-title">
             <h3>{staff ? current?.name || 'Conversație client' : t('Asistență AutoCare','AutoCare Support')}</h3>
             <p>
               {staff
                 ? current?.email || 'Mesaje private · echipa AutoCare'
-                : detail?.operatorOnline ? t('Echipa este online', 'The team is online') : t('Mesaje private cu echipa noastră', 'Private messages with our team')}
+                : availability ? <span className="sc-presence" data-state={availability.state}>{({
+                  available:t('Disponibilă','Available'),busy:t('Ocupată','Busy'),offline:t('Indisponibilă','Offline'),
+                  break:t('În pauză','On a break'),after_hours:t('În afara programului','Outside support hours'),
+                  maintenance:t('Mentenanță','Maintenance'),
+                })[availability.state]}</span> : t('Mesaje private cu echipa noastră','Private messages with our team')}
             </p>
           </div>
           {staff && current ? (
@@ -909,7 +936,10 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
           ref={scroll}
           onScroll={() => {
             const el = scroll.current;
-            if (el) follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+            if (el&&!historyView) {
+              follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;
+              if(selected) {if(follow.current)positions.current.delete(selected);else positions.current.set(selected,el.scrollTop);}
+            }
           }}
           role="log"
           aria-label="Mesajele conversației"
@@ -921,7 +951,13 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
             </button>
           )}
           {detail?.messages.length ? (
-            detail.messages.map((message,index) => <Fragment key={message.id}>{(index===0||new Date(detail.messages[index-1].createdAt).toLocaleDateString(locale)!==new Date(message.createdAt).toLocaleDateString(locale))&&<div className="support-day-divider"><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleDateString(locale)===new Date().toLocaleDateString(locale)?t('Azi','Today'):new Date(message.createdAt).toLocaleDateString(locale,{day:'numeric',month:'long',year:'numeric'})}</time></div>}{message.authorRole === 'system' ? (
+            detail.messages.map((message,index) => {
+              const previous=detail.messages[index-1];
+              const group=!!previous&&message.authorRole!=='system'&&previous.authorRole!=='system'&&
+                previous.authorId===message.authorId&&previous.authorRole===message.authorRole&&
+                new Date(previous.createdAt).toDateString()===new Date(message.createdAt).toDateString()&&
+                Date.parse(message.createdAt)-Date.parse(previous.createdAt)<300000;
+              return <Fragment key={message.id}>{(index===0||new Date(detail.messages[index-1].createdAt).toLocaleDateString(locale)!==new Date(message.createdAt).toLocaleDateString(locale))&&<div className="support-day-divider"><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleDateString(locale)===new Date().toLocaleDateString(locale)?t('Azi','Today'):new Date(message.createdAt).toLocaleDateString(locale,{day:'numeric',month:'long',year:'numeric'})}</time></div>}{message.authorRole === 'system' ? (
                 <div className="support-system-message" key={message.id}>
                   <ShieldCheck size={14} />
                   <span className="support-auto-label">{t('Mesaj automat','Automated message')}</span><span data-user-content>{message.body}</span>
@@ -935,20 +971,20 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
               ) : (
                 <article
                   className={
-                    'support-message ' +
+                    'support-message ' + (group?'sc-message-continuation ':'') +
                     (message.authorId && message.authorId === selfId ? 'is-own' : 'is-received')
                   }
                   key={message.id}
                 >
-                  {(!message.authorId || message.authorId !== selfId) && <span className="support-message-avatar" aria-hidden="true"><CarFront size={22}/></span>}
-                  <div className="support-message-meta">
+                  {!group && (!message.authorId || message.authorId !== selfId) && <span className="support-message-avatar" aria-hidden="true"><Headset size={15}/></span>}
+                  {!group && (!message.authorId || message.authorId!==selfId || staff) && <div className="support-message-meta">
                     <strong>{message.authorName}</strong>
                     <span className={'support-rank rank-' + message.authorRole}>
                       {en ? ({user:'Customer',assistant:'Agent',admin:'Administrator',founder:'Founder',superadmin:'Super Administrator'}[message.authorRole] ?? 'Customer') : roles[message.authorRole] || 'Client'}
                     </span>
-                  </div>
+                  </div>}
                   <p data-user-content>{message.body}</p>
-                  <div className="sc-message-actions">
+                  <div className="sc-message-actions"><ActionMenu label={t('Acțiuni mesaj','Message actions')}>
                     <button type="button" aria-label={t('Copiază mesajul','Copy message')} onClick={()=>{
                       void navigator.clipboard.writeText(message.body).then(()=>setNotice(t('Mesaj copiat.','Message copied.')))
                         .catch(()=>setError(t('Mesajul nu a putut fi copiat.','Could not copy the message.')));
@@ -956,7 +992,7 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
                     {canWrite && detail.thread.status === 'open' && <button type="button" aria-label={t('Citează mesajul','Quote message')} onClick={()=>{
                       setReply(message);requestAnimationFrame(()=>composerInput.current?.focus());
                     }}><Reply size={14}/></button>}
-                  </div>
+                  </ActionMenu></div>
                   {detail.attachments
                     ?.filter((f) => f.messageId === message.id)
                     .map((f) => (
@@ -974,15 +1010,13 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
                     ) && <small className="support-read-receipt"><CheckCheck size={12}/>{t('Citit','Read')}</small>}
                   <time dateTime={message.createdAt}>
                     {new Date(message.createdAt).toLocaleString(locale, {
-                      day: 'numeric',
-                      month: 'short',
                       hour: '2-digit',
                       minute: '2-digit',
                     })}
                   </time>
                 </article>
-              )}</Fragment>,
-            )
+              )}</Fragment>;
+            })
           ) : (
             <div className={"support-empty" + (!staff ? " support-welcome-bubble" : "")}>
               <div>
@@ -999,10 +1033,8 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
         </div>
         {detail?.typing && <p className="support-typing-label" role="status">{staff ? t('Clientul scrie…','Customer is typing…') : t('Operatorul scrie…','Agent is typing…')}</p>}
         {!staff && current?.status === 'completed' && (
-          <section className="support-rating" aria-label="Evaluează conversația">
-            <strong>{detail?.rating ? 'Evaluarea ta: ' + detail.rating + '/5' : 'Cum a fost experiența cu suportul?'}</strong>
-            <div>{[1, 2, 3, 4, 5].map(value => <button type="button" key={value} aria-pressed={detail?.rating === value} disabled={busy || preview} onClick={() => void rateConversation(value)}>{value}</button>)}</div>
-          </section>
+          <ConciergeRating key={current.id} rating={detail?.rating} comment={detail?.ratingComment}
+            en={en} disabled={busy||preview} onSave={rateConversation}/>
         )}
         {(staff && !canWrite) || (!staff && status === 'trashed') ? (
           <footer className="support-readonly">
@@ -1021,12 +1053,13 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
           </footer>
         ) : (
           <form className="support-composer" onSubmit={send} aria-busy={busy}>
-            {!staff && detail?.thread.status !== 'open' && <label className="sc-new-category">
-              {t('Cu ce te putem ajuta?', 'What can we help you with?')}
-              <FilterSelect value={category} onChange={event=>setCategory(event.target.value as keyof typeof supportCategories)}>
-                {Object.entries(supportCategories).map(([key, value])=><option key={key} value={key}>{value[en ? 1 : 0]}</option>)}
-              </FilterSelect>
-            </label>}
+            {!staff && detail?.thread.status !== 'open' && <ConciergeCategory value={category} onChange={setCategory} en={en} disabled={busy||preview}/>}
+            {draftFile&&<div className="sc-attachment-draft">
+              <Paperclip size={17}/><span data-user-content>{draftFile.file.name}</span>
+              <small>{Math.ceil(draftFile.file.size/1024)} KB</small>
+              <button type="button" onClick={()=>setPreviewDraft(true)}>{t('Vezi','Preview')}</button>
+              <button type="button" disabled={busy} onClick={()=>setPendingFile(null)} aria-label={t('Elimină atașamentul','Remove attachment')}><X size={17}/></button>
+            </div>}
             {!staff && detail?.thread.status === 'completed' && (
               <p className="support-composer-hint">
                 Solicitarea anterioară a fost finalizată. Un mesaj nou deschide o conversație nouă.
@@ -1056,31 +1089,30 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
                 onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }}
                 maxLength={4000}
                 rows={1}
-                required
-              />            {<label className="support-upload" title={!selected?t('Trimite întâi un mesaj pentru a atașa documentul.','Send a message first to attach a document.'):undefined}>
+              />            {<label className="support-upload" title={!selected?t('Adaugă și un mesaj pentru a deschide solicitarea.','Add a message to open the request.'):undefined}>
                 <span className="support-upload-trigger" title={t('Atașează PDF sau imagine · max. 2 MB','Attach PDF or image · max. 2 MB')}><Paperclip size={18} /><span>{t('Atașează','Attach')}</span></span>
                 <input
                   ref={attachmentInput} type="file" aria-label={t('Atașează document','Attach document')}
                   accept="application/pdf,image/png,image/jpeg"
-                  disabled={busy || preview || !selected || detail?.thread.status!=='open'}
+                  disabled={busy || preview}
                   onChange={(e) => {
                     const file = e.target.files?.[0];
-                    if (file) void upload(file);
+                    if (file) stageFile(file);
                     e.target.value = '';
                   }}
                 />
               </label>}
               <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden onChange={event=>{
-                const file=event.target.files?.[0];if(file) void upload(file);event.target.value='';
+                const file=event.target.files?.[0];if(file) stageFile(file);event.target.value='';
               }}/>
-              <button type="button" className="sc-camera" aria-label={t('Fotografiază','Take photo')} disabled={busy || preview || !selected || detail?.thread.status!=='open'}
+              <button type="button" className="sc-camera" aria-label={t('Fotografiază','Take photo')} disabled={busy || preview}
                 onClick={()=>cameraInput.current?.click()}><Camera size={18}/></button>
 </div>
               <button
                 className="primary"
                 aria-label={t('Trimite mesajul','Send message')}
                 type="submit"
-                disabled={busy || preview || !text.trim()}
+                disabled={busy || preview || (!text.trim() && (!draftFile || detail?.thread.status!=='open'))}
               >
                 {busy ? <LoaderCircle className="support-spin" size={19} /> : <Send size={19} />}
                 <span>{t('Trimite','Send')}</span>
@@ -1094,9 +1126,14 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
           </form>
         )}
       </div>
+      {previewDraft&&draftFile&&<DocumentPreview source={{file:draftFile.file,name:draftFile.file.name,mime:draftFile.file.type,kind:'original'}}
+        onClose={()=>setPreviewDraft(false)}/>}
       {staff && profileOpen && current && !preview && <button type="button" className="support-profile-backdrop" aria-label={t('Închide profilul','Close profile')} onClick={()=>setProfileOpen(false)}/> }
       {staff && profileOpen && current && !preview && <SupportCustomerPanel
-        key={current.id} id={current.id} locale={locale} editable={!!selfId && current.assignedTo === selfId && current.status === 'open'}
+        key={current.id} id={current.id} locale={locale}
+        request={{category:supportCategories[current.category as keyof typeof supportCategories]?.[en?1:0]??supportCategories.other[en?1:0],
+          status:current.status,date:current.createdAt,files:detail?.attachments??[]}}
+        editable={!!selfId && current.assignedTo === selfId && current.status === 'open'}
         assignedName={team.find(person => person.id === current.assignedTo)?.name ?? (current.assignedTo ? 'Membru al echipei' : 'Neatribuit')}
         transfer={role !== 'assistant' && selfId && current.status === 'open' && (!current.assignedTo || current.assignedTo === selfId) ? { value: current.assignedTo ?? '', team, onAssign: assign } : undefined}
         onChange={refresh} onClose={() => setProfileOpen(false)} openHistory={(id, nextStatus) => {

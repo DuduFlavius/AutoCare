@@ -50,7 +50,8 @@ export function SupportStatistics({ preview, onClose }: { preview:boolean; onClo
     </>}
   </section>;
 }
-export function SupportCustomerPanel({ id, editable, assignedName, transfer, onChange, onClose, openHistory, locale }: {
+export function SupportCustomerPanel({ id, editable, assignedName, transfer, onChange, onClose, openHistory, locale, request }: {
+  request?:{category:string;status:string;date:string;files:{id:string;name:string}[]};
   id:string;editable:boolean;assignedName:string;transfer?:{value:string;team:{id:string;name:string}[];onAssign:(id:string)=>Promise<void>};
   onChange:()=>Promise<void>;onClose:()=>void;openHistory:(id:string,status:string)=>void;locale:string;
 }) {
@@ -66,6 +67,13 @@ export function SupportCustomerPanel({ id, editable, assignedName, transfer, onC
     {!data?!error&&<p role="status">{t('Se încarcă profilul…','Loading profile…')}</p>:<>
       <div className="support-customer-identity"><span className="support-avatar">{data.customer.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('')}</span><h3 data-user-content>{data.customer.name}</h3><a href={'mailto:'+data.customer.email} data-user-content><Mail size={13}/>{data.customer.email}</a><span className="support-profile-plan">{data.premium?'Premium':t('Gratuit','Free')}</span></div>
       <dl className="support-profile-facts"><div><dt>{t('Înregistrare','Registered')}</dt><dd>{new Date(data.customer.createdAt).toLocaleDateString(locale)}</dd></div><div><dt>{t('Activitate de sesiune','Session activity')}</dt><dd>{data.lastActivityAt?new Date(data.lastActivityAt).toLocaleString(locale):t('Nedisponibilă','Unavailable')}</dd></div><div><dt>{t('Status cont','Account status')}</dt><dd>{data.suspended?t('Suspendat','Suspended'):data.customer.verified?t('Verificat','Verified'):t('Email neconfirmat','Email unverified')}</dd></div><div><dt>{t('Responsabil','Assigned to')}</dt><dd>{assignedName}</dd></div></dl>
+      {request&&<section aria-label={t('Solicitare','Request')} className="support-profile-vehicles">
+        <h4>{t('Solicitare','Request')}</h4>
+        <p>{request.category} · {state(request.status)} · {new Date(request.date).toLocaleDateString(locale)}</p>
+        {!!request.files.length&&<details><summary>{t('Fișiere distribuite','Shared files')} · {request.files.length}</summary>
+          <ul>{request.files.map(file=><li key={file.id}><a href={'/api/v1/support/files/'+file.id+'?view=1'} target="_blank" rel="noopener noreferrer">{file.name}</a></li>)}</ul>
+        </details>}
+      </section>}
       <section className="support-profile-vehicles"><h4><CarFront size={16}/>{t('Vehicule asociate','Associated vehicles')} <span>{data.vehicleCount}</span></h4>{data.vehicles.length?data.vehicles.map(vehicle=><article key={vehicle.id}><CarFront size={22}/><div><strong data-user-content>{vehicle.brand} {vehicle.model}</strong><span data-user-content>{vehicle.plate}</span><small>{vehicle.year} · {vehicle.odometer.toLocaleString(locale)} km</small></div></article>):<p>{t('Nu există vehicule active.','No active vehicles.')}</p>}</section>
       {transfer&&<label>{t('Transfer către','Transfer to')}<FilterSelect value={transfer.value} disabled={pending} onChange={event=>void transfer.onAssign(event.target.value)}><option value="">{t('Fără responsabil','Unassigned')}</option>{transfer.team.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}</FilterSelect></label>}
       <div className="support-operations-controls"><label>{t('Prioritate','Priority')}<FilterSelect value={data.operations?.priority??'normal'} disabled={!editable||pending} onChange={event=>void update({priority:event.target.value})}><option value="normal">{t('Normală','Normal')}</option><option value="high">{t('Ridicată','High')}</option><option value="urgent">{t('Urgentă','Urgent')}</option></FilterSelect></label><label>{t('Flux de lucru','Workflow')}<FilterSelect value={data.operations?.workflow??'working'} disabled={!editable||pending} onChange={event=>void update({workflow:event.target.value})}><option value="working">{t('În lucru','In progress')}</option><option value="waiting">{t('În așteptare','Waiting')}</option></FilterSelect></label></div>
