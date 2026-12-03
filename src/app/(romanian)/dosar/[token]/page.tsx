@@ -1,3 +1,4 @@
+import {passportSource} from '@/lib/passport-source';
 import { readMechanicShare } from '@/lib/mechanic-shares';
 export const dynamic = 'force-dynamic';
 export const metadata = {
@@ -30,6 +31,7 @@ export default async function MechanicFolder({ params }: { params: Promise<{ tok
         {share.expiresAt.toLocaleString('ro-RO', { timeZone: 'Europe/Bucharest' })}
       </p>
       <p>Informații selectate de proprietar. / Information selected by the owner.</p>
+      {share.snapshot.records.some(row=>row.ocrFields)&&<p>Surse externe verificate: indisponibile. / Independently verified external sources: unavailable.</p>}
       {process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231==='1' && <p>
         <a rel="noreferrer" href={'/api/dosar/' + token + '/pdf?language=ro'}>Descarcă dosarul PDF</a>
         {' · '}<a rel="noreferrer" href={'/api/dosar/' + token + '/pdf?language=en'}>Download PDF dossier</a>
@@ -40,8 +42,9 @@ export default async function MechanicFolder({ params }: { params: Promise<{ tok
         <article className="card" key={r.id}>
           <h2>{r.title}</h2>
           <p>
-            {r.category} · {r.date || '—'} · {r.odometer?.toLocaleString('ro-RO') ?? '—'} km
+            {[r.category,r.date,r.odometer==null?null:r.odometer.toLocaleString('ro-RO')+' km'].filter(Boolean).join(' · ')}
           </p>
+          {r.ocrFields && <p>{passportSource(r,false)} / {passportSource(r,true)}</p>}
           {r.amountBani !== undefined && <p>{(r.amountBani / 100).toFixed(2)} RON</p>}
         </article>
       ))}

@@ -1,7 +1,7 @@
 name: Native GPS builds
 on:
   push:
-    branches: [feature/autocare-native-gps-20261104, feature/autocare-ai-integrated, audit/rca-gps-play-20261117, release/smartdrive-61, release/play-readiness, release/signature-forms, release/signature-3-final, release/enterprise-audit, release/supreme-5, feature/signature-experience-10, feature/project-reborn-11, feature/emergency-layout, feature/reference-board, feature/signature-updates, feature/signature-16, feature/signature-19, feature/signature-20, feature/signature-21, feature/signature-22, feature/signature-23-pilot, feature/signature-23-1]
+    branches: [feature/autocare-native-gps-20261104, feature/autocare-ai-integrated, audit/rca-gps-play-20261117, release/smartdrive-61, release/play-readiness, release/signature-forms, release/signature-3-final, release/enterprise-audit, release/supreme-5, feature/signature-experience-10, feature/project-reborn-11, feature/emergency-layout, feature/reference-board, feature/signature-updates, feature/signature-16, feature/signature-19, feature/signature-20, feature/signature-21, feature/signature-22, feature/signature-23-pilot, feature/signature-23-1, feature/signature-23-2]
     # Recheck native packaging when the Android-backed dashboard or navigation changes.
     paths:
       - "mobile/**"
@@ -54,7 +54,7 @@ jobs:
           "$JAVA_HOME_21_X64/bin/javac" -version
       - run: npm ci --prefix mobile
       - name: Target the candidate Preview in the test APK
-        if: github.ref == 'refs/heads/feature/project-reborn-11' || github.ref == 'refs/heads/feature/emergency-layout' || github.ref == 'refs/heads/feature/reference-board' || github.ref == 'refs/heads/feature/signature-16' || github.ref == 'refs/heads/feature/signature-19' || github.ref == 'refs/heads/feature/signature-20' || github.ref == 'refs/heads/feature/signature-21' || github.ref == 'refs/heads/feature/signature-22' || github.ref == 'refs/heads/feature/signature-23-pilot' || github.ref == 'refs/heads/feature/signature-23-1'
+        if: github.ref == 'refs/heads/feature/project-reborn-11' || github.ref == 'refs/heads/feature/emergency-layout' || github.ref == 'refs/heads/feature/reference-board' || github.ref == 'refs/heads/feature/signature-16' || github.ref == 'refs/heads/feature/signature-19' || github.ref == 'refs/heads/feature/signature-20' || github.ref == 'refs/heads/feature/signature-21' || github.ref == 'refs/heads/feature/signature-22' || github.ref == 'refs/heads/feature/signature-23-pilot' || github.ref == 'refs/heads/feature/signature-23-1' || github.ref == 'refs/heads/feature/signature-23-2'
         run: |
           node --input-type=module <<'JS'
           import fs from 'node:fs';
@@ -65,6 +65,7 @@ jobs:
             'feature/emergency-layout':'auto-care-git-feature-emergency-layout-auto-care4.vercel.app',
             'feature/reference-board':'auto-care-git-feature-reference-board-auto-care4.vercel.app',
             'feature/signature-16':'auto-care-git-feature-signature-16-auto-care4.vercel.app',
+            'feature/signature-23-2':'auto-care-git-feature-signature-23-2-auto-care4.vercel.app',
             'feature/signature-23-1':'auto-care-git-feature-signature-23-1-auto-care4.vercel.app',
             'feature/signature-23-pilot':'auto-care-git-feature-signature-23-pilot-auto-care4.vercel.app',
             'feature/signature-22':'auto-care-git-feature-signature-22-auto-care4.vercel.app',

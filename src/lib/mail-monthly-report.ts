@@ -2,10 +2,12 @@ import { and, eq, gte, lt, sql } from 'drizzle-orm';
 import { db } from './db';
 import * as s from './schema';
 import { localDate } from './config';
-import { financeBudgetKey, financeGroup, isFinancialEntry } from './finance-overview';
+import { financeBudgetKey, financeGroup, isFinancialEntry, measuredFinanceCosts } from './finance-overview';
 import { fuelIntervals } from './fuel-log';
 import { calendarRecordDate, isPlannedService } from './planned-service';
-import { formatDisplayMoney, currencyRateLabel, validExchangeRate, type DisplayCurrency, type ExchangeRate } from './exchange-rate';
+import { formatDisplayMoney, currencyRateLabel, validExchangeRate, currencyPreference, currencyPreferenceKey, type DisplayCurrency, type ExchangeRate } from './exchange-rate';
+import {accountDisplayCurrency} from './display-currency';
+import {latestExchangeRate} from './exchange-rate-server';
 import type { TemplateInput } from './email-templates';
 
 function shiftMonth(month: string, delta: number) {
@@ -17,6 +19,16 @@ export function previousReportMonth(now: Date, timezone: string) {
   return shiftMonth(localDate(now, timezone).slice(0,7), -1);
 }
 
+export async function monthlyReviewCurrency(uid:string,language:'ro'|'en',override?:DisplayCurrency) {
+  const [saved]=override ? [] : await db().select({value:s.settings.value}).from(s.settings).where(eq(s.settings.key,currencyPreferenceKey(uid)));
+  const currency=accountDisplayCurrency(language,override ?? currencyPreference(saved?.value));
+  return {currency,rate:currency==='EUR'?await latestExchangeRate():null};
+}
+export function monthlyOutlook(rows:Parameters<typeof measuredFinanceCosts>[0],month:string) {
+  const measured=measuredFinanceCosts(rows,shiftMonth(month,1)+'-01');
+  return {months:measured.length, amount:measured.length>=3 ? Math.round(measured.reduce((sum,row)=>sum+row.bani,0)/measured.length) : null};
+}
+
 export async function monthlyVehicleReport(uid: string, month: string, language: 'ro'|'en', now: Date, options?: {currency: DisplayCurrency; rate: ExchangeRate|null}): Promise<TemplateInput|null> {
   const [profile] = await db().select({ timezone:s.profiles.timezone }).from(s.profiles).where(eq(s.profiles.userId,uid));
   const zone = profile?.timezone ?? 'Europe/Bucharest';
@@ -26,6 +38,8 @@ export async function monthlyVehicleReport(uid: string, month: string, language:
   const locale = en ? 'en-GB' : 'ro-RO';
   const today = localDate(now, zone);
   const before = shiftMonth(month,-1);
+  const extended=process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1';
+  const historyStart=extended ? shiftMonth(month,-5) : before;
   const next = shiftMonth(month,1);
   const horizon = new Date(today+'T12:00:00Z');
   horizon.setUTCDate(horizon.getUTCDate()+30);
@@ -33,7 +47,7 @@ export async function monthlyVehicleReport(uid: string, month: string, language:
     db().select({ record:s.records, odometer:s.vehicles.odometer }).from(s.records)
       .innerJoin(s.vehicles,and(eq(s.vehicles.id,s.records.vehicleId),eq(s.vehicles.userId,uid),eq(s.vehicles.archived,false)))
       .where(and(eq(s.records.userId,uid),eq(s.records.cancelled,false),sql`
-        (${s.records.date} >= ${before+'-01'} AND ${s.records.date} < ${next+'-01'})
+        (${s.records.date} >= ${historyStart+'-01'} AND ${s.records.date} < ${next+'-01'})
         OR ${s.records.kind} IN ('service','document')`)),
     db().select({ distance:sql<number>`coalesce(sum(${s.gpsTrips.distanceMeters}),0)::float8`, count:sql<number>`count(*)::int` })
       .from(s.gpsTrips)
@@ -82,6 +96,8 @@ export async function monthlyVehicleReport(uid: string, month: string, language:
     if (count) facts.push({label,value:String(count)});
   }
   if (!facts.length) return null;
+  const outlook=extended ? monthlyOutlook(records.map(row=>row.record),month) : null;
+  if(outlook?.amount!=null) facts.push({label:t('Estimare pentru luna următoare','Next month estimate'),value:money(outlook.amount)});
   const budgets = budgetRows[0]?.value as Record<string,number>|undefined;
   const reportedVehicles = new Set(current.map(row=>row.vehicleId));
   const monthlyBudget = [...reportedVehicles].reduce((sum,id)=>sum+(budgets?.[id] ?? 0),0);
@@ -92,10 +108,20 @@ export async function monthlyVehicleReport(uid: string, month: string, language:
     const amount = total(i ? current : previous);
     return {label:title(period),value:money(amount),width:amount*100/Math.max(1,total(current),total(previous))};
   }) : [];
+  const recommendations:string[]=[];
+  if (extended && monthlyBudget>0 && total(current)>monthlyBudget) {
+    recommendations.push(t('Costurile lunii au depășit bugetul configurat acum cu ','Monthly spending exceeded the currently configured budget by ')+money(total(current)-monthlyBudget)+'.');
+  }
+  if (extended && outlook?.amount!=null) recommendations.push(t(
+    'Estimarea folosește media a '+outlook.months+' luni încheiate cu costuri cunoscute. Cheltuielile viitoare pot fi diferite.',
+    'The estimate averages '+outlook.months+' completed months with known spending. Actual future spending may differ.'));
+  if (extended && current.length && previous.length && total(current)>total(previous)) recommendations.push(t(
+    'Compară categoriile din Cheltuieli. Ai înregistrat cu ','Compare your expense categories. You recorded ')+money(total(current)-total(previous))+t(' mai mult decât în luna precedentă.',' more than in the previous month.'));
+  const baseMessage=upcoming.length ? t('Verifică în garaj termenele apropiate și actualizează-le după reînnoire sau revizie.','Check upcoming deadlines in your garage and update them after renewal or servicing.')
+      : t('Datele din raport provin din înregistrările tale din AutoCare.','This report uses your saved AutoCare records.');
   return {
     subject:t('AutoCare — Raport auto pentru ','AutoCare — Vehicle report for ')+title(month),
-    message:upcoming.length ? t('Verifică în garaj termenele apropiate și actualizează-le după reînnoire sau revizie.','Check upcoming deadlines in your garage and update them after renewal or servicing.')
-      : t('Datele din raport provin din înregistrările tale din AutoCare.','This report uses your saved AutoCare records.'),
+    message:[baseMessage,...recommendations].join('\n\n'),
     ctaPath:'/cont?tab=Rapoarte', facts, trend,
     ...(options?.currency === 'EUR' && {preheader:currencyRateLabel(language,rate)}),
   };
@@ -103,7 +129,7 @@ export async function monthlyVehicleReport(uid: string, month: string, language:
 
 export async function monthlyReviewPdf(report: TemplateInput, month: string, generated: string, language:'ro'|'en') {
   const en = language === 'en';
-  const {reportLayout} = await import('./report-layout');
+  const {reportLayout,reportAccent,reportMuted} = await import('./report-layout');
   const layout = await reportLayout({
     title: en ? 'Monthly vehicle review' : 'Raportul lunar al garajului',
     subtitle: en ? 'Recorded costs, journeys and upcoming deadlines' : 'Cheltuieli, călătorii și termene din garaj',
@@ -119,7 +145,18 @@ export async function monthlyReviewPdf(report: TemplateInput, month: string, gen
   ],(report.facts ?? []).map(fact => [fact.label,fact.value]));
   if (report.trend?.length) {
     layout.section('02', en ? 'Recorded spending comparison' : 'Comparația cheltuielilor înregistrate');
-    layout.metrics(report.trend.map(item=>[item.label,item.value]));
+    const trend=report.trend;
+    if(process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1') {
+      layout.graphic(30*trend.length+12,(left,top,width)=>{
+        trend.forEach((item,index)=>{
+          const y=top-index*30;
+          layout.text(item.label,left,y-10,9,false,reportMuted);
+          layout.text(item.value,left+width-layout.measure(item.value,10,true),y-10,10,true);
+          layout.rectangle(left,y-20,width,4);
+          layout.rectangle(left,y-20,width*Math.min(100,Math.max(0,item.width))/100,4,reportAccent);
+        });
+      });
+    } else layout.metrics(trend.map(item=>[item.label,item.value]));
   }
   if (report.message) layout.paragraph(report.message);
   if (report.preheader) layout.paragraph(report.preheader);

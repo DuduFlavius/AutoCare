@@ -24,8 +24,12 @@ type DashboardData = Awaited<ReturnType<typeof dashboard>>;
 type Vehicle = Awaited<ReturnType<typeof dashboard>>['vehicles'][number];
 type Turn = AiTurn;
 type Mode = 'chat' | 'analysis' | 'monthly' | 'annual' | 'finance' | 'maintenance';
-const categories = ['RCA', 'ITP', 'Rovinietă', 'CASCO', 'Talon', 'Alt document'];
-type Scan = { file: File; vehicleId: string; category: string; number: string; date: string; expiresAt: string; amountRon: string };
+import {standardScanCategories,premiumScanCategories} from '@/lib/scan-fields';
+const localScan = process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232 === '1';
+const categories = localScan ? premiumScanCategories : standardScanCategories;
+const scanNames: Record<string,string> = {'Rovinietă':'Road vignette','Talon':'Registration certificate',
+  'Alt document':'Other document','CIV':'Vehicle identity card (CIV)','Bon fiscal':'Fiscal receipt','Factură':'Invoice'};
+type Scan = { file: File; vehicleId: string; category: string; number: string; date: string; expiresAt: string; amountRon: string; proof?:string };
 async function request(path: string, init?: RequestInit) {
   const response = await fetch('/api/v1/' + path, { cache: 'no-store', ...init });
   const data = await response.json().catch(() => ({}));
@@ -342,16 +346,18 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, displa
   }
 
   function extract(file: File) {
-    if (!available || preview || action.current) return;
+    if ((!available && !localScan) || preview || action.current) return;
     if (!['application/pdf', 'image/png', 'image/jpeg'].includes(file.type)) { setError(t('Alege un PDF, JPEG sau PNG.', 'Choose a PDF, JPEG or PNG.')); return; }
     if (file.size > 2097152) { setError(t('Maximum 2 MB per fișier.', 'Maximum 2 MB per file.')); return; }
+    const draft:Scan={file,vehicleId,category:'Alt document',number:'',date:'',expiresAt:'',amountRon:''};
+    if (localScan) {setScan(draft);setToolsOpen(true);}
     void run(async signal => {
       const form = new FormData();
       form.set('file', file);
       form.set('vehicleId', vehicleId);
       const data = await request('auto-assistant/scan', { method: 'POST', body: form, signal });
       setToolsOpen(true);
-      setScan({ file, vehicleId, category: data.category, number: data.number ?? '', date: data.date ?? '', expiresAt: data.expiresAt ?? '', amountRon: data.amountRon == null ? '' : String(data.amountRon) });
+      setScan({ file, vehicleId, category: data.category, number: data.number ?? '', date: data.date ?? '', expiresAt: data.expiresAt ?? '', amountRon: data.amountRon == null ? '' : String(data.amountRon), proof:data.proof });
     });
   }
 
@@ -368,6 +374,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, displa
         const form = new FormData();
         form.set('record', JSON.stringify(record));
         form.set('file', scan.file);
+        if(scan.proof) form.set('proof',scan.proof);
         await request('auto-assistant/scan/confirm', {method:'POST',body:form,signal});
       } else {
         await request('records', {...json('POST', record),signal});
@@ -538,14 +545,14 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, displa
           <a href="/cont?tab=Plan+%C3%AEntre%C8%9Binere&drive=points" className="button"><MapPin size={17} /> {t("Hartă și navigație","Map and navigation")}</a>
         </section>
         <section className="card"><h3><FileScan size={18} /> {t('Scanează un document', 'Scan a document')}</h3>
-          <p>{t('PDF, JPEG sau PNG, maximum 2 MB. Fișierul ales este trimis furnizorului AI pentru extragere.', 'PDF, JPEG or PNG, maximum 2 MB. The selected file is sent to the AI provider for extraction.')}</p>
-          <input type="file" aria-label={t('Alege documentul pentru scanare', 'Select a document to scan')} accept="application/pdf,image/png,image/jpeg" disabled={!available || pending} onChange={event => {
+          <p>{localScan ? t('Acte, bonuri și facturi în format PDF, JPEG sau PNG, până la 2 MB. Extragerea rulează în AutoCare.', 'Documents, receipts and invoices in PDF, JPEG or PNG, up to 2 MB. Extraction runs in AutoCare.') : t('PDF, JPEG sau PNG, maximum 2 MB. Fișierul ales este trimis furnizorului AI pentru extragere.', 'PDF, JPEG or PNG, maximum 2 MB. The selected file is sent to the AI provider for extraction.')}</p>
+          <input type="file" aria-label={t('Alege documentul pentru scanare', 'Select a document to scan')} accept="application/pdf,image/png,image/jpeg" disabled={(!available && !localScan) || pending} onChange={event => {
             const file = event.target.files?.[0]; event.target.value = ''; if (file) {setScanPreview(false);extract(file);}
           }} />
           {process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1' && <label>
             {t('Fotografiază actul','Photograph the document')}
-            <input type="file" accept="image/jpeg,image/png" capture="environment" disabled={!available || pending || preview} onChange={event=>{
-              const file=event.target.files?.[0];event.target.value='';if(file)extract(file);
+            <input type="file" accept="image/jpeg,image/png" capture="environment" disabled={(!available && !localScan) || pending || preview} onChange={event=>{
+              const file=event.target.files?.[0];event.target.value='';if(file){setScanPreview(false);extract(file);}
             }}/>
           </label>}
           {scan && scan.vehicleId === vehicleId && <form className="ac-ai-scan" onSubmit={saveScan}>
@@ -554,11 +561,13 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, displa
               <small data-user-content>{scan.file.name}</small>
               <button type="button" onClick={()=>setScanPreview(true)}>{t('Vezi originalul','Preview the original')}</button>
             </div>}
-            <label>{t('Tip document', 'Document type')}<FilterSelect value={scan.category} onChange={e => setScan({ ...scan, category: e.target.value })}>{categories.map(category => <option key={category} value={category}>{en && category === 'Rovinietă' ? 'Road vignette' : en && category === 'Talon' ? 'Registration certificate' : en && category === 'Alt document' ? 'Other document' : category}</option>)}</FilterSelect></label>
+            <fieldset disabled={localScan && pending} style={{display:'contents'}}>
+            <label>{t('Tip document', 'Document type')}<FilterSelect value={scan.category} onChange={e => setScan({ ...scan, category: e.target.value })}>{categories.map(category => <option key={category} value={category}>{en ? scanNames[category] ?? category : category}</option>)}</FilterSelect></label>
             <label>{t('Număr document', 'Document number')}<input maxLength={120} value={scan.number} onChange={e => setScan({ ...scan, number: e.target.value })} /></label>
             <label>{t('Emitere', 'Issue date')}<PremiumDateInput type="date" value={scan.date} onChange={e => setScan({ ...scan, date: e.target.value })} /></label>
             <label>{t('Expirare', 'Expiry date')}<PremiumDateInput type="date" min={scan.date || undefined} required={scan.category === 'RCA'} value={scan.expiresAt} onChange={e => setScan({ ...scan, expiresAt: e.target.value })} /></label>
             <label>{t('Cost în RON', 'Cost in RON')}<input type="number" min="0" max="1000000" step=".01" value={scan.amountRon} onChange={e => setScan({ ...scan, amountRon: e.target.value })} /></label>
+            </fieldset>
             <button className="primary" disabled={pending}>{t('Confirmă și salvează', 'Confirm and save')}</button>
             <button type="button" disabled={pending} onClick={() => setScan(null)}>{t('Renunță', 'Cancel')}</button>
           </form>}

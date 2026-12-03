@@ -12,6 +12,7 @@ type Due = {
   lastKm?: number | null;
   lastDate?: string | null;
   expiresAt?: string | Date | null;
+  budgetBani?:number|null;
 };
 export default function ServiceForecastCards({
   vehicleId,
@@ -34,6 +35,14 @@ export default function ServiceForecastCards({
   const usage = useMileageUsage(vehicleId, currentKm, preview);
   const { confirmed, loading, lastReadingAt, dailyKm, manualDailyKm } = usage;
   if (!services.length) return null;
+  const forecasts=rankMaintenanceForecasts(services,currentKm,dailyKm,timezone);
+  const upcoming=forecasts.flatMap(({service,estimate,raw})=> {
+    const date=raw && estimate?.basis==='time' ? raw : estimate?.estimatedDate;
+    return date ? [{service,date}]:[];
+  }).sort((a,b)=>a.date.localeCompare(b.date));
+  const predictive=process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1';
+  const datedBudget=upcoming.filter(item=>item.service.budgetBani!=null);
+  const formatMoney=new Intl.NumberFormat(locale,{style:'currency',currency:'RON'});
   return (
     <section
       className="ac-forecast-list"
@@ -70,7 +79,17 @@ export default function ServiceForecastCards({
         )}
       </div>
       <DailyMileageInput key={vehicleId} usage={usage} />
-      {rankMaintenanceForecasts(services, currentKm, dailyKm, timezone).map(
+      {predictive && <details className="forecast-service-card">
+        <summary>{en?'Predictive calendar':'Calendar predictiv'}</summary>
+        {upcoming.length ? <ol>{upcoming.map(({service,date})=><li key={service.id}>
+          <time dateTime={date}>{new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'))}</time>
+          {' · '}<span data-user-content>{service.title}</span>
+          {service.budgetBani!=null&&<> · {formatMoney.format(service.budgetBani/100)}</>}
+        </li>)}</ol> : <p>{en?'No dated estimates yet.':'Nu sunt încă termene estimabile.'}</p>}
+        {datedBudget.length>0&&<small>{en?'Total of saved estimates for dated items: ':'Totalul estimărilor salvate pentru lucrările cu termen: '}
+          {formatMoney.format(datedBudget.reduce((sum,item)=>sum+item.service.budgetBani!,0)/100)}</small>}
+      </details>}
+      {forecasts.map(
         ({ service, estimate, status, raw }) => {
           if (!estimate) return <article className="forecast-service-card" key={service.id}>
             <strong data-user-content>{service.title}</strong>

@@ -1,4 +1,5 @@
 import { readMechanicShare } from '@/lib/mechanic-shares';
+import {passportSource} from '@/lib/passport-source';
 import { reportLayout } from '@/lib/report-layout';
 
 export const dynamic = 'force-dynamic';
@@ -18,10 +19,11 @@ export async function GET(req: Request, {params}: {params:Promise<{token:string}
       period:t('Link activ până la ','Link available until ')+date.format(expiresAt),en,
     });
     layout.paragraph(t('Extras informativ. Înregistrări selectate de proprietar.','Informational extract. Records selected by the owner.'));
+    if(snapshot.records.some(row=>row.ocrFields)) layout.paragraph(t('Surse externe verificate: indisponibile.','Independently verified external sources: unavailable.'));
     layout.section('01',t('Istoricul distribuit','Shared history'));
     layout.table([{label:t('Înregistrare','Record'),ratio:.45},{label:t('Dată','Date'),ratio:.18},
       {label:t('Kilometraj','Mileage'),ratio:.17},{label:t('Cost','Cost'),ratio:.20,right:true}],
-      snapshot.records.map(row=>[row.title+' · '+row.category,row.date??'—',
+      snapshot.records.map(row=>[row.title+' · '+row.category+(row.ocrFields?'\n'+passportSource(row,en):''),row.date??'—',
         row.odometer==null?'—':row.odometer.toLocaleString(locale)+' km',
         row.amountBani===undefined?'—':money.format(row.amountBani/100)]));
     return new Response(await layout.finish(),{headers:{...headers,'Content-Type':'application/pdf',

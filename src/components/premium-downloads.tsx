@@ -9,6 +9,7 @@ import { FilterSelect } from './filter-select';
 import { DocumentPreview, type PreviewSource } from './document-preview';
 import { documentDownloadError, downloadDocument } from '@/lib/document-download-client';
 import { currencyRateLabel, formatDisplayMoney, validExchangeRate, type DisplayCurrency, type ExchangeRate } from '@/lib/exchange-rate';
+import MonthlyReviewSummary from './application/monthly-review-summary';
 import { ReportOverview } from './application/report-overview';
 import { AndroidHomeBreakdown, AndroidHomeChart } from './application/android-home-chart';
 import { fuelIntervals } from '@/lib/fuel-log';
@@ -174,6 +175,8 @@ export default function PremiumDownloads({data,language,currency,rate,preview,na
     {process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1' && view==='overview' && cars.length>0 &&
       <section className="ed-report-card" aria-label={monthlyTitle}>
         <h3>{monthlyTitle}</h3>
+        {process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1'&&<MonthlyReviewSummary key={data.profile.userId+monthlyUrl}
+          url={monthlyUrl} en={docLanguage==='en'} preview={preview}/>}
         <p>{t('Costurile, distanțele GPS și termenele din toate vehiculele active.', 'Recorded expenses, GPS distances and deadlines across all active vehicles.')}</p>
         <div className="ed-report-actions">
           <button type="button" disabled={preview||!!pending} onClick={()=>open(monthlyUrl,monthlyTitle)}><Eye size={16}/>{t('Previzualizează','Preview')}</button>

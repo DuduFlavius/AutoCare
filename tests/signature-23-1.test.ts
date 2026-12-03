@@ -1,5 +1,12 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { renderStudioEmail } from '../src/lib/mail-delivery-language';
+import { financeClosedMonths,type FinanceEntry } from '../src/lib/finance-overview';
+import { savingsProgress } from '../src/lib/finance-savings';
+import {issueScanProof} from '../src/lib/scan-provenance';
+import {alertStillRelevant} from '../src/lib/smart-alert-state';
+import {GET as sharedFile} from '../src/app/api/dosar/[token]/files/[id]/route';
 import { eq } from 'drizzle-orm';
 import { PDFDocument } from 'pdf-lib';
 import { migrate } from '../scripts/migrate';
@@ -21,6 +28,7 @@ process.env.APP_URL = 'http://localhost:3000';
 process.env.BETTER_AUTH_SECRET = 'signature-231-isolated-account-test-secret';
 process.env.AUTOCARE_REQUIRE_EMAIL_VERIFICATION = 'false';
 process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 = '1';
+process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232 = '1';
 const origin = process.env.APP_URL;
 const accounts = new Map<string,{id:string;cookie:string;vehicleId:string}>();
 
@@ -157,4 +165,112 @@ test('A queued mileage alert is cancelled after an odometer correction moves bel
   assert.ok(!sent.includes(id));
   assert.equal((await notices()).find(row=>row.channel==='push')?.status,'cancelled');
   assert.equal(forecastService({currentKm:10000,nextKm:11000})?.basis,'undetermined');
+});
+
+test('repair fund and savings survive reads only within the owning Premium account and honor integer bani',async()=>{
+  const {vehicleId}=accounts.get('owner')!;
+  const route='finance/savings?vehicleId='+vehicleId;
+  const savings={repair:{savedBani:37651,targetBani:70000},goal:{title:'Set de anvelope',savedBani:20000,targetBani:119900}};
+  assert.equal((await api('owner',route,'PUT',savings)).status,200);
+  assert.deepEqual(await (await api('owner',route)).json(),savings);
+  assert.equal((await api('other',route)).status,404);
+  assert.equal((await api('other',route,'PUT',savings)).status,404);
+  assert.equal((await api('free','finance/savings?vehicleId='+accounts.get('free')!.vehicleId,'PUT',savings)).status,403);
+  assert.equal((await api('owner',route,'PUT',{...savings,repair:{...savings.repair,savedBani:10.1}})).status,400);
+  assert.equal(savingsProgress(savings.repair).remaining,32349);
+  assert.equal(formatDisplayMoney('en-GB','EUR',{date:'2026-12-03',ronPerEuro:'5.0000'})(32349),'€64.70');
+});
+
+test('budget history uses six closed months and the latest duplicate revision without treating absent or incomplete months as zero',()=>{
+  const seed={vehicleId:'car',kind:'expense',title:'Cost',category:'Service',cancelled:false,amountBani:12000,odometer:null};
+  const rows: FinanceEntry[] = [
+    {...seed,id:'corrected',date:'2026-11-03',revision:2,amountBani:22345},
+    {...seed,id:'corrected',date:'2026-11-03',revision:1},
+    {...seed,id:'partial',date:'2026-10-04',amountKnown:false},
+    {...seed,id:'zero',date:'2026-09-10',amountBani:0},
+    {...seed,id:'current',date:'2026-12-01',amountBani:100000},
+    {...seed,id:'other',vehicleId:'other',date:'2026-11-01'},
+  ];
+  assert.deepEqual(financeClosedMonths(rows,'2026-12-15','car').slice(-3),[
+    {period:'2026-09',bani:0,incomplete:false},{period:'2026-10',bani:null,incomplete:true},{period:'2026-11',bani:22345,incomplete:false},
+  ]);
+});
+
+test('passports disclose only selected fields and files; guessed, expired and revoked direct file URLs fail',async()=>{
+  const owner=accounts.get('owner')!;
+  const pdf=await PDFDocument.create();pdf.addPage().drawText('Synthetic service invoice evidence');
+  const bytes=Buffer.from(await pdf.save());
+  const proof=issueScanProof(owner.id,owner.vehicleId,bytes,{category:'Factură',number:'AC-952',date:'2026-11-23',expiresAt:null,amountRon:153.27});
+  const form=new FormData();
+  form.set('record',JSON.stringify({vehicleId:owner.vehicleId,kind:'document',category:'Factură',title:'Invoice source test',number:'CORRECTED',date:'2026-11-23',amountBani:15327}));
+  form.set('file',new Blob([Uint8Array.from(bytes)],{type:'application/pdf'}),'invoice.pdf');
+  form.set('proof',proof!);
+  const added=await api('owner','auto-assistant/scan/confirm','POST',form);
+  assert.equal(added.status,201);
+  const {id}=await added.json();
+  const [file]=await db().select().from(schema.files).where(eq(schema.files.recordId,id));
+  const options={vehicleId:owner.vehicleId,recordIds:[id],days:1,includeFiles:true,includeDate:false,includeMileage:false,includeCosts:false,includePlate:false};
+  const share=await (await api('owner','mechanic-shares','POST',options)).json();
+  const row=(await readMechanicShare(share.token)).snapshot.records[0];
+  assert.deepEqual(row.ocrFields,['category']);
+  assert.equal(row.hasAttachment,true);
+  assert.equal(row.date,null);
+  assert.equal(row.odometer,null);
+  assert.equal('amountBani' in row,false);
+  const get=(token:string,id:string)=>sharedFile(new Request(origin+'/api/dosar/file'),{params:Promise.resolve({token,id})});
+  assert.equal((await get(share.token,crypto.randomUUID())).status,404);
+  assert.equal((await get('z'.repeat(43),file.id)).status,404);
+  const download=await get(share.token,file.id);
+  assert.equal(download.status,200);
+  assert.deepEqual(Buffer.from(await download.arrayBuffer()),bytes);
+  const hidden=await (await api('owner','mechanic-shares','POST',{...options,includeFiles:false})).json();
+  assert.equal((await get(hidden.token,file.id)).status,404);
+  const expired=await (await api('owner','mechanic-shares','POST',options)).json();
+  await db().update(schema.mechanicShares).set({expiresAt:new Date(1)}).where(eq(schema.mechanicShares.id,expired.id));
+  assert.equal((await get(expired.token,file.id)).status,404);
+  await api('owner','mechanic-shares/'+share.id,'DELETE');
+  assert.equal((await get(share.token,file.id)).status,404);
+});
+
+test('monthly report uses the same recorded totals and rounded next-month estimate in app, email and selectable PDF',async()=>{
+  const owner=accounts.get('owner')!, now=new Date();
+  const month=previousReportMonth(now,'Europe/Bucharest');
+  for(const [delta,cost] of [[-1,5200],[-2,10000],[-3,25000]]) {
+    const date=new Date(month+'-18T12:00:00Z');date.setUTCMonth(date.getUTCMonth()+delta);
+    await db().insert(schema.records).values({id:crypto.randomUUID(),userId:owner.id,vehicleId:owner.vehicleId,
+      kind:'expense',category:'Combustibil',title:'Monthly review test',date:date.toISOString().slice(0,10),amountBani:cost});
+  }
+  for(const language of ['ro','en'] as const) {
+    const url='reports/monthly-review?language='+language+'&currency=RON';
+    const response=await api('owner',url+'&format=json');
+    assert.equal(response.status,200);
+    const {report}=await response.json();
+    const planned=report.facts.find((row:{label:string})=>/Estimare pentru luna următoare|Next month estimate/.test(row.label));
+    assert.ok(planned);
+    const mail=renderStudioEmail('monthly_report',{...report,language});
+    const pdf=await api('owner',url);
+    assert.equal(pdf.status,200);
+    const task=getDocument({data:new Uint8Array(await pdf.arrayBuffer()),useSystemFonts:true});
+    try {
+      const doc=await task.promise;
+      const text=(await Promise.all(Array.from({length:doc.numPages},(_,i)=>doc.getPage(i+1).then(page=>page.getTextContent()))))
+        .flatMap(content=>content.items.map(item=>'str' in item?item.str:'')).join(' ').replace(/\s+/gu,' ');
+      for(const row of report.facts) {
+        assert.ok(text.includes(row.value.replace(/\s+/gu,' ')),row.label+' PDF value '+row.value);
+        assert.ok(mail.text.includes(row.value),row.label+' plain email');
+      }
+    } finally {await task.destroy();}
+  }
+});
+
+test('alerts revalidate actual local day, revisions and vehicle status around a timezone boundary',()=>{
+  const record={kind:'document',date:'2026-10-01',expiresAt:'2026-11-01',revision:1,cancelled:false,nextKm:null,parts:null};
+  const car={archived:false,odometer:30000};
+  const now=new Date('2026-10-31T22:30:00Z');
+  const preferences={timezone:'Europe/Bucharest',offsets:[0,1],afterExpiry:false};
+  assert.equal(alertStillRelevant({revision:1,offset:'0'},record,car,preferences,true,now,true),true);
+  assert.equal(alertStillRelevant({revision:1,offset:'1'},record,car,preferences,true,now,true),false);
+  assert.equal(alertStillRelevant({revision:1,offset:'1'},record,car,{...preferences,timezone:'America/New_York'},true,now,true),true);
+  assert.equal(alertStillRelevant({revision:2,offset:'0'},record,car,preferences,true,now),false);
+  assert.equal(alertStillRelevant({revision:1,offset:'0'},record,{...car,archived:true},preferences,true,now),false);
 });

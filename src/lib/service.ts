@@ -5,6 +5,8 @@ import { isPlannedService } from './planned-service';
 export { summarize } from './finance-overview';
 import { primaryVehicleKey } from './garage-overview';
 import { autoAssistantConfigured } from './auto-assistant-config';
+import {alertStillRelevant} from './smart-alert-state';
+import {accountPreferences,reminderPreference} from './account-preferences';
 import {groupedNotifications} from './notification-groups';
 import {paidExtensions} from './paid-coverage';
 import {parseServiceDetails} from './service-details';
@@ -368,6 +370,19 @@ export async function dashboard(uid: string) {
     Number(date.slice(0, 4)),
     date.slice(0, 7),
   );
+  const currentAlerts=alerts.filter(n=>n.status!=='cancelled');
+  let visibleAlerts=currentAlerts;
+  if(process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1' && currentAlerts.length) {
+    const preferences=await accountPreferences(uid);
+    const byId=new Map(rows.map(row=>[row.id,row]));
+    const vehiclesById=new Map(cars.map(car=>[car.id,car]));
+    visibleAlerts=currentAlerts.filter(alert=>{
+      const record=byId.get(alert.recordId);
+      const car=record && vehiclesById.get(record.vehicleId);
+      return record && car && preferences.alerts[reminderPreference(record.category||record.title,record.kind)]
+        && alertStillRelevant(alert,record,car,p,paid,now);
+    });
+  }
   return {
     profile: p,
     vehicles: cars,
@@ -397,7 +412,7 @@ export async function dashboard(uid: string) {
       ...savings(price.monthlyBani, price.annualBani),
     },
     subscription: sub[0] || null,
-    notifications: groupedNotifications(alerts.filter(n=>n.status!=='cancelled')),
+    notifications: groupedNotifications(visibleAlerts),
     attachments,
     photos,
     summary: paid ? summary : { ...summary, monthly: [], categories: {}, costPerKm: null, km: 0 },

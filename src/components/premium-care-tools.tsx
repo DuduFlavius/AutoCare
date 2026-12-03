@@ -26,6 +26,7 @@ export default function PremiumCareTools({
   preview: boolean;
   onRecord?: (record: Data['records'][number]) => void;
 }) {
+  const shareFields = process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232 === '1';
   const passport = process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1';
   const en = language === 'en',
     cars = data.vehicles.filter((v) => !v.archived),
@@ -34,6 +35,8 @@ export default function PremiumCareTools({
     [days, setDays] = useState(1),
     [files, setFiles] = useState(false),
     [costs, setCosts] = useState(false),
+    [shareDate,setShareDate] = useState(true),
+    [shareMileage,setShareMileage] = useState(true),
     [plate, setPlate] = useState(false),
     [qr, setQr] = useState(''),
     [links, setLinks] = useState<LinkRow[]>([]),
@@ -169,6 +172,7 @@ export default function PremiumCareTools({
                 includeFiles: files,
                 includeCosts: costs,
                 ...(passport && {includePlate:plate}),
+                ...(shareFields && {includeDate:shareDate,includeMileage:shareMileage}),
               });
               setUrl(window.location.origin + '/dosar/' + out.token);
               setCreatedId(out.id);
@@ -234,6 +238,10 @@ export default function PremiumCareTools({
               </label>
             ))}
           </fieldset>
+          {shareFields && <div>
+            <label className="check"><input type="checkbox" checked={shareDate} onChange={e=>setShareDate(e.target.checked)}/>{en?'Include dates':'Include datele'}</label>
+            <label className="check"><input type="checkbox" checked={shareMileage} onChange={e=>setShareMileage(e.target.checked)}/>{en?'Include mileage':'Include kilometrajul'}</label>
+          </div>}
           <label>
             {en ? 'Access expires after' : 'Accesul expiră după'}
             <FilterSelect value={days} onChange={(e) => setDays(Number(e.target.value))}>

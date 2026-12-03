@@ -12,6 +12,8 @@ import { AI_HISTORY_LIMIT, aiFlagsKey, aiTitlesKey, assistantLanguageInstruction
 import { autoAssistantConfigured } from './auto-assistant-config';
 import { createFeedback } from './feedback';
 import { validateScanFile } from './scan-confirmation';
+import {standardScanCategories} from './scan-fields';
+import {issueScanProof} from './scan-provenance';
 
 export const aiModes = ['chat', 'analysis', 'monthly', 'annual', 'finance', 'maintenance'] as const;
 type Mode = typeof aiModes[number];
@@ -305,7 +307,7 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
   return { answer: turn.answer, turn, source };
 }
 
-export const scannedCategories = ['RCA', 'ITP', 'Rovinietă', 'CASCO', 'Talon', 'Alt document'] as const;
+export const scannedCategories = standardScanCategories;
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
   const parsed = new Date(value + 'T00:00:00Z');
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
@@ -320,6 +322,12 @@ const scanSchema = z.object({
 
 export async function scanAutoDocument(uid: string, vehicleId: string, bytes: Buffer) {
   await activeVehicle(uid, vehicleId);
+  if (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232 === '1') {
+    const mime = await validateScanFile(bytes);
+    const {localDocumentOcr} = await import('./local-document-ocr');
+    const fields = await localDocumentOcr(bytes,mime);
+    return {...fields,proof:issueScanProof(uid,vehicleId,bytes,fields)};
+  }
   const confirmOriginal = process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1';
   const mime = confirmOriginal ? await validateScanFile(bytes) : detectMime(bytes);
   if (!confirmOriginal && mime === 'application/pdf') {

@@ -1,4 +1,5 @@
 'use client';
+import MoneySavings from './money-savings';
 import {DocumentPreview} from '../document-preview';
 import {documentDownloadError,downloadDocument} from '@/lib/document-download-client';
 import {ActionMenu} from '../action-menu';
@@ -14,7 +15,7 @@ import { translateApplicationCopy } from '@/lib/application-language';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { SlidersHorizontal, ArrowUpRight, BarChart3, CalendarDays, Download, Gauge, Fuel, Wrench, ShieldCheck, CircleDot, Settings2, Files, Sparkles, Wallet } from 'lucide-react';
 import MoneyVehicleComparison from './money-vehicle-comparison';
-import { budgetState, financeSignals, financeCostProjection, financeGroup, financeGroups, financeOverview, financialChange, type FinanceGroup } from '@/lib/finance-overview';
+import { budgetState, financeSignals, financeCostProjection, financeClosedMonths, financeGroup, financeGroups, financeOverview, financialChange, type FinanceGroup } from '@/lib/finance-overview';
 import { filterRecords } from '@/lib/record-filters';
 import type { dashboard } from '@/lib/service';
 import { useApplicationLanguage, useApplicationLocale } from '../application-locale';
@@ -80,6 +81,13 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
       .catch(()=>{if(!controller.signal.aborted)setCategoryBudget({key:categoryBudgetUrl,amountBani:null,error:true});});
     return ()=>controller.abort();
   },[categoryBudgetUrl,preview,data.premium]);
+  const [budgetPoint,setBudgetPoint]=useState<number|null>(null);
+  const extended=process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1';
+  const budgetReference=budgetCategory ? categoryBudget?.key===categoryBudgetUrl ? categoryBudget.amountBani:null
+    : budgetCar ? data.financeBudgets[budgetCar.id] ?? null : null;
+  const budgetHistory=extended&&section==='budgets'&&budgetCar ?
+    financeClosedMonths(budgetCategory ? data.records.filter(row=>financeGroup(row)===budgetCategory) : data.records,today,budgetCar.id) : [];
+  const shortMonth=new Intl.DateTimeFormat(locale,{month:'short',timeZone:'UTC'});
   const month = today.slice(0, 7);
   const year = today.slice(0, 4);
   const [y, m] = month.split('-').map(Number);
@@ -214,6 +222,8 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
         </> : <p>{t('Graficele comparative sunt disponibile în Premium.', 'Comparison charts are available in Premium.')}</p>}
       </section>}
       {section==='budgets' && <>
+        {process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1' && data.premium && budgetCar &&
+          <MoneySavings key={data.profile.userId+':'+budgetCar.id} vehicleId={budgetCar.id} money={money} preview={preview}/>}
         {process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1' && data.premium && budgetCar && <label>
           {t('Categorie pentru buget', 'Budget category')}
           <FilterSelect value={budgetCategory} onChange={event=>setBudgetCategory(event.target.value as FinanceGroup | '')}>
@@ -232,6 +242,18 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
               premium={data.premium} preview={preview} money={money}
               onRefresh={async amountBani=>{setCategoryBudget({key:categoryBudgetUrl,amountBani});}}/> :
             <p role="status">{t('Se încarcă bugetul…','Loading budget…')}</p>}
+        {extended && data.premium && budgetHistory.length>0&&<section className="ac-finance-card">
+          <h3>{t('Cheltuieli și buget','Spending and budget')}</h3>
+          <p>{t('Ultimele șase luni încheiate. Linia de referință arată limita configurată acum.','Last six completed months. The reference line shows the currently configured limit.')}</p>
+          <SignaturePlot accent="cost" mode="bar" zeroBaseline
+            points={budgetHistory.map(item=>({key:item.period,label:shortMonth.format(new Date(item.period+'-01T12:00:00Z')),
+              value:item.bani,reference:budgetReference,
+              detail:item.incomplete?t('Lună cu sume necompletate','Month with incomplete amounts'):undefined}))}
+            selectedIndex={budgetPoint??budgetHistory.length-1} onSelect={setBudgetPoint}
+            title={t('Evoluția bugetului','Budget trend')} selectLabel={t('Alege luna','Choose month')}
+            empty={t('Nicio lună cu sume complete.','No months with complete amounts.')}
+            referenceLabel={t('Bugetul configurat acum','Current configured budget')} format={money}/>
+        </section>}
       </>}
 
       {section === 'summary' && projection && <section className="ac-finance-card rg-money-projection" aria-label="AutoCare Money">

@@ -152,7 +152,7 @@ export function financeSignals(rows: FinanceEntry[], today: string, vehicleId = 
 const projectionHorizons = [3, 6, 12] as const;
 
 /** Project recorded spend from at most six completed months. Missing and incomplete months are omitted. */
-export function financeCostProjection(rows: FinanceEntry[], today: string, vehicleId = '') {
+export function financeClosedMonths(rows: FinanceEntry[], today: string, vehicleId = '') {
   const end = today.slice(0, 7);
   const [year, month] = end.split('-').map(Number);
   const start = new Date(Date.UTC(year, month - 7, 1)).toISOString().slice(0, 7);
@@ -171,7 +171,18 @@ export function financeCostProjection(rows: FinanceEntry[], today: string, vehic
     else value.bani += row.amountBani;
     monthly.set(period, value);
   }
-  const measured = [...monthly.values()].filter(period => !period.incomplete);
+  const periods = Array.from({length:6},(_,index)=>new Date(Date.UTC(year,month-7+index,1)).toISOString().slice(0,7));
+  return periods.map(period=>{
+    const value=monthly.get(period);
+    return {period,bani:value&&!value.incomplete ? value.bani : null,incomplete:value?.incomplete??false};
+  });
+}
+export function measuredFinanceCosts(rows: FinanceEntry[], today: string, vehicleId = '') {
+  return financeClosedMonths(rows,today,vehicleId).flatMap(period=>period.bani===null ? [] : [{bani:period.bani}]);
+}
+
+export function financeCostProjection(rows:FinanceEntry[],today:string,vehicleId='') {
+  const measured = measuredFinanceCosts(rows,today,vehicleId);
   const total = measured.reduce((sum, period) => sum + period.bani, 0);
   return {
     measuredMonths: measured.length,

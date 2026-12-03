@@ -1,3 +1,4 @@
+import {alertStillRelevant} from './smart-alert-state';
 import {recordAppDestination} from './app-links';
 import { automationSettings } from './mail-lifecycle';
 import { recordCategory } from './record-categories';
@@ -23,7 +24,7 @@ export async function scheduleReminders(now = new Date()) {
   const rows = await db()
     .select({ r: s.records, v: s.vehicles, p: s.profiles, u: s.user, sub: s.subscriptions })
     .from(s.records)
-    .innerJoin(s.vehicles, eq(s.records.vehicleId, s.vehicles.id))
+    .innerJoin(s.vehicles, and(eq(s.records.vehicleId,s.vehicles.id),eq(s.records.userId,s.vehicles.userId)))
     .innerJoin(s.profiles, eq(s.records.userId, s.profiles.userId))
     .innerJoin(s.user, eq(s.records.userId, s.user.id))
     .leftJoin(s.subscriptions, eq(s.records.userId, s.subscriptions.userId))
@@ -242,11 +243,11 @@ export async function deliverReminders(now = new Date(), transport: Transport = 
       await db()
         .select({ r: s.records, v: s.vehicles, p: s.profiles, u: s.user, sub: s.subscriptions })
         .from(s.records)
-        .innerJoin(s.vehicles, eq(s.records.vehicleId, s.vehicles.id))
+        .innerJoin(s.vehicles, and(eq(s.records.vehicleId,s.vehicles.id),eq(s.records.userId,s.vehicles.userId)))
         .innerJoin(s.profiles, eq(s.records.userId, s.profiles.userId))
         .innerJoin(s.user, eq(s.records.userId, s.user.id))
         .leftJoin(s.subscriptions, eq(s.subscriptions.userId, s.user.id))
-        .where(eq(s.records.id, n.recordId))
+        .where(and(eq(s.records.id,n.recordId),eq(s.records.userId,n.userId)))
     )[0];
     const paid = context ? await premium(context.u.id, now) : false;
     const valid =
@@ -269,7 +270,8 @@ export async function deliverReminders(now = new Date(), transport: Transport = 
         nextKm:context.r.kind==='service' ? context.r.nextKm : null,
         odometer:context.v.odometer,afterExpiry:context.p.afterExpiry,
       }).includes(n.offset)) &&
-      localDate(now, context.p.timezone) === n.localDate;
+      localDate(now, context.p.timezone) === n.localDate &&
+      (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232!=='1' || alertStillRelevant(n,context.r,context.v,context.p,paid,now,true));
     if (!valid) {
       await db()
         .update(s.notifications)

@@ -54,11 +54,12 @@ import { stripe, checkout, billingPortal, billingInvoice, processStripeEvent } f
 import {createMechanicShare,listMechanicShares,revokeMechanicShare} from '@/lib/mechanic-shares';
 import {syncPaidExtensions} from '@/lib/subscription-extensions';
 import {confirmAutoDocument} from '@/lib/scan-confirmation';
-import {monthlyReviewPdf, monthlyVehicleReport, previousReportMonth} from '@/lib/mail-monthly-report';
+import {monthlyReviewCurrency, monthlyReviewPdf, monthlyVehicleReport, previousReportMonth} from '@/lib/mail-monthly-report';
 import {vehicleReport} from '@/lib/vehicle-report';
 import {reportKinds} from '@/lib/report-analysis';
 import {latestExchangeRate} from '@/lib/exchange-rate-server';
 import {accountDisplayCurrency} from '@/lib/display-currency';
+import {emptySavings,savingsKey,savingsSchema} from '@/lib/finance-savings';
 import {currencyPreference,currencyPreferenceKey} from '@/lib/exchange-rate';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -333,7 +334,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
         let reviewed: unknown;
         try { reviewed = JSON.parse(fields); }
         catch { throw new svc.AppError(400, 'Datele confirmate nu sunt valide.'); }
-        return json(await confirmAutoDocument(uid, reviewed, {name:file.name,bytes:Buffer.from(await file.arrayBuffer())}),201);
+        return json(await confirmAutoDocument(uid, reviewed, {name:file.name,bytes:Buffer.from(await file.arrayBuffer())},data.get('proof')),201);
       }
       if (route === 'auto-assistant/scan' && method === 'POST') {
         await rate(uid, 'auto-assistant-scan-day', 6, 86400000);
@@ -511,6 +512,22 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       const anchor=[value.anchorDay||today,latest?localDate(latest.recordedAt,timezone):''].sort().at(-1)!;
       return json({...value,projection:dailyMileageProjection(car.odometer,value.dailyKm,anchor,today)});
     }
+    if (route === 'finance/savings' && (method === 'GET' || method === 'PUT')) {
+      if (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232 !== '1') throw new svc.AppError(404, 'Funcție indisponibilă.');
+      if (!await svc.premium(uid)) throw new svc.AppError(403, 'Premium necesar.');
+      const vehicleId=uuid.parse(new URL(req.url).searchParams.get('vehicleId'));
+      const vehicle=await svc.ownedVehicle(uid,vehicleId);
+      if (vehicle.archived) throw new svc.AppError(404, 'Mașina nu este activă.');
+      const key=savingsKey(uid,vehicleId);
+      if (method==='PUT') {
+        await rate(uid,'finance-savings',20);
+        const value=savingsSchema.parse(await body(req));
+        await db().insert(s.settings).values({key,value}).onConflictDoUpdate({target:s.settings.key,set:{value}});
+        return json(value);
+      }
+      const [row]=await db().select({value:s.settings.value}).from(s.settings).where(eq(s.settings.key,key));
+      return json(row ? savingsSchema.parse(row.value) : emptySavings);
+    }
     if (route === 'finance/category-budget' && (method === 'GET' || method === 'PUT')) {
       if (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 !== '1') throw new svc.AppError(404, 'Funcție indisponibilă.');
       if (!await svc.premium(uid)) throw new svc.AppError(403, 'Premium necesar.');
@@ -576,15 +593,13 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       const params = new URL(req.url).searchParams;
       const language = z.enum(['ro','en']).optional().parse(params.get('language') ?? undefined)
         ?? languageCookie(req.headers.get('cookie')) ?? await userLanguage(uid);
-      const currency = accountDisplayCurrency(language, z.enum(['RON','EUR']).optional().parse(params.get('currency') ?? undefined)
-        ?? await readCurrencyPreference(uid));
+      const options = await monthlyReviewCurrency(uid,language,z.enum(['RON','EUR']).optional().parse(params.get('currency') ?? undefined));
       const now = new Date();
       const timezone = (await svc.profile(uid)).timezone;
       const month = previousReportMonth(now, timezone);
-      const report = await monthlyVehicleReport(uid, month, language, now, {
-        currency, rate: currency === 'EUR' ? await latestExchangeRate() : null,
-      });
+      const report = await monthlyVehicleReport(uid, month, language, now, options);
       if (!report) throw new svc.AppError(404, 'Nu sunt date pentru raportul lunii trecute.');
+      if(process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1' && params.get('format')==='json') return json({month,report});
       const pdf = await monthlyReviewPdf(report, month, localDate(now, timezone), language);
       return new Response(pdf, { headers:{
         'Content-Type':'application/pdf',
