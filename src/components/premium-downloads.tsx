@@ -293,7 +293,7 @@ function AndroidReportsSummary({en,money,today,from,rows,selection,distance,onFi
       {[
         [Wallet,t('Cheltuieli','Expenses'),selection.known.length?money(selection.total):'—',onFinance],
         [Gauge,t('Distanță confirmată','Confirmed distance'),confirmed.length?km(confirmed.reduce((value,v)=>value+v,0)):'—',onMileage],
-        [Fuel,t('Consum mediu','Average fuel use'),fuelKm?liters(fuelLiters/fuelKm):'—',onFuel],
+        [Fuel,t('Consum mediu','Average fuel use'),fuelKm?liters(100*fuelLiters/fuelKm):'—',onFuel],
         [Wrench,t('Întreținere','Maintenance'),upkeep.length?money(upkeep.reduce((sum,row)=>sum+row.amountBani,0)):'—',onService],
       ].map(([Icon,title,value,action])=>{
         const Symbol=Icon as typeof Wallet;

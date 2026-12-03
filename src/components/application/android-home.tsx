@@ -39,7 +39,7 @@ export default function AndroidHome({ data, name, selectedVehicle, onSelectVehic
   const due=next?.status.remainingKm!=null?number(Math.abs(next.status.remainingKm))+' km '+(next.status.remainingKm<0?t('peste termen','overdue'):t('rămași','remaining')):next?.raw?date(next.raw):null;
   const specification=car?[car.year,car.fuel,car.capacity?number(car.capacity/1000,1)+' L':null].filter(Boolean).join(' · '):'';
   const openExpenses=()=>{if(car)onDrill('Cheltuieli',car.id,finance.entries.map(row=>row.id),t('Cheltuielile mașinii','Vehicle expenses'));};
-  return <div className="a21-home" data-workspace-ui>
+  return <div className="rg-signature-native-home a21-home" data-workspace-ui>
     <div className="a21-home-intro"><h1 id="workspace-page-title" tabIndex={-1}>{name.trim()?t('Bine ai revenit, ','Welcome back, ')+name.trim().split(/\s+/)[0]+'!':t('Bine ai revenit!','Welcome back!')}</h1>
       <p>{t('Totul despre vehiculul tău, într-un singur loc.','Everything about your vehicle in one place.')}</p>
     </div>

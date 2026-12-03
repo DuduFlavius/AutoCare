@@ -183,3 +183,14 @@
 }
 .a21-plot-marker-muted {width:7px;height:7px;border-width:1.5px}
 @media (max-width:365px) {.a21-chart-dates span:not(:first-child):not(:last-child) {display:none}}
+.a21-odometer > svg:last-child {width:100%;max-width:78px;max-height:52px}
+.a21-home .a21-primary-actions>button strong {font-size:clamp(.83rem,3.8vw,1.04rem);overflow-wrap:normal}
+.a21-home .a21-primary-actions>button small {font-size:.72rem}
+.a21-home .a21-primary-actions>button>svg {width:13px}
+.a21-home .a21-primary-actions .a21-tile-icon {width:32px;height:34px}
+.a21-home .a21-analytics-heading .a21-chart-link strong {font-size:.83rem}
+@media(max-width:900px) {
+  @layer autocare-workspace {
+    html body .app-shell.ac-workspace.ac-studio.ac-reference-theme[data-signature-android=true] .rg-app-header button.a21-header-avatar {color:#fff!important;-webkit-text-fill-color:currentColor!important}
+  }
+}

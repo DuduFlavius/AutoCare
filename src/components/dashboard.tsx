@@ -1775,7 +1775,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
             )}
             {tab === 'Setări' && (
               <div className="ws-settings-layout ac-settings-premium">
-              {androidApk&&<header className="a21-settings-cover">
+              {androidApk&&<header className="rg-signature-settings-cover a21-settings-cover">
                 <h2>{language==='en'?'Settings':'Setări'}</h2>
                 <p>{language==='en'?'Manage your account and app preferences.':'Gestionează contul, preferințele și aplicația.'}</p>
                 <button type="button" className="a21-settings-profile" onClick={()=>navigate('Cont')}>
