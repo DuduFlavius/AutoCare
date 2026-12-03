@@ -7,7 +7,8 @@
 .sig-fuel-primary svg,.sig-fuel-summary dt svg {flex:none}
 .sig-fuel-primary h3 {margin:0;font-size:.81rem;line-height:1.35}
 .sig-fuel-primary strong {display:block;margin-top:3px;font-size:clamp(1.25rem,3vw,1.8rem);line-height:1.15;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.sig-fuel-summary dl {margin:0;grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.sig-fuel-summary dl {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-self:stretch;gap:7px;margin:0;min-width:0}
+.sig-fuel-summary dl > div {padding:9px;min-width:0;background:var(--color-surface-muted);border-radius:8px}
 .sig-fuel-summary dl > div svg {color:var(--color-primary-ink)}
 .sig-fuel-series {display:grid;gap:12px;min-width:0}
 .sig-distance-overview {display:grid;min-width:0;gap:10px;align-content:start}
@@ -38,6 +39,9 @@ html body .ac-help-library .ac-help-hero h2 {margin:0;color:var(--color-text)!im
 .sig-vault-heading h2 {margin:0}
 .sig-vault-heading > span {color:var(--color-muted);font-size:.8rem}
 .sig-vault-files {display:flex;flex-wrap:wrap;gap:5px;min-width:0}
+.ac-signature-maintenance {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0;max-width:1280px;margin-inline:auto}
+.ac-signature-maintenance .ac-service-plan > *, .ac-signature-maintenance .ac-service-layout > * {grid-column:auto;grid-row:auto}
+.ac-signature-maintenance .rg-m-next-service {min-width:0;width:100%;text-align:start}
 .sig-service-plan-header {display:flex;align-items:center;justify-content:space-between;gap:8px}
 .sig-service-plan-header strong {border-radius:8px;padding:3px 10px;background:var(--color-primary-soft);color:var(--color-primary-ink)}
 .sig-calendar .rg-month > header h2 {margin:0;font-size:1.1rem}

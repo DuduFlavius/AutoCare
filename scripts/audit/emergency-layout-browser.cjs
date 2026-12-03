@@ -146,6 +146,25 @@ async function run() {
             assert.match(await fuel.getByRole('table').innerText(),/40 L/);
           }
         }
+        if(name==='maintenance' && !phase.startsWith('before')) {
+          const layout=main.locator('.ac-service-layout');
+          const boxes=await layout.evaluate(el=>{
+            const outer=el.getBoundingClientRect();
+            const parent=el.parentElement.getBoundingClientRect();
+            const plan=el.querySelector('.ac-service-plan').getBoundingClientRect();
+            const timeline=el.querySelector('.ac-maintenance-timeline').getBoundingClientRect();
+            return {outer:outer.width,parent:parent.width,plan:plan.width,timeline:timeline.width,
+              overlaps:plan.right>timeline.left+1&&plan.bottom>timeline.top+1&&plan.top<timeline.bottom-1};
+          });
+          assert.ok(boxes.outer>=boxes.parent-1 && boxes.plan>=210 && boxes.timeline>=210 && !boxes.overlaps,JSON.stringify(boxes));
+          await layout.getByRole('button',{name:/Schimb ulei și filtre/}).first().click();
+          const editor=page.getByRole('dialog',{name:'Editează intervenția'});
+          await editor.waitFor();
+          if(evidence)await page.screenshot({path:path.join(evidence,`${phase}-service-editor-${profile.name}.png`),scale:'css'});
+          await editor.getByRole('button',{name:'Anulează',exact:true}).click();
+          await editor.waitFor({state:'hidden'});
+          await page.evaluate(()=>window.scrollTo(0,0));
+        }
         if(name==='mileage' && !phase.startsWith('before')) {
           const mileage = main.locator('.rg-mileage-analysis');
           const figure = mileage.getByRole('figure');

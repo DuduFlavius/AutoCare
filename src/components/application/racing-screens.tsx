@@ -26,7 +26,7 @@ export function RacingMaintenance({data,vehicleId,onVehicle,onOpen,onCreate,toda
    {row.amountKnown&&<span>{money(row.amountBani)}</span>}
    <ChevronRight size={17} aria-hidden="true"/>
  </button>;
- return <section className="rg-maintenance-mobile ac-signature-maintenance">
+ return <section className="ac-signature-maintenance">
    <div className="ac-service-tools">
      <FilterSelect aria-label={en?'Vehicle':'Vehicul'} value={selected?.id||''} onChange={event=>onVehicle(event.target.value)}>{cars.map(car=><option key={car.id} value={car.id}>{car.brand} {car.model} · {car.plate}</option>)}</FilterSelect>
      <button type="button" className="primary" onClick={onCreate}><Plus size={18}/>{en?'Add maintenance':'Adaugă intervenție'}</button>
