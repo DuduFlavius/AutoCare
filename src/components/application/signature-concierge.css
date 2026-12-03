@@ -113,3 +113,41 @@ html body .ac-signature-intelligence .ac-ai-heading :is(h3,button,svg){color:var
 }
 html body #autocare-support#autocare-support.ac-support-center .sc-topic-strip{order:1!important;flex:none!important;padding:4px 12px}
 .sc-topic-strip .sc-topic-trigger{padding:6px 12px;border-radius:12px;background:var(--color-primary-soft);color:var(--color-text)}
+@layer autocare-workspace {
+ @media(min-width:901px){
+  html body .app-shell.ac-workspace.ac-studio .sc-signature #autocare-support#autocare-support.ac-support-center.support-team{
+   height:max(470px,var(--support-height,660px))!important
+  }
+  html body .app-shell.ac-workspace.ac-studio .sc-signature #autocare-support#autocare-support.ac-support-center.support-team .support-sidebar{
+   overflow:auto!important;overscroll-behavior:contain
+  }
+  html body .app-shell.ac-workspace.ac-studio .sc-signature #autocare-support#autocare-support.ac-support-center.support-team .support-thread-list{
+   flex:1 0 120px!important;min-height:120px!important
+  }
+ }
+}
+@media(prefers-color-scheme:dark){
+ .sc-signature,.ac-signature-intelligence,.sc-topic-dialog{
+  color-scheme:dark;
+  --color-surface:#23282f;
+  --color-surface-muted:#1c2026;
+  --color-bg:#191d22;
+  --color-text:#edf1f5;
+  --color-muted:#abb8c4;
+  --color-border:#414d59;
+  --color-primary:#7ab8cd;
+  --color-primary-soft:#294858;
+  --color-primary-ink:#b8dce8;
+ }
+ html body .sc-signature .support-messages,
+ html body .ac-signature-intelligence :is(.ac-ai-chat,.ac-ai-context,.ac-ai-message-scroll,.ac-ai-footer,.ac-ai-history-panel){
+  background:var(--color-bg)!important;color:var(--color-text)!important
+ }
+ html body .sc-signature #autocare-support#autocare-support.ac-support-center .support-message.is-received,
+ html body .ac-signature-intelligence .ac-ai-answer{
+  background:var(--color-surface)!important;color:var(--color-text)!important
+ }
+ html body .sc-signature #autocare-support#autocare-support.ac-support-center .support-message.is-received :is(p,strong,time,a){
+  color:var(--color-text)!important
+ }
+}
