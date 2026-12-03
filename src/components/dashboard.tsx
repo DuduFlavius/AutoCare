@@ -48,6 +48,7 @@ import SiteLanguage from './site-language';
 import ApplicationHome from './application/home';
 import {RacingMenu,RacingMaintenance,RacingCalendar} from './application/racing-screens';
 import {RacingSupport} from './application/racing-support';
+import HelpCenter from './application/help-center';
 import { AutoAiWorkspace } from './application/auto-ai-workspace';
 import ApplicationHeader from './application/header';
 import MobileNavigation from './application/mobile-navigation';
@@ -70,6 +71,7 @@ import { SignatureDialog } from './signature-form';
 import RecordEditor from './record-editor';
 import './targeted-green-ui-fixes.css';
 import './application/reference-board.css';
+import './application/signature-shell.css';
 import './application/home-chat-polish.css';
 import ServiceMileage from './service-mileage';
 import {parseServiceDetails} from '@/lib/service-details';
@@ -1060,8 +1062,8 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
       </aside>
       {data&&!previewData&&<NativeTripSync ownerId={data.profile.userId} vehicles={data.vehicles.filter(v=>!v.archived)} onUpdated={refresh} onReview={()=>navigate('Plan întreținere')} english={language==='en'}/>}
       <SiteLanguage language={language} />
-      <ApplicationHeader onMenu={()=>setRacingMenu(true)} onHome={()=>void navigate('Dashboard')} reference onLanguage={changeLanguage} title={tab === 'Dashboard' ? (language==='en'?'Home':'Acasă') : (tab==='Feedback utilizatori'?(language==='en'?'User feedback':'Feedback utilizatori'):(workspaceSections.find(s=>s.id===tab)?.[language] ?? tab))} name={name} unread={data?.notifications.filter(n=>!n.readAt).length ?? 0} premium={!!data?.premium} onSearch={()=>setLauncherOpen(true)} onNotifications={()=>navigate('Notificări')} onAccount={()=>navigate('Cont')} onPremium={()=>navigate('Premium')} onSignOut={()=>void signOut()} signingOut={signingOut} preview={!!previewData}/>
-      <MobileNavigation tab={tab} navigate={navigate} path={previewData?'/previzualizare':'/cont'} onAdd={()=>setLauncherOpen(true)}/>
+      <ApplicationHeader onMenu={()=>setRacingMenu(true)} onHelp={()=>void navigate('Centru de ajutor')} onHome={()=>void navigate('Dashboard')} reference onLanguage={changeLanguage} title={tab === 'Dashboard' ? (language==='en'?'Home':'Acasă') : (tab==='Feedback utilizatori'?(language==='en'?'User feedback':'Feedback utilizatori'):(workspaceSections.find(s=>s.id===tab)?.[language] ?? tab))} name={name} unread={data?.notifications.filter(n=>!n.readAt).length ?? 0} premium={!!data?.premium} onSearch={()=>setLauncherOpen(true)} onNotifications={()=>navigate('Notificări')} onAccount={()=>navigate('Cont')} onPremium={()=>navigate('Premium')} onSignOut={()=>void signOut()} signingOut={signingOut} preview={!!previewData}/>
+      <MobileNavigation smartDrive={androidApk&&smartDriveEnabled} onMenu={()=>setRacingMenu(true)} tab={tab} navigate={navigate} path={previewData?'/previzualizare':'/cont'} onAdd={()=>setLauncherOpen(true)}/>
       <main id="workspace-main" tabIndex={-1} aria-busy={busy||!data}
         className={
           'main workspace-' +
@@ -1110,7 +1112,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
           </div>
         ) : (
           <>
-            {!['Feedback','Feedback utilizatori','Dashboard','Cont','AutoCare AI'].includes(tab) && <WorkspaceModuleHeader tab={tab} language={language}>
+            {!['Feedback','Feedback utilizatori','Dashboard','Cont','AutoCare AI','Centru de ajutor'].includes(tab) && <WorkspaceModuleHeader tab={tab} language={language}>
               {emptyModule ? null : ['Cheltuieli'].includes(tab) ? (
                 <button
                   className="primary"
@@ -1141,6 +1143,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
             </WorkspaceModuleHeader>}
             {!['Feedback','Feedback utilizatori'].includes(tab)&&<div className="rg-feedback-slot"><FeedbackNotice admin={['admin','superadmin','founder'].includes(data.profile.role)} preview={!!previewData} onOpen={()=>navigate(['admin','superadmin','founder'].includes(data.profile.role)?'Feedback utilizatori':'Feedback')}/></div>}
             {exchangeNote && ['Cheltuieli','Întreținere','Rapoarte','Documente','Garaj','Premium','Istoric auto','Setări'].includes(tab) && <p className="small muted">{exchangeNote}</p>}
+            {tab==='Centru de ajutor'&&<HelpCenter onSupport={()=>void navigate('Centru de suport')} onFeedback={()=>void navigate('Feedback')}/>}
             {tab==='Feedback'&&<FeedbackWorkspace onExit={()=>navigate('Cont','push',null,true)} onSupport={()=>navigate('Centru de suport','push',null,true)} preview={!!previewData} onDirty={setRecordDirty} onSaving={setRecordSaving}/>}
             {tab==='Feedback utilizatori'&&(['admin','superadmin','founder'].includes(data.profile.role)?<FeedbackWorkspace admin onExit={()=>navigate('Cont','push',null,true)} preview={!!previewData} onDirty={setRecordDirty} onSaving={setRecordSaving}/>:<p role="alert">{language==='en'?'Administrator access required.':'Acces rezervat administratorilor.'}</p>)}
             <FeedbackInvitation enabled={tab==='Dashboard'&&!busy&&!modal&&!recordDirty&&!recordSaving} userId={data.profile.userId} preview={!!previewData} onOpen={()=>navigate('Feedback')}/>
@@ -1746,7 +1749,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
               </div>
             )}
             {tab === 'Centru de suport' && (
-              <RacingSupport initialThread={initialThread} accountId={accountId} role={data.profile.role} preview={!!previewData} onFeedback={()=>navigate('Feedback')} onBack={()=>void navigate('Dashboard')} />
+              <RacingSupport initialThread={initialThread} accountId={accountId} role={data.profile.role} preview={!!previewData} onHelp={()=>void navigate('Centru de ajutor')} onFeedback={()=>navigate('Feedback')} onBack={()=>void navigate('Dashboard')} />
             )}
             {tab==='Abonament'&&<><PlayBillingPanel onUpdated={()=>refresh(true)}/><SubscriptionPage data={data} language={language} busy={busy} invoices={invoices} portal={()=>void act(async()=>{if(hasPlayBilling())throw new Error('Gestionează abonamentul din Google Play.');if(previewData)throw new Error('Disponibil în contul autentificat.');const out=await api('billing/portal','POST');window.location.assign(out.url);},'')} checkout={startCheckout}/></>}
             {tab==='Rapoarte'&&(data.premium?<PremiumDownloads data={data} language={language} currency={currency} rate={currentRate} preview={!!previewData} navigate={navigate}/>:<section className="card studio-report-intro"><Download size={32}/><h2>{language==='en'?'Reports, ready when you need them.':'Rapoartele tale, gata când ai nevoie.'}</h2><p>{language==='en'?'PDF and CSV reports are included with Premium. Your personal data export remains free in account settings.':'Rapoartele PDF și CSV sunt incluse cu Premium. Exportul datelor personale rămâne gratuit în setările contului.'}</p><button className="primary" onClick={()=>navigate('Premium')}>{language==='en'?'Compare plans':'Compară planurile'}</button></section>)}
@@ -1904,6 +1907,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                   <p className="small muted">
                     Toate mesajele și răspunsurile echipei, în aceeași conversație privată.
                   </p>
+                  <button type="button" onClick={() => navigate('Centru de ajutor')}>{language==='en'?'Help Center':'Centrul de ajutor'}</button>
                   <button className="primary" onClick={() => navigate('Centru de suport')}>
                     Deschide centrul de suport <ArrowUpRight size={15} />
                   </button>

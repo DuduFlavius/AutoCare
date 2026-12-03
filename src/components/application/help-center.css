@@ -1,0 +1,33 @@
+.ac-help-library {display:grid;gap:14px;max-width:1120px;margin-inline:auto;min-width:0}
+.ac-help-hero {display:grid;gap:13px;border-radius:16px;background:var(--brand-petrol-dark);color:#fff;padding:22px}
+.ac-help-hero h1 {margin:0;color:#fff;font-size:clamp(24px,4vw,36px);line-height:1.15;letter-spacing:-.03em}
+.ac-help-search {display:flex;align-items:center;gap:8px;min-width:0;min-height:48px;color:var(--color-text);background:var(--color-surface);border:1px solid var(--color-border);border-radius:11px;padding-inline:12px}
+.ac-help-search svg {flex:none}
+.ac-help-search input[type=search] {flex:1;min-width:0;width:100%;margin:0;border:0;box-shadow:none;background:transparent;min-height:48px;padding:4px 0}
+.ac-help-search>button {display:grid;place-items:center;min-height:48px;min-width:48px;border:0;background:transparent}
+.ac-help-categories,.ac-help-results,.ac-help-contact {min-width:0;border:1px solid var(--color-border);border-radius:14px;background:var(--color-surface);padding:0 16px}
+.ac-help-library summary {display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;min-height:48px;list-style:none;padding-block:9px}
+.ac-help-library summary::-webkit-details-marker {display:none}
+.ac-help-library summary>svg {flex:none}
+.ac-help-library details[open]>summary>svg {rotate:180deg}
+.ac-help-categories>summary {font-weight:650}
+.ac-help-categories>div {display:flex;flex-wrap:wrap;gap:6px;padding:3px 0 12px}
+.ac-help-library button {min-height:48px}
+.ac-help-categories button[aria-pressed=true] {background:var(--color-primary-soft);color:var(--color-primary-ink);border-color:var(--color-primary)}
+.ac-help-layout {display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:start;gap:14px}
+.ac-help-results,.ac-help-contact {padding-block:14px}
+.ac-help-layout h2 {margin:0 0 8px;font-size:1.14rem}
+.ac-help-results details {border-bottom:1px solid var(--color-border)}
+.ac-help-results details:last-child {border-bottom:0}
+.ac-help-results summary strong,.ac-help-results summary small {display:block}
+.ac-help-results summary small,.ac-help-results details p {color:var(--color-muted)}
+.ac-help-results details p {margin:0 0 14px;max-width:65ch;line-height:1.6}
+.ac-help-results details {scroll-margin-block:72px 92px}
+.ac-help-contact {display:grid;gap:7px}
+.ac-help-contact button {display:flex;align-items:center;gap:8px;text-align:start}
+.ac-help-contact svg {flex:none}
+@media(max-width:900px){
+ .ac-help-library {gap:10px;margin-bottom:12px}
+ .ac-help-layout {grid-template-columns:minmax(0,1fr);gap:10px}
+ .ac-help-hero {padding:15px}
+}

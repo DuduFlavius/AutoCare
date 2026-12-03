@@ -1,27 +1,27 @@
-/* Reference-board surfaces share an evergreen frame and compact white cards. */
+/* Reference-board surfaces share an petrol frame and compact white cards. */
 html body .app-shell.ac-reference-theme {
-  --board-forest: #062922;
-  --board-deep: #081d1a;
-  --board-green: #087354;
-  --board-mint: #dcefe7;
+  --board-forest: #03343e;
+  --board-deep: #0b3141;
+  --board-green: #005365;
+  --board-mint: #dceef1;
   --workspace-canvas: var(--color-bg);
   --color-button: var(--board-green);
 }
 .ac-reference-theme :is(.rg-ai-page,.sc-signature,.rg-garage-page) {
-  --color-primary-ink: #087052;
+  --color-primary-ink: #075365;
   --color-primary-soft: var(--board-mint);
 }
 html body .ac-workspace.ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-sidebar.sidebar {
-  background: linear-gradient(160deg,#103c32,var(--board-deep) 68%) !important;
+  background: linear-gradient(160deg,#123c4e,var(--board-deep) 68%) !important;
 }
 html body .ac-workspace.ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-sidebar .ws-navigation a[aria-current=page] {
-  background: #0a624a !important;
-  border-color: #3a8b72 !important;
+  background: #075365 !important;
+  border-color: #396b7c !important;
   box-shadow: none !important;
 }
 html body .ac-workspace.ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-sidebar .ws-navigation a[aria-current=page] :is(svg,span) {color:white !important}
 html body .ac-workspace.ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-sidebar .rg-membership {
-  background: #14483b !important;
+  background: #194758 !important;
 }
 html body .app-shell.ac-reference-theme[data-workspace-section=Dashboard] {
   --color-button: var(--brand-petrol);
@@ -74,23 +74,23 @@ html body .rg-signature-plot[data-compact] .rg-signature-chart-slider:not(:focus
 }
 
 .ac-reference-theme .rg-ai-page {
-  --ai-accent: #087052;
-  --ai-selection: #dcefe7;
+  --ai-accent: #075365;
+  --ai-selection: #dceef1;
 }
 html body .ac-reference-theme .rg-ai-page .ac-ai-heading {
-  background:var(--board-deep);color:#f3fff9;border-bottom:0;border-radius:0
+  background:var(--board-deep);color:#f1fbff;border-bottom:0;border-radius:0
 }
-html body .ac-reference-theme .rg-ai-page .ac-ai-heading :is(h3,h3 span,.ac-ai-online) {color:#f3fff9}
+html body .ac-reference-theme .rg-ai-page .ac-ai-heading :is(h3,h3 span,.ac-ai-online) {color:#f1fbff}
 html body .ac-reference-theme .rg-ai-page .ac-ai-heading :is(.ac-ai-back,.ac-ai-header-actions>button,.ac-ai-brand-icon,.ac-ai-actions-menu>summary) {
-  background:#164639;border-color:#416e60;color:#effff6;box-shadow:none
+  background:#194758;border-color:#456d7b;color:#eefaff;box-shadow:none
 }
 html body .ac-reference-theme .rg-ai-page .ac-ai-user-row>div {
-  background:#07543f;border-color:#07543f;color:white;border-radius:14px 14px 3px 14px
+  background:#005365;border-color:#005365;color:white;border-radius:14px 14px 3px 14px
 }
 html body .ac-reference-theme .rg-ai-page .ac-ai-user-row :is(.ac-ai-question,time,small) {color:white}
 .ac-reference-theme .rg-ai-page .ac-ai-answer {border-radius:3px 14px 14px 14px}
 .ac-reference-theme .rg-ai-page .ac-ai-composer {border-radius:14px}
-.ac-reference-theme .rg-ai-page .ac-ai-composer .ac-ai-send:not(:disabled) {background:#087354;color:white;border-radius:50%}
+.ac-reference-theme .rg-ai-page .ac-ai-composer .ac-ai-send:not(:disabled) {background:#005365;color:white;border-radius:50%}
 
 .sc-board-mobile {display:none}
 .ac-reference-theme .sc-board-overview {margin:0;min-width:0}
@@ -102,24 +102,24 @@ html body .ac-reference-theme .rg-ai-page .ac-ai-user-row :is(.ac-ai-question,ti
 .ac-reference-theme .sc-board-overview[open] .sc-hero {margin-top:8px}
 .ac-reference-theme .sc-board-overview:has(.sc-hero[data-staff=true])>summary {display:none}
 html body .ac-reference-theme .sc-signature .sc-navigation button[aria-pressed=true] {
-  background:#dcefe7!important;color:#08573e!important;border-color:#a6cbbb!important
+  background:#dceef1!important;color:#075365!important;border-color:#a6c9d4!important
 }
 @layer autocare-workspace {
   html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-messages .support-message.is-own {
-    background:#d1ede2!important;border-color:#a9d2c1!important;color:#123629!important;
+    background:#dceef1!important;border-color:#a9ccd5!important;color:#12313c!important;
     border-radius:14px 14px 3px 14px!important;
   }
   html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-messages .support-message.is-own :is(p,strong,time,small,a,.support-rank) {
-    color:#123629!important;
+    color:#12313c!important;
   }
   html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-composer button.primary:not(:disabled) {
-    background:#087354!important;color:white!important;border-radius:50%!important;
+    background:#005365!important;color:white!important;border-radius:50%!important;
   }
 }
 
-.ac-reference-theme :is(.rg-calendar,.rg-maintenance-mobile,.rg-document-screen,.rg-mileage-analysis) {--color-primary-ink:#087052;--color-primary-soft:#dcefe7}
+.ac-reference-theme :is(.rg-calendar,.rg-maintenance-mobile,.rg-document-screen,.rg-mileage-analysis) {--color-primary-ink:#075365;--color-primary-soft:#dceef1}
 .ac-reference-theme :is(.rg-garage-vehicle,.rg-vault-document,.ac-finance-card,.rg-mileage-odometer) {border-radius:12px}
-.ac-reference-theme .rg-signature-plot {--plot-ink:#16845c}
+.ac-reference-theme .rg-signature-plot {--plot-ink:#087b8d}
 .ac-reference-theme :is(.rg-mileage-tabs,.rg-mileage-interval,.ac-finance-toggle,.rg-vault-category-tabs) button:is([aria-pressed=true],[aria-current=true]){
   background:var(--board-green);border-color:var(--board-green);color:white
 }
@@ -130,48 +130,39 @@ html body .ac-reference-theme .sc-signature .sc-navigation button[aria-pressed=t
 .rg-board-garage-filters>summary {min-height:44px;width:fit-content;padding:10px 12px;cursor:pointer;background:var(--color-surface);border:1px solid var(--color-border);border-radius:8px;font-weight:650}
 .rg-board-garage-filters[open]>.rg-garage-refinements {margin-top:8px}
 html body .ac-reference-theme .rg-smartdrive-map[data-guiding=true] .rg-guidance-turn {
-  background:#092b26;color:#f4fff8;border:1px solid #396055;border-radius:16px;
+  background:#10475b;color:#f1fbff;border:1px solid #446473;border-radius:16px;
 }
 html body .ac-reference-theme .rg-smartdrive-map[data-guiding=true] .sd-route-strip {
-  background:#0b211f;color:#f1fff8;border:1px solid #42645c;border-radius:16px;
+  background:#102b38;color:#eefaff;border:1px solid #456673;border-radius:16px;
 }
-html body .ac-reference-theme .rg-smartdrive-map[data-guiding=true] .sd-route-strip :is(strong,span) {color:#f1fff8}
+html body .ac-reference-theme .rg-smartdrive-map[data-guiding=true] .sd-route-strip :is(strong,span) {color:#eefaff}
 html body .ac-reference-theme .rg-smartdrive-map[data-guiding=true] .sd-route-strip>button {
-  color:#f1fff8;background:#163934;border-color:#42645c
+  color:#eefaff;background:#163b4b;border-color:#456673
 }
-.ac-reference-theme .rg-smartdrive-map[data-guiding=true] .rg-navigation-audio {background:#0b211f;color:#f1fff8}
+.ac-reference-theme .rg-smartdrive-map[data-guiding=true] .rg-navigation-audio {background:#102b38;color:#eefaff}
 html body .ac-reference-theme .sd-live-cockpit[data-native-fullscreen=true] .sd-android-title{
-  border:0;background:#0b211f;color:#f1fff8
+  border:0;background:#102b38;color:#eefaff
 }
 
 @media(max-width:900px) {
   html body .ac-workspace.ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-app-header {background:var(--board-deep)!important}
-  .ac-reference-theme .rg-mobile-back {display:grid;place-items:center;min-width:40px;min-height:44px;padding:0;border:0;background:transparent;color:#f4fff8}
-  .ac-reference-theme .rg-mobile-back:focus-visible {outline-color:#a6e4cc}
-  .ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-app-header .rg-m-brand>svg {color:#b4edda!important}
+  .ac-reference-theme .rg-mobile-back {display:grid;place-items:center;min-width:40px;min-height:44px;padding:0;border:0;background:transparent;color:#f1fbff}
+  .ac-reference-theme .rg-mobile-back:focus-visible {outline-color:#a6e4ee}
+  .ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-app-header .rg-m-brand>svg {color:#b4e5ed!important}
   html body .ac-workspace.ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-app-header .rg-mobile-controls>button {
-    background:#123d32;color:#f4fff8;border-color:#365b51;
+    background:#143e4e;color:#f1fbff;border-color:#395c6a;
   }
-  html body .ac-workspace.ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-mobile-dock>a.active {color:#087052!important}
+  html body .ac-workspace.ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-mobile-dock>a.active {color:#075365!important}
   html body .ac-workspace.ac-reference-theme:not([data-workspace-section=Dashboard]) .rg-mobile-dock>button.rg-dock-add svg {
-    background:#087354!important;border-color:#f5fbf7!important;
+    background:#005365!important;border-color:#f4fafc!important;
   }
 
-  .ac-reference-theme .rg-home-reference[data-populated=true] {
-    background:linear-gradient(180deg,var(--brand-petrol-dark),var(--brand-petrol) 188px,transparent 380px);
-    border-radius:14px;
-  }
-  .ac-reference-theme .rg-home-reference .rg-home-welcome {padding:4px 0 0}
-  .ac-reference-theme .rg-home-reference[data-populated=true] .rg-home-welcome {
-    padding:13px 10px 0;background:var(--brand-petrol-dark);border-radius:14px 14px 0 0;
-  }
-  .ac-reference-theme .rg-home-reference[data-populated=true] .rg-home-welcome :is(h1,p) {color:var(--color-on-primary)}
   .ac-reference-theme .rg-home-reference[data-populated=true] .rg-home-vehicle {margin-inline:8px}
   .ac-reference-theme .rg-home-snapshot>button {min-height:80px;padding:10px}
   .ac-reference-theme .rg-home-insights .rg-signature-chart-drawing {height:156px}
-  .ac-reference-theme[data-workspace-section=Garaj] {--workspace-canvas:linear-gradient(180deg,#0b352c 0,#0b352c 172px,var(--color-bg) 390px)}
-  .ac-reference-theme[data-workspace-section=Garaj] .rg-garage-bar {background:#0b352c;padding:12px;border-radius:12px}
-  .ac-reference-theme[data-workspace-section=Garaj] .rg-garage-bar :is(h2,p) {color:#f1fff6}
+
+  .ac-reference-theme[data-workspace-section=Garaj] .rg-garage-bar {background:var(--color-surface);padding:12px;border-radius:12px}
+  .ac-reference-theme[data-workspace-section=Garaj] .rg-garage-bar h2 {color:var(--color-text)}
   .ac-reference-theme .rg-garage-identity {padding:10px;border-radius:9px}
   .ac-reference-theme .rg-garage-identity h3 {line-height:1.15}
   .ac-reference-theme .rg-garage-add .primary {background:var(--board-green);color:white}
@@ -184,15 +175,15 @@ html body .ac-reference-theme .sd-live-cockpit[data-native-fullscreen=true] .sd-
   .ac-reference-theme .rg-vault-document {gap:7px;padding:11px 12px}
   .ac-reference-theme .rg-vault-document dl {gap:6px}
   .ac-reference-theme .rg-vault-document>footer {padding-top:7px}
-  .ac-reference-theme .rg-vault-type {height:36px;width:34px;background:#dcefe7;color:#087052}
+  .ac-reference-theme .rg-vault-type {height:36px;width:34px;background:#dceef1;color:#075365}
   .ac-reference-theme .rg-vault-document .rg-vault-days {padding:5px 8px}
   .ac-reference-theme .sc-board-mobile {
     display:flex;align-items:center;gap:8px;min-height:48px;padding:0 6px;
-    background:var(--board-deep);color:#effbf5;border-radius:12px 12px 0 0;
+    background:var(--board-deep);color:#effaff;border-radius:12px 12px 0 0;
   }
-  .ac-reference-theme .sc-board-mobile strong {flex:1;color:#effbf5!important}
+  .ac-reference-theme .sc-board-mobile strong {flex:1;color:#effaff!important}
   .ac-reference-theme .sc-board-mobile>button {
-    display:grid;place-items:center;min-width:42px;min-height:44px;background:transparent!important;color:#effbf5!important;border:0!important;padding:0;
+    display:grid;place-items:center;min-width:42px;min-height:44px;background:transparent!important;color:#effaff!important;border:0!important;padding:0;
   }
   .ac-reference-theme .sc-signature[data-customer] {gap:6px}
   .ac-reference-theme .sc-signature[data-customer]:not([data-menu-open]) > :is(.sc-board-overview,.sc-navigation) {display:none}
@@ -209,9 +200,9 @@ html body .ac-reference-theme .sd-live-cockpit[data-native-fullscreen=true] .sd-
     html body .app-shell.ac-workspace.ac-studio.ac-reference-theme[data-workspace-section=Dashboard] main.main#workspace-main {
       padding-top:calc(76px + env(safe-area-inset-top,0px))!important;
     }
-    html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .sc-board-mobile strong {color:#effbf5!important}
+    html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .sc-board-mobile strong {color:#effaff!important}
     html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .sc-board-mobile>button {
-      background:transparent!important;color:#effbf5!important;border:0!important
+      background:transparent!important;color:#effaff!important;border:0!important
     }
   }
 }

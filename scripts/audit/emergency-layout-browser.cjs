@@ -42,7 +42,7 @@ async function run() {
     ['Întreținere','maintenance'], ['Calendar','calendar'], ['Kilometraj','mileage'],
     ['Cheltuieli','expenses'], ['Rapoarte','reports'], ['Rapoarte','fuel'],
     ['Istoric auto','history'], ['Plan întreținere','smartdrive'], ['AutoCare AI','ai'],
-    ['Centru de suport','support'], ['Notificări','notifications'], ['Abonament','subscription'],
+    ['Centru de suport','support'], ['Centru de ajutor','help'], ['Notificări','notifications'], ['Abonament','subscription'],
     ['Cont','account'], ['Setări','settings'], ['RCA & Rovinietă','renewals'],
   ];
   const profiles = [
@@ -153,8 +153,8 @@ async function run() {
           console.log(JSON.stringify({profile:profile.name,dashboard:metrics}));
           assert.equal(metrics.grid.split(' ').length,1);
           assert.equal(metrics.smartDrive,'auto');
-          assert.equal(metrics.metricCount,4);
-          assert.equal(metrics.metricRow,metrics.width>=820?4:metrics.width<=265?1:2);
+          assert.equal(metrics.metricCount,3);
+          assert.equal(metrics.metricRow,metrics.width<300?1:3);
           assert.equal(metrics.collisions,0,'Dashboard status and labels collide');
           assert.equal(metrics.clipped,false,'Dashboard cards extend outside their grid');
           assert.equal(metrics.ordered,true,'Dashboard groups share the same row');

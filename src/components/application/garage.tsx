@@ -133,13 +133,15 @@ export function ApplicationGarage({
                   <div><dt><CalendarDays size={14} />{deadline?.overdue ? t('Scadență depășită', 'Overdue deadline') : t('Următoarea scadență', 'Next deadline')}</dt><dd data-status={deadline?.overdue ? 'overdue' : undefined}>{deadlineText}</dd>{(deadline || maintenance?.service.nextKm != null) && <small data-user-content>{deadline?.title ?? maintenance?.service.title}</small>}</div>
                   <div><dt><Wrench size={14} />{t('Mentenanță', 'Maintenance')}</dt><dd data-status={maintenance?.status.state}>{maintenanceLabels[maintenance?.status.state ?? 'unscheduled'] ?? maintenanceLabels.unscheduled}</dd></div>
                 </dl>
-                <div className="rg-garage-document-strip">{['ITP','RCA','Rovinietă'].map(kind=>{const doc=(records.get(vehicle.id)??[]).find(r=>r.kind==='document'&&r.category===kind);return <button type="button" key={kind} onClick={()=>onDocuments(vehicle.id)}><FileText size={13}/><span>{kind==='Rovinietă'?t('Rovinietă','Vignette'):kind}</span><small>{!doc?t('Lipsește','Missing'):doc.status.days==null?'—':doc.status.days<0?t('Expirat','Expired'):doc.status.days+' '+t('zile','days')}</small></button>})}</div>
                 <div className="rg-garage-actions">
                   <button type="button" className="primary" onClick={() => onDetails(vehicle.id)}>{t('Vezi detalii', 'View details')} <ArrowUpRight size={15} /></button>
                   <button type="button" disabled={busy || vehicle.archived} onClick={() => onEdit(vehicle)}><Pencil size={15} />{t('Editează', 'Edit')}</button>
                   <button type="button" onClick={() => onDocuments(vehicle.id)}><FileText size={15} />{t('Documente', 'Documents')}</button>
-                  {!vehicle.archived && <button type="button" className="rg-garage-archive" disabled={busy} onClick={() => onArchive(vehicle)}><Archive size={15} />{t('Arhivează', 'Archive')}</button>}
+
                 </div>
+                <details className="ac-vehicle-tools">
+                  <summary>{t('Mai multe acțiuni','More actions')}</summary>
+                <div className="rg-garage-document-strip">{['ITP','RCA','Rovinietă'].map(kind=>{const doc=(records.get(vehicle.id)??[]).find(r=>r.kind==='document'&&r.category===kind);return <button type="button" key={kind} onClick={()=>onDocuments(vehicle.id)}><FileText size={13}/><span>{kind==='Rovinietă'?t('Rovinietă','Vignette'):kind}</span><small>{!doc?t('Lipsește','Missing'):doc.status.days==null?'—':doc.status.days<0?t('Expirat','Expired'):doc.status.days+' '+t('zile','days')}</small></button>})}</div>
                 {!vehicle.archived && (
                   <div className="rg-garage-secondary">
                     <button type="button" onClick={() => onAi(vehicle.id)}><Sparkles size={15} />{t('Analizează cu AI', 'Analyze with AI')}</button>
@@ -149,6 +151,8 @@ export function ApplicationGarage({
                     </button>
                   </div>
                 )}
+                  {!vehicle.archived && <button type="button" className="rg-garage-archive" disabled={busy} onClick={() => onArchive(vehicle)}><Archive size={15} />{t('Arhivează', 'Archive')}</button>}
+                </details>
               </article>
             );
           })}

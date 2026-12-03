@@ -1,26 +1,16 @@
 'use client';
-import { relevantResults } from '@/lib/relevant-search';
-
 import { useState } from 'react';
-import { ArrowLeft, MoreHorizontal, ArrowUpRight, BookOpen, Headphones, LifeBuoy, MessageCircle, MessageSquarePlus, Search } from 'lucide-react';
+import { ArrowLeft, MoreHorizontal, ArrowUpRight, BookOpen, Headphones, LifeBuoy, MessageCircle, MessageSquarePlus } from 'lucide-react';
 import { useApplicationLanguage } from '../application-locale';
 import SupportChat, { type Availability } from '../support-chat';
 import './reference-support.css';
 import './signature-support.css';
 
-const articles = [
-  ['Documente', 'Documents', 'Cum adaug un document?', 'How do I add a document?', 'Deschide Documente, selectează mașina și alege Adaugă document. Poți păstra PDF-ul sau fotografia originală.', 'Open Documents, select your vehicle and choose Add document. You can keep the original PDF or photo.'],
-  ['Garaj', 'Garage', 'Unde îmi editez vehiculul?', 'Where do I edit my vehicle?', 'Deschide Garaj și alege Editează pe vehiculul dorit.', 'Open Garage and choose Edit on the vehicle you want to update.'],
-  ['Rapoarte', 'Reports', 'Unde sunt rapoartele?', 'Where are my reports?', 'În Rapoarte selectezi perioada și vehiculul. Exporturile PDF și CSV sunt disponibile cu Premium.', 'In Reports, select a period and vehicle. PDF and CSV exports are available with Premium.'],
-  ['Notificări', 'Notifications', 'Cum aleg ce notificări primesc?', 'How do I choose my notifications?', 'Deschide Setări → Notificări și email și activează canalele și mementourile de care ai nevoie.', 'Open Settings → Notifications & email and select the channels and reminders you need.'],
-];
-
-export function RacingSupport({ role, accountId, preview, onFeedback, onBack, initialThread }: { role: string; accountId?: string; initialThread?:string; preview: boolean; onFeedback: () => void; onBack: () => void }) {
+export function RacingSupport({ role, accountId, preview, onFeedback, onHelp, onBack, initialThread }: { role: string; accountId?: string; initialThread?:string; preview: boolean; onFeedback: () => void; onHelp:()=>void; onBack: () => void }) {
   const language = useApplicationLanguage();
   const en = language === 'en';
   const t = (ro: string, english: string) => en ? english : ro;
-  const [tab, setTab] = useState<'chat' | 'requests' | 'faq'>('chat');
-  const [query, setQuery] = useState('');
+  const [tab, setTab] = useState<'chat' | 'requests'>('chat');
   const [menuOpen, setMenuOpen] = useState(false);
   const [newRequest, setNewRequest] = useState(0);
   const [availability, setAvailability] = useState<Availability>();
@@ -30,7 +20,6 @@ export function RacingSupport({ role, accountId, preview, onFeedback, onBack, in
     break: t('În pauză', 'On a break'), after_hours: t('În afara programului', 'Outside support hours'),
     maintenance: t('Mentenanță', 'Maintenance'),
   };
-  const visibleArticles = relevantResults(articles,query,article=>article);
 
   return <section className="ac-support-page ac-reference-support sc-signature" data-customer={!staff || undefined} data-menu-open={menuOpen || undefined}>
     <header className="sc-board-mobile">
@@ -61,22 +50,12 @@ export function RacingSupport({ role, accountId, preview, onFeedback, onBack, in
     <nav className="sc-navigation" id="sc-board-navigation" onClick={()=>setMenuOpen(false)} aria-label={t('Secțiuni suport', 'Support sections')}>
       <button type="button" aria-pressed={tab === 'chat'} onClick={() => {setTab('chat');if(!staff)setNewRequest(value=>value+1);}}><MessageSquarePlus size={17} />{staff ? t('Inbox echipă', 'Team inbox') : t('Trimite o solicitare', 'Send a request')}</button>
       {!staff && <button type="button" aria-pressed={tab === 'requests'} onClick={() => setTab('requests')}><MessageCircle size={17} />{t('Conversațiile mele', 'My conversations')}</button>}
-      <button type="button" aria-pressed={tab === 'faq'} onClick={() => setTab('faq')}><BookOpen size={17} />{t('Centrul de ajutor', 'Help center')}</button>
+      <button type="button" onClick={onHelp}><BookOpen size={17} />{t('Centrul de ajutor', 'Help center')}</button>
       <button type="button" onClick={onFeedback}><LifeBuoy size={17} />{t('Raportează o problemă sau trimite o idee', 'Report an issue or share an idea')}</button>
     </nav>
-    <div hidden={tab === 'faq'} className="ac-support-conversation">
+    <div className="ac-support-conversation">
       <SupportChat key={accountId} accountId={accountId} role={role} preview={preview} onFeedback={onFeedback}
         initialThread={initialThread} newRequest={newRequest} historyView={tab === 'requests'} onAvailability={setAvailability} onOpenConversation={() => setTab('chat')} />
     </div>
-    {tab === 'faq' && <div className="sc-help">
-      <label><Search size={19} aria-hidden="true" /><span className="sr-only">{t('Caută în centrul de ajutor', 'Search the help center')}</span>
-        <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t('Caută un răspuns…', 'Search for an answer…')} />
-      </label>
-      {visibleArticles.map(([roGroup, enGroup, question, enQuestion, answer, enAnswer]) => <details key={roGroup}>
-        <summary><small>{t(roGroup, enGroup)}</small>{t(question, enQuestion)}</summary>
-        <p>{t(answer, enAnswer)}</p>
-      </details>)}
-      {!visibleArticles.length && <p role="status">{t('Niciun articol găsit.', 'No matching articles.')}</p>}
-    </div>}
   </section>;
 }

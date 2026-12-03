@@ -21,6 +21,7 @@ test('Application navigation preserves every existing functional section, includ
     'Kilometraj',
     'Cheltuieli',
     'Centru de suport',
+    'Centru de ajutor',
     'Istoric auto',
     'Notificări',
     'Abonament',

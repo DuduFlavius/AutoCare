@@ -76,7 +76,7 @@ export function WorkspaceNavigation({
       data-workspace-ui
     >
       {[
-        {ro:'',en:'',ids:['Dashboard','Garaj','Documente','Întreținere','Cheltuieli','Kilometraj','Plan întreținere','Calendar','AutoCare AI','Centru de suport','Setări']},
+        {ro:'',en:'',ids:['Dashboard','Garaj','Documente','Întreținere','Cheltuieli','Kilometraj','Plan întreținere','Calendar','AutoCare AI','Centru de suport','Centru de ajutor','Setări']},
         {ro:'MAI MULTE',en:'MORE',ids:['RCA & Rovinietă','Rapoarte','Istoric auto','Notificări','Premium','Abonament','Cont']},
       ].map(group => {const Group=group.ro?'details':'div';return <Group className="ws-nav-group" key={group.en}>{group.ro&&<summary>{group[language]}</summary>}{group.ids.filter(id=>androidNavigation||id!=='Plan întreținere').map(id => {
         const section=workspaceSections.find(section=>section.id===id)!;

@@ -1,9 +1,9 @@
 html body .founder-signature {
-  --fc-bg: #f3f7f5; --fc-panel: #fff; --fc-sidebar: #eaf2ee; --fc-text: #162923; --fc-muted: #4a6158; --fc-border: #cadbd3;
+  --fc-bg: #f3f7f9; --fc-panel: #fff; --fc-sidebar: #eaf1f4; --fc-text: #172a34; --fc-muted: #496370; --fc-border: #cbdce4;
   background: var(--fc-bg); color: var(--fc-text);
   --color-bg: var(--fc-bg); --color-surface: var(--fc-panel); --surface-card: var(--fc-panel);
   --color-text: var(--fc-text); --color-muted: var(--fc-muted); --color-border: var(--fc-border);
-  --color-surface-muted: var(--fc-sidebar); --color-primary-soft: #dcefe7; --color-primary-ink: #087052;
+  --color-surface-muted: var(--fc-sidebar); --color-primary-soft: #dceef1; --color-primary-ink: #075365;
 }
 html body .founder-signature[data-appearance=dark] {
   --fc-bg: #161a20; --fc-panel: #202730; --fc-sidebar: #1c222a; --fc-text: #eef4f9; --fc-muted: #b1bfcc; --fc-border: #3d4b58;

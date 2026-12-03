@@ -2,10 +2,11 @@ export const mobileWorkspaceSections = [
   { id: 'Dashboard', ro: 'Acasă', en: 'Home' },
   { id: 'Garaj', ro: 'Garaj', en: 'Garage' },
   { id: 'Acțiuni', ro: 'Adaugă', en: 'Add' },
-  { id: 'Rapoarte', ro: 'Rapoarte', en: 'Reports' },
-  { id: 'Cont', ro: 'Cont', en: 'Account' },
+  { id: 'Plan întreținere', ro: 'Condu', en: 'Drive' },
+  { id: 'Mai multe', ro: 'Mai multe', en: 'More' },
 ] as const;
 export const workspaceSections = [
+  {id:'Centru de ajutor',ro:'Centrul de ajutor',en:'Help Center',group:'help',icon:'support'},
   {id:'Feedback',ro:'Trimite feedback',en:'Send feedback',group:'help',icon:'support'},
   { id: 'Cont', ro: 'Cont', en: 'Account', group: 'account', icon: 'settings' },
   { id: 'Dashboard', ro: 'Acasă', en: 'Home', group: 'overview', icon: 'home' },
