@@ -214,8 +214,8 @@ export default function ServiceForecastCards({
       </p>
       <p className="micro">
         {en
-          ? 'Approximate planning only. Follow the manufacturer’s schedule and any calendar deadline. GPS never changes your odometer.'
-          : 'Estimare pentru planificare. Respectă recomandările producătorului și termenul calendaristic. GPS-ul nu modifică kilometrajul de bord.'}
+          ? 'Planning estimate from the intervals saved in your service record. Check those intervals against your vehicle’s manufacturer schedule.'
+          : 'Estimare pentru planificare, bazată pe intervalele salvate în fișa intervenției. Verifică dacă acestea corespund planului de service al producătorului.'}
       </p>
     </section>
   );

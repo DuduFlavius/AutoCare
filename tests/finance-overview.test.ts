@@ -114,3 +114,13 @@ test('Money never presents a projection when recent data is stale or incomplete'
     measuredMonths:0, horizons:[{months:3,bani:null},{months:6,bani:null},{months:12,bani:null}],
   });
 });
+
+
+test('retroactive corrections are applied to the original month even with an out-of-order duplicate revision',()=>{
+  const jan=row('a',{date:'2026-01-31',amountBani:10001,revision:1});
+  const rows=[{...jan,amountBani:20001,revision:2},jan,
+    row('b',{date:'2026-02-01',amountBani:20002}),row('c',{date:'2026-03-31',amountBani:20003}),
+    row('open',{date:'2026-04-01',amountBani:40000})];
+  assert.equal(financeCostProjection(rows,'2026-03-31').measuredMonths,2);
+  assert.deepEqual(financeCostProjection(rows,'2026-04-01').horizons.map(item=>item.bani),[60006,120012,240024]);
+});

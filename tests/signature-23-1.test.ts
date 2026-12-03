@@ -1,0 +1,160 @@
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { eq } from 'drizzle-orm';
+import { PDFDocument } from 'pdf-lib';
+import { migrate } from '../scripts/migrate';
+import { db, closeLocalDb } from '../src/lib/db';
+import * as schema from '../src/lib/schema';
+import { auth } from '../src/lib/auth';
+import { GET, POST, PUT, DELETE } from '../src/app/api/v1/[...path]/route';
+import { GET as sharedPdf } from '../src/app/api/dosar/[token]/pdf/route';
+import { readMechanicShare } from '../src/lib/mechanic-shares';
+import { monthlyVehicleReport, previousReportMonth } from '../src/lib/mail-monthly-report';
+import { scheduleReminders, deliverReminders } from '../src/lib/reminders';
+import { formatDisplayMoney } from '../src/lib/exchange-rate';
+import { forecastService } from '../src/lib/service-forecast';
+
+delete process.env.DATABASE_URL;
+delete process.env.VERCEL;
+process.env.LOCAL_DATABASE_PATH = 'memory';
+process.env.APP_URL = 'http://localhost:3000';
+process.env.BETTER_AUTH_SECRET = 'signature-231-isolated-account-test-secret';
+process.env.AUTOCARE_REQUIRE_EMAIL_VERIFICATION = 'false';
+process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 = '1';
+const origin = process.env.APP_URL;
+const accounts = new Map<string,{id:string;cookie:string;vehicleId:string}>();
+
+before(async () => {
+  await migrate();
+  for (const actor of ['owner','other','free']) {
+    const email = actor+'@signature-test.invalid';
+    const result = await auth().handler(new Request(origin+'/api/auth/sign-up/email',{
+      method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
+      body:JSON.stringify({name:'Test '+actor,email,password:'isolated-signature-231-test'}),
+    }));
+    assert.equal(result.status,200);
+    const {user} = await result.json();
+    const cookie = result.headers.getSetCookie().map(value=>value.split(';')[0]).join('; ');
+    if (actor !== 'free') await db().insert(schema.premiumGrants).values({id:crypto.randomUUID(),userId:user.id,note:'Test fixture'});
+    const vehicleId=crypto.randomUUID();
+    await db().insert(schema.vehicles).values({id:vehicleId,userId:user.id,brand:'Dacia',model:'Logan',
+      plate:actor+'-TEST',year:2022,fuel:'Benzină',odometer:10500});
+    accounts.set(actor,{id:user.id,cookie,vehicleId});
+  }
+});
+after(closeLocalDb);
+
+function api(actor:string, url:string, method:'GET'|'POST'|'PUT'|'DELETE'='GET', value?: FormData|object) {
+  const handlers={GET,POST,PUT,DELETE};
+  const form=value instanceof FormData;
+  return handlers[method](new Request(origin+'/api/v1/'+url,{
+    method,headers:{Origin:origin,Cookie:accounts.get(actor)?.cookie ?? '',
+      ...(!form && value && {'Content-Type':'application/json'})},
+    body:value ? form ? value : JSON.stringify(value) : undefined,
+  }),{params:Promise.resolve({path:url.split('?')[0].split('/')})});
+}
+
+test('Scan saves the original and the reviewed record only on confirmation and rejects duplicates and cross-account requests', async()=>{
+  const owner=accounts.get('owner')!;
+  const pdf=await PDFDocument.create();
+  pdf.addPage().drawText('Synthetic inspection PDF');
+  const bytes=await pdf.save();
+  function confirmation(vehicleId:string, original:Uint8Array=bytes) {
+    const data=new FormData();
+    data.set('record',JSON.stringify({vehicleId,kind:'document',category:'ITP',title:'Reviewed ITP',amountKnown:false}));
+    data.set('file',new Blob([Uint8Array.from(original)],{type:'application/pdf'}),'original.pdf');
+    return data;
+  }
+  assert.equal((await api('owner','auto-assistant/scan/confirm','POST',confirmation(owner.vehicleId,new Uint8Array([37,80,68,70,45])))).status,400);
+  assert.equal((await api('other','auto-assistant/scan/confirm','POST',confirmation(owner.vehicleId))).status,404);
+  assert.equal((await api('free','auto-assistant/scan/confirm','POST',confirmation(accounts.get('free')!.vehicleId))).status,403);
+  assert.equal((await db().select().from(schema.records).where(eq(schema.records.userId,owner.id))).length,0);
+  const responses=await Promise.all([1,2].map(()=>api('owner','auto-assistant/scan/confirm','POST',confirmation(owner.vehicleId))));
+  assert.deepEqual(responses.map(response=>response.status).sort(),[201,409]);
+  const [{recordId,data}]=await db().select().from(schema.files).where(eq(schema.files.userId,owner.id));
+  const [record]=await db().select().from(schema.records).where(eq(schema.records.id,recordId));
+  assert.equal(record.title,'Reviewed ITP');
+  assert.deepEqual(Buffer.from(data,'base64'),Buffer.from(bytes));
+});
+
+test('Money category budgets are owner and category scoped without changing the general budget',async()=>{
+  const owner=accounts.get('owner')!;
+  const fuel='finance/category-budget?vehicleId='+owner.vehicleId+'&category=Combustibil';
+  const brakes='finance/category-budget?vehicleId='+owner.vehicleId+'&category='+encodeURIComponent('Frâne');
+  assert.equal((await api('owner','finance/budget','PUT',{vehicleId:owner.vehicleId,amountBani:20000})).status,200);
+  assert.equal((await api('other',fuel,'PUT',{amountBani:30000})).status,404);
+  assert.equal((await api('other',fuel)).status,404);
+  assert.equal((await api('owner',fuel,'PUT',{amountBani:12345})).status,200);
+  assert.equal((await (await api('owner',fuel)).json()).amountBani,12345);
+  assert.equal((await (await api('owner',brakes)).json()).amountBani,null);
+  assert.equal((await (await api('owner','dashboard')).json()).financeBudgets[owner.vehicleId],20000);
+  assert.equal((await api('owner',fuel,'PUT',{amountBani:null})).status,200);
+  assert.equal((await (await api('owner',fuel)).json()).amountBani,null);
+});
+
+test('Passport PDF reflects only the selected share and loses access on expiry or revocation',async()=>{
+  const owner=accounts.get('owner')!;
+  const [record]=await db().select().from(schema.records).where(eq(schema.records.userId,owner.id));
+  const payload={vehicleId:owner.vehicleId,recordIds:[record.id],days:1,includeFiles:false,includeCosts:false,includePlate:false};
+  assert.equal((await api('other','mechanic-shares','POST',payload)).status,404);
+  const created=await api('owner','mechanic-shares','POST',payload);
+  assert.equal(created.status,201);
+  const share=await created.json();
+  const checked=await readMechanicShare(share.token);
+  assert.equal(checked.snapshot.vehicle,'Dacia · Logan');
+  assert.deepEqual(checked.snapshot.records.map(row=>row.id),[record.id]);
+  assert.equal(checked.snapshot.files.length,0);
+  await assert.rejects(readMechanicShare(share.token,new Date(share.expiresAt)),/expirat/);
+  const get=()=>sharedPdf(new Request(origin+'/api/dosar/token/pdf?language=en'),{params:Promise.resolve({token:share.token})});
+  const response=await get();
+  assert.equal(response.status,200);
+  assert.match(response.headers.get('cache-control')??'',/no-store/);
+  assert.match((await PDFDocument.load(await response.arrayBuffer())).getTitle()??'',/Digital vehicle passport/);
+  await api('other','mechanic-shares/'+share.id,'DELETE');
+  assert.equal((await get()).status,200);
+  await api('owner','mechanic-shares/'+share.id,'DELETE');
+  assert.equal((await get()).status,404);
+});
+
+test('Monthly Review keeps the last closed month, isolates garages and formats dated exchange rates once',async()=>{
+  const now=new Date();
+  const month=previousReportMonth(now,'Europe/Bucharest');
+  for(const [actor,amountBani] of [['owner',12345],['other',999999]] as const) {
+    const account=accounts.get(actor)!;
+    await db().insert(schema.records).values({id:crypto.randomUUID(),userId:account.id,vehicleId:account.vehicleId,
+      kind:'expense',category:'Combustibil',title:'Fuel fixture',date:month+'-12',amountBani});
+  }
+  const get=(actor:string)=>api(actor,'reports/monthly-review?language=en&currency=RON');
+  assert.equal((await get('anonymous')).status,401);
+  assert.equal((await get('free')).status,403);
+  const response=await get('owner');
+  assert.equal(response.status,200);
+  assert.match(response.headers.get('content-disposition')??'',new RegExp(month));
+  const pdf=await PDFDocument.load(await response.arrayBuffer());
+  assert.match(pdf.getTitle()??'',/Monthly vehicle review/);
+  const rate={date:now.toISOString().slice(0,10),ronPerEuro:'5.0000'};
+  const report=await monthlyVehicleReport(accounts.get('owner')!.id,month,'en',now,{currency:'EUR',rate});
+  const expected=formatDisplayMoney('en-GB','EUR',rate)(12345);
+  assert.equal(report?.facts?.find(row=>row.label==='Recorded expenses')?.value,expected);
+  assert.match(report?.preheader??'',/ECB/);
+  assert.equal(await monthlyVehicleReport(accounts.get('owner')!.id,'2020-01','en',now),null);
+});
+
+test('A queued mileage alert is cancelled after an odometer correction moves below the threshold',async()=>{
+  const owner=accounts.get('owner')!;
+  const now=new Date('2030-07-14T12:00:00Z');
+  await db().update(schema.profiles).set({pushEnabled:true,hour:0}).where(eq(schema.profiles.userId,owner.id));
+  const id=crypto.randomUUID();
+  await db().insert(schema.records).values({id,userId:owner.id,vehicleId:owner.vehicleId,kind:'service',
+    title:'Mileage alert fixture',category:'Revizie',nextKm:11000,parts:'AutoCare · alertKm: 500',date:'2030-06-05',createdAt:new Date('2030-06-05T12:00:00Z')});
+  await scheduleReminders(now);
+  await scheduleReminders(now);
+  const notices=()=>db().select().from(schema.notifications).where(eq(schema.notifications.recordId,id));
+  assert.equal((await notices()).filter(row=>row.channel==='push').length,1);
+  await db().update(schema.vehicles).set({odometer:10000}).where(eq(schema.vehicles.id,owner.vehicleId));
+  const sent:string[]=[];
+  await deliverReminders(now,async row=>{sent.push(row.recordId);return 'test';});
+  assert.ok(!sent.includes(id));
+  assert.equal((await notices()).find(row=>row.channel==='push')?.status,'cancelled');
+  assert.equal(forecastService({currentKm:10000,nextKm:11000})?.basis,'undetermined');
+});

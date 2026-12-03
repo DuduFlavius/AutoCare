@@ -11,6 +11,7 @@ import { financeOverview, financeSignals, isFinancialEntry } from './finance-ove
 import { AI_HISTORY_LIMIT, aiFlagsKey, aiTitlesKey, assistantLanguageInstruction, type AiConversationFlags } from './ai-conversations';
 import { autoAssistantConfigured } from './auto-assistant-config';
 import { createFeedback } from './feedback';
+import { validateScanFile } from './scan-confirmation';
 
 export const aiModes = ['chat', 'analysis', 'monthly', 'annual', 'finance', 'maintenance'] as const;
 type Mode = typeof aiModes[number];
@@ -319,8 +320,9 @@ const scanSchema = z.object({
 
 export async function scanAutoDocument(uid: string, vehicleId: string, bytes: Buffer) {
   await activeVehicle(uid, vehicleId);
-  const mime = detectMime(bytes);
-  if (mime === 'application/pdf') {
+  const confirmOriginal = process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1';
+  const mime = confirmOriginal ? await validateScanFile(bytes) : detectMime(bytes);
+  if (!confirmOriginal && mime === 'application/pdf') {
     const document = await PDFDocument.load(bytes).catch(() => null);
     if (!document || document.getPageCount() > 6) throw new AppError(400, 'Încarcă un PDF valid, neprotejat, cu maximum 6 pagini.');
   }

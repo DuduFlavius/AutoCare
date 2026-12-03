@@ -2,6 +2,7 @@
 import {FilterSelect} from '@/components/filter-select';
 
 import { useEffect, useState } from 'react';
+import { documentDownloadError, downloadDocument } from '@/lib/document-download-client';
 import { parseServiceDetails } from '@/lib/service-details';
 import type { dashboard } from '@/lib/service';
 type Data = Awaited<ReturnType<typeof dashboard>>;
@@ -25,6 +26,7 @@ export default function PremiumCareTools({
   preview: boolean;
   onRecord?: (record: Data['records'][number]) => void;
 }) {
+  const passport = process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1';
   const en = language === 'en',
     cars = data.vehicles.filter((v) => !v.archived),
     [vehicle, setVehicle] = useState(cars[0]?.id || ''),
@@ -32,6 +34,8 @@ export default function PremiumCareTools({
     [days, setDays] = useState(1),
     [files, setFiles] = useState(false),
     [costs, setCosts] = useState(false),
+    [plate, setPlate] = useState(false),
+    [qr, setQr] = useState(''),
     [links, setLinks] = useState<LinkRow[]>([]),
     [url, setUrl] = useState(''),
     [createdId, setCreatedId] = useState(''),
@@ -75,6 +79,22 @@ export default function PremiumCareTools({
     const result = await res.json();
     if (!res.ok) throw Error(result.error || 'Operațiunea nu a reușit.');
     return result;
+  }
+  useEffect(()=>{
+    if(!passport||!url){setQr('');return;}
+    let active=true;
+    void import('qrcode').then(module=>module.toDataURL(url,{width:240,margin:4,errorCorrectionLevel:'M'}))
+      .then(value=>{if(active)setQr(value);})
+      .catch(()=>{if(active)setQr('');});
+    return ()=>{active=false;};
+  },[passport,url]);
+  async function savePassport() {
+    if(!vehicle||preview||busy)return;
+    const params=new URLSearchParams({vehicleId:vehicle,format:'pdf',report:'annual',vehicleScope:'active',archived:'active',language});
+    setBusy(true);setError('');
+    try { await downloadDocument('/api/v1/export?'+params,'autocare-pasaport.pdf','application/pdf'); }
+    catch(cause){setError(documentDownloadError(cause,en));}
+    finally{setBusy(false);}
   }
   return (
     <div className="stack" data-workspace-ui>
@@ -124,7 +144,10 @@ export default function PremiumCareTools({
         )}
       </section>
       <section className="card" id="premium-mechanic-folder" style={{ scrollMarginTop: 90 }}>
-        <h3>{en ? 'Temporary mechanic folder' : 'Dosar temporar pentru mecanic'}</h3>
+        <h3>{passport ? en ? 'Digital vehicle passport' : 'Pașaport digital auto' : en ? 'Temporary mechanic folder' : 'Dosar temporar pentru mecanic'}</h3>
+        {passport && <button type="button" disabled={!vehicle||preview||busy} onClick={()=>void savePassport()}>
+          {en ? 'Download your vehicle dossier' : 'Descarcă dosarul vehiculului'}
+        </button>}
         <p>
           {en
             ? 'Anyone with the link can read only your selected records until expiry. You can revoke access at any time. Notes, VIN and account details are never included.'
@@ -145,6 +168,7 @@ export default function PremiumCareTools({
                 days,
                 includeFiles: files,
                 includeCosts: costs,
+                ...(passport && {includePlate:plate}),
               });
               setUrl(window.location.origin + '/dosar/' + out.token);
               setCreatedId(out.id);
@@ -228,6 +252,8 @@ export default function PremiumCareTools({
             <input type="checkbox" checked={costs} onChange={(e) => setCosts(e.target.checked)} />
             {en ? 'Include recorded costs' : 'Include costurile înregistrate'}
           </label>
+          {passport && <label className="check"><input type="checkbox" checked={plate} onChange={event=>setPlate(event.target.checked)}/>
+            {en ? 'Include the registration plate' : 'Include numărul de înmatriculare'}</label>}
           <button disabled={busy || !ids.length || ids.length > 100} type="submit">
             {busy
               ? en
@@ -238,6 +264,8 @@ export default function PremiumCareTools({
                 : 'Creează link temporar'}
           </button>
           {error && <p role="alert">{error}</p>}
+          {url && qr && <span className="ac-passport-qr">
+            <img src={qr} width={156} height={156} alt={en ? 'QR for the temporary passport link' : 'Cod QR pentru linkul temporar al dosarului'}/></span>}
           {url && (
             <label>
               {en

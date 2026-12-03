@@ -264,6 +264,11 @@ export async function deliverReminders(now = new Date(), transport: Transport = 
         ? isPlannedService(context.r, n.localDate) && calendarRecordDate(context.r, n.localDate) != null
           && n.offset === 'plan-' + daysRemaining(calendarRecordDate(context.r, n.localDate)!, now, context.p.timezone)
         : alertOffsetAllowed(n.offset,context.r.parts,paid,context.p.offsets,context.p.afterExpiry)) &&
+      (!n.offset.startsWith('km') || reminderOffsets({
+        parts:context.r.parts,paid,defaults:context.p.offsets,days:null,
+        nextKm:context.r.kind==='service' ? context.r.nextKm : null,
+        odometer:context.v.odometer,afterExpiry:context.p.afterExpiry,
+      }).includes(n.offset)) &&
       localDate(now, context.p.timezone) === n.localDate;
     if (!valid) {
       await db()

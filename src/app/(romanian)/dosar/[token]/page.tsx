@@ -30,6 +30,11 @@ export default async function MechanicFolder({ params }: { params: Promise<{ tok
         {share.expiresAt.toLocaleString('ro-RO', { timeZone: 'Europe/Bucharest' })}
       </p>
       <p>Informații selectate de proprietar. / Information selected by the owner.</p>
+      {process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231==='1' && <p>
+        <a rel="noreferrer" href={'/api/dosar/' + token + '/pdf?language=ro'}>Descarcă dosarul PDF</a>
+        {' · '}<a rel="noreferrer" href={'/api/dosar/' + token + '/pdf?language=en'}>Download PDF dossier</a>
+      </p>}
+
       </header>
       {share.snapshot.records.map((r) => (
         <article className="card" key={r.id}>

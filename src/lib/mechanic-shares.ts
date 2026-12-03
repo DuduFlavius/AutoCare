@@ -26,6 +26,7 @@ export async function createMechanicShare(uid: string, input: unknown) {
       days: z.union([z.literal(1), z.literal(3), z.literal(7)]),
       includeFiles: z.boolean(),
       includeCosts: z.boolean(),
+      includePlate: z.boolean().optional(),
     })
     .parse(input);
   const car = await ownedVehicle(uid, value.vehicleId);
@@ -58,7 +59,7 @@ export async function createMechanicShare(uid: string, input: unknown) {
         )
     : [];
   const snapshot: ShareSnapshot = {
-    vehicle: [car.brand, car.model, car.plate].join(' · '),
+    vehicle: [car.brand, car.model, ...(value.includePlate === false ? [] : [car.plate])].join(' · '),
     records: rows.map((r) => ({
       id: r.id,
       title: r.title,

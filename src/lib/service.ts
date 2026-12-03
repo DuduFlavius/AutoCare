@@ -1,6 +1,6 @@
 import { queueAutomatedMail } from './mail-automation';
 import {activePlaySubscriptions} from './play-billing';
-import { financeBudgetKey, summarize } from './finance-overview';
+import { financeBudgetKey, financeCategoryBudgetKey, summarize, type FinanceGroup } from './finance-overview';
 import { isPlannedService } from './planned-service';
 export { summarize } from './finance-overview';
 import { primaryVehicleKey } from './garage-overview';
@@ -146,13 +146,13 @@ export async function editVehicle(uid: string, id: string, input: unknown) {
   });
 }
 
-export async function saveFinanceBudget(uid: string, vehicleId: string, amountBani: number | null) {
+export async function saveFinanceBudget(uid: string, vehicleId: string, amountBani: number | null, category?: FinanceGroup) {
   return db().transaction(async tx => {
     await tx.select({ id: s.user.id }).from(s.user).where(eq(s.user.id, uid)).for('update');
     const [vehicle] = await tx.select({ archived: s.vehicles.archived }).from(s.vehicles)
       .where(and(eq(s.vehicles.id, vehicleId), eq(s.vehicles.userId, uid))).for('update');
     if (!vehicle || vehicle.archived) throw new AppError(404, 'Mașina nu este activă.');
-    const key = financeBudgetKey(uid);
+    const key = category ? financeCategoryBudgetKey(uid,category) : financeBudgetKey(uid);
     const [previous] = await tx.select({ value: s.settings.value }).from(s.settings).where(eq(s.settings.key, key));
     const budgets = { ...(previous?.value as Record<string, number> | undefined) };
     if (amountBani === null) delete budgets[vehicleId];

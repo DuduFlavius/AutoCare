@@ -2,7 +2,7 @@ export type ServiceForecast = {
   remainingKm: number | null;
   days: number | null;
   estimatedDate: string | null;
-  basis: 'odometer' | 'time' | 'both';
+  basis: 'odometer' | 'time' | 'both' | 'undetermined';
 };
 const DAY = 86400000;
 function day(value: string) {
@@ -63,7 +63,7 @@ export function forecastService(input: {
     remainingKm,
     days,
     estimatedDate,
-    basis: kmDays !== null && dateDays !== null ? 'both' : kmDays !== null ? 'odometer' : 'time',
+    basis: kmDays !== null && dateDays !== null ? 'both' : kmDays !== null ? 'odometer' : dateDays !== null ? 'time' : 'undetermined',
   };
 }
 export function forecastDuration(days: number | null, language: 'ro' | 'en') {
