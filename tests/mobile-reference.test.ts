@@ -34,7 +34,7 @@ test('mobile Add opens Signature Quick Add while search keeps the workspace laun
  assert.match(nav,/onClick=\{onAdd\}/);
  assert.match(dashboard,/onAdd=\{\(\)=>setQuickAddOpen\(true\)\}/);
  assert.match(dashboard,/onSearch=\{\(\)=>setLauncherOpen\(true\)\}/);
- assert.match(dashboard,/<QuickAdd[^>]+onAction=\{openQuickAction\}/);
+ assert.match(dashboard,/<QuickAdd [^\n]*onAction=\{openQuickAction\}/);
  assert.doesNotMatch(nav,/navigate\('Acțiuni'\)/);
 });
 test('mobile reference navigation keeps five unique functional destinations',()=>{

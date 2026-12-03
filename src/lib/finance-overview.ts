@@ -148,6 +148,35 @@ export function financeSignals(rows: FinanceEntry[], today: string, vehicleId = 
   return {forecastBani, measuredMonths:recent.length, unusual};
 }
 
+const projectionHorizons = [3, 6, 12] as const;
+
+/** Project recorded spend from at most six completed months. Missing and incomplete months are omitted. */
+export function financeCostProjection(rows: FinanceEntry[], today: string, vehicleId = '') {
+  const end = today.slice(0, 7);
+  const [year, month] = end.split('-').map(Number);
+  const start = new Date(Date.UTC(year, month - 7, 1)).toISOString().slice(0, 7);
+  const monthly = new Map<string, { bani: number; incomplete: boolean }>();
+  const entries = new Map(rows.map(row => [row.id, row]));
+  for (const row of entries.values()) {
+    if (!row.date || row.cancelled || (vehicleId && row.vehicleId !== vehicleId) || !isFinancialEntry(row, today)) continue;
+    const period = row.date.slice(0, 7);
+    if (period < start || period >= end) continue;
+    const value = monthly.get(period) ?? { bani: 0, incomplete: false };
+    if (row.amountKnown === false) value.incomplete = true;
+    else value.bani += row.amountBani;
+    monthly.set(period, value);
+  }
+  const measured = [...monthly.values()].filter(period => !period.incomplete);
+  const total = measured.reduce((sum, period) => sum + period.bani, 0);
+  return {
+    measuredMonths: measured.length,
+    horizons: projectionHorizons.map(months => ({
+      months,
+      bani: measured.length < 3 ? null : Math.round(total * months / measured.length),
+    })),
+  };
+}
+
 /** A sparse timeline preserves missing months as gaps, rather than inventing recorded zero costs. */
 export function financeTimeline(rows: FinanceEntry[], today: string, months: number | null) {
   const unique=[...new Map(rows.map(row=>[row.id,row])).values()];

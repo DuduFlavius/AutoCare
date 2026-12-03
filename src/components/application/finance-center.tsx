@@ -13,7 +13,7 @@ import { expenseSelection } from '@/lib/finance-selection';
 import { translateApplicationCopy } from '@/lib/application-language';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { SlidersHorizontal, ArrowUpRight, BarChart3, CalendarDays, Download, Gauge, Fuel, Wrench, ShieldCheck, CircleDot, Settings2, Files, Sparkles, Wallet } from 'lucide-react';
-import { budgetState, financeSignals, financeGroup, financeOverview, financialChange, type FinanceGroup } from '@/lib/finance-overview';
+import { budgetState, financeSignals, financeCostProjection, financeGroup, financeOverview, financialChange, type FinanceGroup } from '@/lib/finance-overview';
 import { filterRecords } from '@/lib/record-filters';
 import type { dashboard } from '@/lib/service';
 import { useApplicationLanguage, useApplicationLocale } from '../application-locale';
@@ -59,6 +59,9 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
   const [point, setPoint] = useState<number | null>(null);
   const report = useMemo(() => financeOverview(data.records, today, vehicle), [data.records, today, vehicle]);
   const signals = useMemo(()=>financeSignals(data.records,today,vehicle),[data.records,today,vehicle]);
+  const projectionsEnabled = process.env.NEXT_PUBLIC_AUTOCARE_MONEY_PROJECTIONS === '1' && data.premium;
+  const projection = useMemo(() => projectionsEnabled ? financeCostProjection(data.records, today, vehicle) : null,
+    [data.records, today, vehicle, projectionsEnabled]);
   const active = data.vehicles.filter(car => !car.archived);
   const budgetCar = vehicle ? active.find(car => car.id === vehicle) : active.find(car => car.id === primaryId) ?? active[0];
   const budgetUsage = budgetCar ? (vehicle ? report.monthBani : financeOverview(data.records, today, budgetCar.id).monthBani) : 0;
@@ -196,8 +199,21 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
         </> : <p>{t('Graficele comparative sunt disponibile în Premium.', 'Comparison charts are available in Premium.')}</p>}
       </section>}
       {section==='budgets'&&<FinanceBudget key={budgetCar?.id ?? 'empty'} vehicle={budgetCar} accountId={data.profile.userId} amount={budgetCar ? data.financeBudgets[budgetCar.id] ?? null : null} used={budgetUsage} premium={data.premium} preview={preview} money={money} onRefresh={onRefresh} />}
-      {section==='summary'&&<section className="ac-finance-card ac-finance-ai"><Sparkles size={22} /><h3>AutoCare AI Finance</h3><p>{t('Compară perioade, verifică unde se duc costurile și explorează sugestii pentru vehiculul ales.', 'Compare periods, review spending and explore suggestions for the selected vehicle.')}</p>
-          {data.premium&&<div className="ac-finance-signals"><p><strong>{t('Estimare lunară','Monthly estimate')}</strong><br/>{signals.forecastBani==null?t('Sunt necesare cel puțin 3 luni încheiate cu costuri înregistrate.','At least 3 completed months with recorded costs are required.'):money(signals.forecastBani)+' · '+t('medie din ','average of ')+signals.measuredMonths+t(' luni înregistrate; estimare, nu cost garantat.',' recorded months; estimate, not a guaranteed cost.')}</p>{signals.unusual.length>0&&<p role="status">{t('De verificat: ','Review: ')}{signals.unusual.length} {t('cheltuieli de cel puțin 3× mediana anului.','expenses at least 3× the annual median.')}</p>}</div>}
+      {section === 'summary' && projection && <section className="ac-finance-card rg-money-projection" aria-label="AutoCare Money">
+      <header><span><BarChart3 size={20} aria-hidden="true"/> AutoCare Money</span><h3>{t('Estimarea cheltuielilor', 'Spending projection')}</h3></header>
+      {projection.measuredMonths >= 3 ? <>
+        <dl>{projection.horizons.map(({ months, bani }) => <div key={months}>
+          <dt>{months} {t('luni', 'months')}</dt>
+          <dd>{bani === null ? '—' : money(bani)}</dd>
+        </div>)}</dl>
+        <p>{t('Estimare bazată pe', 'Projection based on')} {projection.measuredMonths} {t(
+          'luni încheiate cu costuri înregistrate. Nu include schimbări de preț sau costuri viitoare planificate.',
+          'completed months with recorded costs. It excludes price changes and planned future costs.')}</p>
+      </> : <p>{t('Sunt necesare cel puțin trei luni încheiate cu costuri înregistrate în ultimele șase luni.',
+        'At least three completed months with recorded costs in the last six months are required.')}</p>}
+    </section>}
+    {section==='summary'&&<section className="ac-finance-card ac-finance-ai"><Sparkles size={22} /><h3>AutoCare AI Finance</h3><p>{t('Compară perioade, verifică unde se duc costurile și explorează sugestii pentru vehiculul ales.', 'Compare periods, review spending and explore suggestions for the selected vehicle.')}</p>
+          {data.premium&&<div className="ac-finance-signals">{!projection && <p><strong>{t('Estimare lunară','Monthly estimate')}</strong><br/>{signals.forecastBani==null?t('Sunt necesare cel puțin 3 luni încheiate cu costuri înregistrate.','At least 3 completed months with recorded costs are required.'):money(signals.forecastBani)+' · '+t('medie din ','average of ')+signals.measuredMonths+t(' luni înregistrate; estimare, nu cost garantat.',' recorded months; estimate, not a guaranteed cost.')}</p>}{signals.unusual.length>0&&<p role="status">{t('De verificat: ','Review: ')}{signals.unusual.length} {t('cheltuieli de cel puțin 3× mediana anului.','expenses at least 3× the annual median.')}</p>}</div>}
           <button type="button" className="primary" disabled={!budgetCar} onClick={() => budgetCar && onAi(budgetCar.id)}>{t('Deschide analiza', 'Open analysis')} <ArrowUpRight size={15} /></button>
         </section>}
     {section==='categories'&&data.premium&&<section className="ac-finance-categories ac-finance-card" aria-labelledby="ac-category-title">
