@@ -26,6 +26,9 @@ export const vehicleInput = z.object({
     .transform(value => value || null)
     .optional().nullable(),
   engine: text.optional().nullable(),
+  generation: text.optional().nullable(),
+  transmission: z.enum(['manual', 'automatic', 'semi-automatic', 'cvt', 'other']).optional().nullable(),
+  powerKw: z.number().int().min(1).max(5000).optional().nullable(),
   fuel: text.min(1),
   capacity: z.number().int().min(0).max(30000).optional().nullable(),
   odometer: z.number().int().min(0).max(10000000),

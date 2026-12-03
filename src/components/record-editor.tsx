@@ -74,7 +74,7 @@ export default function RecordEditor({
   const [manualDue,setManualDue]=useState(record?.expiresAt&&(stored.manualServiceDate==='1'||record.expiresAt!==storedAuto?.expiresAt)?record.expiresAt:'');
   const [manualNext,setManualNext]=useState(record?.nextKm!=null&&(stored.manualServiceDue==='1'||record.nextKm!==storedAutoKm)?String(record.nextKm):'');
   const cars = data.vehicles.filter((v) => !v.archived || v.id === record?.vehicleId);
-  const [car, setCar] = useState(record?.vehicleId || vehicleId || cars[0]?.id || ''),
+  const [car, setCar] = useState(record?.vehicleId || cars.find(vehicle => vehicle.id === vehicleId)?.id || cars[0]?.id || ''),
     [category, setCategory] = useState(
       record?.category || initialCategory ||
         (kind === 'document' ? 'RCA' : kind === 'service' ? 'Schimb ulei' : 'Combustibil'),
@@ -325,7 +325,7 @@ export default function RecordEditor({
                 </div>
               </details>
             )}
-            <label>
+            <label className={kind === 'expense' ? 'rg-expense-amount' : undefined}>
               {kind === 'service' ? t('Cost total · RON', 'Total cost · RON') : t('Sumă plătită', 'Amount paid')}
               <input
                 key={costEdited ? 'computed-cost' : 'manual-cost'}
@@ -556,7 +556,7 @@ export default function RecordEditor({
         </div>
         {kind === 'expense' && category === 'Combustibil' && (
           <div className="form-grid" data-workspace-ui>
-            <label>{en ? 'Litres added' : 'Litri alimentați'}<input type="number" name="fuelLiters" min="0.01" max="2500" step="0.01" defaultValue={readFuelFill(record?.parts)?.liters ?? ''}/></label>
+            <label>{en ? 'Litres added' : 'Litri alimentați'}<input type="number" name="fuelLiters" inputMode="decimal" min="0.01" max="2500" step="0.01" defaultValue={readFuelFill(record?.parts)?.liters ?? ''}/></label>
             <label className="check"><input type="checkbox" name="fuelFull" defaultChecked={readFuelFill(record?.parts)?.full ?? false}/>{en ? 'Filled the tank' : 'Am făcut plinul'}</label>
             <p className="small muted">{en ? 'Log the odometer and all fill-ups between two full tanks to calculate consumption.' : 'Notează kilometrajul și toate alimentările dintre două plinuri pentru a calcula consumul.'}</p>
           </div>

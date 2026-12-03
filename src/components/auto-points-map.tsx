@@ -451,6 +451,10 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
           </div>
         </div>}
         {androidApk && <div className="rg-navigation-speed" data-over-limit={roadSpeed.over} aria-label={t('Viteza GPS','GPS speed')}>
+          <svg className="rg-sd-speed-ring" viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M12 48a25 25 0 1 1 40 0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+            <path d="M12 48a25 25 0 0 1 0-30" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>
+          </svg>
           <span className="ac-drive-speed-number">{speed==null?<LocateFixed size={21} aria-hidden="true"/>:<strong>{speed}</strong>}</span><span>km/h</span>
           {roadSpeed.limit!==null&&<div className="sd-speed-sign" aria-label={t(`Limită informativă: ${roadSpeed.limit} km/h. Respectă indicatoarele rutiere.`,`Advisory limit: ${roadSpeed.limit} km/h. Follow road signs.`)}>{roadSpeed.limit}</div>}
         </div>}
@@ -484,6 +488,8 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
         {(!destination||navigating)&&(routeError||locationError)&&<p role="alert">{routeError||locationError}</p>}
       </section>
       <aside className="rg-navigation-sidebar" data-open={searchOpen||details} ref={routeCard}>
+        {navigating && details && session &&
+          <DriveSessionPanel session={session} english={english} compact={false} vehicleSelector={session.vehicle}/>}
         <header><span>SMARTDRIVE</span><h2>{navigating ? t('Detalii traseu', 'Route details') : t('Unde mergem?','Where to?')}</h2><button type="button" aria-label={t('Închide panoul','Close panel')} onClick={()=>{setSearchOpen(false);setDetails(false);}}><X size={20}/></button></header>
         {navigating&&audioMode!=='off'&&background==='active'&&<button type="button" onClick={()=>void nativeNavigation.audio(ownerId,audioMode,true).then(()=>setVoiceError('')).catch(()=>setVoiceError(t('Vocea nu este disponibilă. Verifică motorul vocal și limba din setările Android.','Voice is unavailable. Check the speech engine and language in Android settings.')))}>{t('Testează vocea','Test voice')}</button>}
         {navigating&&voiceError&&<p role="status">{voiceError}</p>}

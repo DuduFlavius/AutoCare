@@ -11,8 +11,10 @@ import { SignatureActions, SignatureGroup, SignatureFold } from '../signature-fo
 import { useApplicationLanguage } from '../application-locale';
 
 type VehicleFields = {
+  id?: string;
   brand: string; model: string; plate: string; vin: string | null; year: number;
   odometer: number; fuel: string; capacity: number | null; engine: string | null;
+  generation?: string | null; transmission?: string | null; powerKw?: number | null;
   purchasedAt: string | null; notes: string | null;
 };
 
@@ -39,7 +41,7 @@ function useCatalog(query: string) {
 
 export function VehicleForm({ vehicle, vehicles, busy, error, onDirty, onCancel, onSave }: {
   vehicle?: VehicleFields;
-  vehicles: ReadonlyArray<Pick<VehicleFields, 'brand'>>;
+  vehicles: ReadonlyArray<Pick<VehicleFields, 'id' | 'brand' | 'vin'>>;
   busy: boolean;
   error: string;
   onDirty: () => void;
@@ -53,6 +55,9 @@ export function VehicleForm({ vehicle, vehicles, busy, error, onDirty, onCancel,
   const [model, setModel] = useState(vehicle?.model ?? '');
   const [year, setYear] = useState(String(vehicle?.year ?? new Date().getFullYear()));
   const [engine, setEngine] = useState(vehicle?.engine ?? '');
+  const [vin, setVin] = useState(vehicle?.vin ?? '');
+  const normalizedVin = vin.trim().toUpperCase();
+  const duplicateVin = normalizedVin !== '' && vehicles.some(other => other.id !== vehicle?.id && other.vin?.trim().toUpperCase() === normalizedVin);
   const catalogMake = canonicalVehicleMake(make);
   const catalogYear = /^\d{4}$/.test(year) && Number(year) >= 1995 && Number(year) <= new Date().getFullYear() + 1 ? year : '';
   const makes = useCatalog('makes');
@@ -64,7 +69,7 @@ export function VehicleForm({ vehicle, vehicles, busy, error, onDirty, onCancel,
 
   return <form className="sf-form" aria-busy={busy} onSubmit={async event => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || duplicateVin) return;
     await onSave(event);
     body.current?.scrollTo({ top: 0 });
   }} onChange={onDirty} onInvalid={event => {
@@ -94,11 +99,23 @@ export function VehicleForm({ vehicle, vehicles, busy, error, onDirty, onCancel,
         </SignatureGroup>
         <SignatureFold icon={Settings2} title={t('Identificare și observații','Identification and notes')} summary={vehicle?.engine||vehicle?.vin||undefined}>
           <div className="form-grid">
-            <label>VIN<input name="vin" maxLength={17} pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" title={t('17 caractere, fără I, O sau Q', '17 characters, excluding I, O and Q')} defaultValue={vehicle?.vin ?? ''} /></label>
+            <label>VIN<input name="vin" maxLength={17} pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" title={t('17 caractere, fără I, O sau Q', '17 characters, excluding I, O and Q')} autoCapitalize="characters" spellCheck={false} aria-invalid={duplicateVin || undefined}
+               value={vin} onChange={event=>setVin(event.target.value)} />
+              {duplicateVin && <small role="alert">{t('Acest VIN există deja în cont.', 'This VIN is already in your account.')}</small>}
+            </label>
             <label>{t('Motorizare', 'Engine')}<SearchSuggestions name="engine" value={engine} onValue={setEngine} onPick={onDirty} items={engines.items} loading={engines.loading} maxLength={250} />
               <small>{engines.loading ? t('Se caută motorizări…','Looking up powertrains…') : t('Sugestii unde există date pentru model și an. Poți scrie motorizarea manual.', 'Suggestions where model and year data exist. You can enter a powertrain manually.')}</small>
             </label>
             <label>{t('Capacitate · cm³', 'Displacement · cm³')}<input name="capacity" type="number" inputMode="numeric" min={0} max={30000} defaultValue={vehicle?.capacity ?? ''} /></label>
+            <label>{t('Generație', 'Generation')}<input name="generation" maxLength={250} defaultValue={vehicle?.generation ?? ''} /></label>
+            <label>{t('Transmisie', 'Transmission')}<FilterSelect name="transmission" defaultValue={vehicle?.transmission ?? ''}>
+              <option value="">{t('Nespecificată', 'Not specified')}</option>
+              {([
+                ['manual','Manuală','Manual'], ['automatic','Automată','Automatic'], ['semi-automatic','Semiautomată','Semi-automatic'],
+                ['cvt','CVT','CVT'], ['other','Alta','Other'],
+              ] as const).map(([id,ro,english])=><option key={id} value={id}>{t(ro,english)}</option>)}
+            </FilterSelect></label>
+            <label>{t('Putere · kW','Power · kW')}<input name="powerKw" type="number" inputMode="numeric" min={1} max={5000} defaultValue={vehicle?.powerKw ?? ''} /></label>
             <label>{t('Data achiziției', 'Purchase date')}<PremiumDateInput name="purchasedAt" defaultValue={vehicle?.purchasedAt ?? ''} /></label>
             <label className="full">{t('Observații', 'Notes')}<textarea name="notes" maxLength={4000} defaultValue={vehicle?.notes ?? ''} /></label>
           </div>
@@ -110,6 +127,6 @@ export function VehicleForm({ vehicle, vehicles, busy, error, onDirty, onCancel,
         </SignatureFold>}
       </div>
     </div>
-    <SignatureActions onCancel={onCancel} busy={busy} label={vehicle ? t('Salvează modificările', 'Save changes') : t('Salvează vehiculul', 'Save vehicle')} />
+    <SignatureActions onCancel={onCancel} busy={busy} disabled={duplicateVin} label={vehicle ? t('Salvează modificările', 'Save changes') : t('Salvează vehiculul', 'Save vehicle')} />
   </form>;
 }

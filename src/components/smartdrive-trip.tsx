@@ -8,12 +8,12 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import AutoDrivePanel from './auto-drive-panel';
 import {driveElapsedMs,startDriveClock,pauseDriveClock,resumeDriveClock,finishDriveClock,measuredSpeed,driveStats,type DriveClock} from '@/lib/drive-session';
 import AutoPointsMap from './auto-points-map';
-import { MapPin, Play, Square } from 'lucide-react';
+import DriveTripReview from './drive-trip-review';
+import { MapPin, Pause, Play, Square } from 'lucide-react';
 
 import {hasNativeTracking,nativeAutomation,nativeTracking,type NativeTrip} from '@/lib/native-tracking';
 
 import { watchBrowserLocation } from '@/lib/browser-location';
-import {driveDuration} from '@/lib/drive-display';
 import { gpsSignal, gpsTelemetry } from '@/lib/gps-status';
 import './smartdrive-premium.css';
 import {queuePendingDrive,readPendingDrives,removePendingDrive,rememberDriveConfirmation,wasDriveConfirmed,type PendingDriveTrip} from '@/lib/pending-drive-trips';
@@ -456,9 +456,19 @@ export default function SmartDriveTrip({ preview, vehicles, onSaved, ownerId, bl
     finally { setControlBusy(false); }
   };
   const recording=active||paused;
-  const sessionControls=recording
-    ? <button type="button" className="sd-finish" disabled={controlBusy||saving||preview} onClick={()=>void finish()}><Square size={16}/> STOP</button>
-    : <button type="button" className="sd-start primary" disabled={saving||controlBusy||preview||!currentCar||queueBusy||(!native&&!!endedAt.current&&!saved)} onClick={start}><Play size={16}/> START</button>;
+  const sessionControls = recording ? <div className="rg-sd-record-actions">
+    {!automatic && <button type="button" className="sd-pause" disabled={controlBusy || saving || preview}
+      onClick={paused ? start : () => void pause()}>
+      {paused ? <Play size={16}/> : <Pause size={16}/>}
+      {paused ? t('Continuă','Resume') : t('Pauză','Pause')}
+    </button>}
+    <button type="button" className="sd-finish" disabled={controlBusy || saving || preview} onClick={() => void finish()}>
+      <Square size={16}/>{t('Finalizează','Finish')}
+    </button>
+  </div> : <button type="button" className="sd-start primary"
+    disabled={saving || controlBusy || preview || !currentCar || queueBusy || (!native && !!endedAt.current && !saved)} onClick={start}>
+    <Play size={16}/>{t('Pornește','Start')}
+  </button>;
   const discardOption=!active && !paused && !!endedAt.current && !automatic && (distance>0 || (native&&startedAt!==null)) && !saved && <button type="button" disabled={saving||preview||controlBusy} onClick={async ()=>{if(!await requestConfirmation(t("Renunți la sesiune? Traseul local și kilometrii nesalvați se vor pierde.", "Discard this session? The local route and unsaved mileage will be lost.")))return;if(nativeMode.current){const discardedId=tripId.current;void nativeTracking.clear(ownerId).then(()=>{
       if(pendingDrives.some(trip=>trip.id===discardedId))setPendingDrives(removePendingDrive(ownerId,discardedId));
       distanceRef.current=0;started.current=null;timing.current=null;nativeElapsed.current=null;endedAt.current=null;draftSnapshot.current='';setPaused(false);maxSpeedRef.current=null;setMaxSpeed(null);setDistance(0);setRoutePoints([]);setStartedAt(null);setTrackingSeconds(0);setNotice('');setError('');}).catch(e=>setError(e instanceof Error?e.message:'GPS indisponibil.'));return;}distanceRef.current=0;started.current=null;previous.current=null;timing.current=null;nativeElapsed.current=null;endedAt.current=null;draftSnapshot.current='';setPaused(false);maxSpeedRef.current=null;setMaxSpeed(null);setDistance(0);setRoutePoints([]);setStartedAt(null);setTrackingSeconds(0);setNotice('');setError('');try{localStorage.removeItem(draftKey);}catch{/* Storage unavailable. */}}}>{t('Renunță la traseu', 'Discard trip')}</button>;
@@ -468,12 +478,14 @@ export default function SmartDriveTrip({ preview, vehicles, onSaved, ownerId, bl
     <AutoPointsMap onExit={onExit} onView={onView} preview={preview} visible={liveVisible} ownerId={ownerId} session={{now:clock,position:currentPosition,points:routePoints,meters:recording?distance:0,seconds:recording?trackingSeconds:0,speed:speed===null?null:dial??speed,average:stats.averageKmh,maximum:stats.maximumKmh,signal:status,accuracy:telemetry.accuracy,startedAt,vehicleLabel:currentCar?[currentCar.brand,currentCar.model,currentCar.plate].filter(Boolean).join(' · '):undefined,state:paused?'paused':active?'active':'idle',active,locate:idleLocation.locate,start,stop,
       vehicle:vehicles.length>0?<label>{t('Vehicul','Vehicle')}<FilterSelect value={currentCar?.id||''} disabled={active||!!startedAt&&!saved} onChange={e=>setVehicleId(e.target.value)}>{vehicles.map(v=><option key={v.id} value={v.id}>{v.brand} {v.model}{v.plate?' · '+v.plate:''}</option>)}</FilterSelect></label>:null,
       messages:<>{awaitingMotion&&<p role="status">{t('Așteaptă deplasarea mașinii.','Waiting for the vehicle to move.')}</p>}{!endedAt.current&&notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}</>,
-      controls:sessionControls,options:<>{!!endedAt.current&&!saved&&<button type="button" onClick={()=>setSummaryOpen(true)}>{t('Rezumat sesiune','Trip summary')}</button>}{syncOption}{queuePanel}</>,pendingCount:queues.length
+      controls:sessionControls,options:<>{!!endedAt.current&&<button type="button" onClick={()=>setSummaryOpen(true)}>{t('Rezumat sesiune','Trip summary')}</button>}{syncOption}{queuePanel}</>,pendingCount:queues.length
     }}/>
     <dialog ref={summaryDialog} className="sd-trip-review" onClose={()=>setSummaryOpen(false)} aria-labelledby="sd-trip-review-title">
       <h2 id="sd-trip-review-title">{t('Rezumatul sesiunii','Trip summary')}</h2>
-      <p>{currentCar&&[currentCar.brand,currentCar.model,currentCar.plate].filter(Boolean).join(' · ')}</p>
-      <dl><div><dt>{t('Distanță','Distance')}</dt><dd>{(distance/1000).toLocaleString(locale,{maximumFractionDigits:2})} km</dd></div><div><dt>{t('Durată','Duration')}</dt><dd>{driveDuration(trackingSeconds)}</dd></div></dl>
+      {startedAt !== null && summaryOpen && <DriveTripReview
+        meters={distance} seconds={trackingSeconds} startedAt={startedAt} endedAt={endedAt.current}
+        maximum={stats.maximumKmh} points={routePoints} map
+        vehicle={currentCar && [currentCar.brand, currentCar.model, currentCar.plate].filter(Boolean).join(' · ')}/>}
       {saving&&<p role="status">{t('Se sincronizează…','Syncing…')}</p>}
       {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
       {!saved&&!automatic&&distance>0&&<button className="primary" type="button" disabled={saving||queueBusy} onClick={()=>void saveTrip()}>{saveAttempted?t('Reîncearcă salvarea','Retry saving'):t('Salvează','Save')}</button>}

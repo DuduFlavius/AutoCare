@@ -69,6 +69,8 @@ import MaintenanceForecast from './maintenance-forecast';
 import {maintenanceTargets} from '@/lib/maintenance-schedule';
 import ServiceForecastCards from './service-forecast-cards';
 import { SignatureDialog } from './signature-form';
+import QuickAdd, {type QuickAddAction} from './application/quick-add';
+import InlineMileageEditor from './inline-mileage-editor';
 import RecordEditor from './record-editor';
 import './targeted-green-ui-fixes.css';
 import './application/reference-board.css';
@@ -126,6 +128,8 @@ type Modal = {
   completionOf?: string;
   planned?: boolean;
   initialDate?: string;
+  initialCategory?: string;
+  quickAction?: QuickAddAction;
 } | null;
 const workspaceSessionChangedKey = 'autocare-workspace-session-changed';
 
@@ -388,6 +392,8 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     [supportUnread, setSupportUnread] = useState(0),
     [activeVehicleId, setActiveVehicleId] = useState(''),
     [launcherOpen,setLauncherOpen] = useState(false),
+    [quickAddOpen,setQuickAddOpen] = useState(false),
+    [quickMileage,setQuickMileage] = useState(false),
     [offline,setOffline] = useState(false),
     [settingsPanel,setSettingsPanel] = useState('account'),
     [language, setLanguage] = useState<'ro' | 'en'>('ro'),
@@ -716,6 +722,8 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     workspaceViews.current.set(tab,{filter,query,recordState,categoryFilter,period,showArchived,scroll:window.scrollY});
     const view=workspaceViews.current.get(t);
     setLauncherOpen(false);
+    setQuickAddOpen(false);
+    setQuickMileage(false);
     setModal(null);
     setRecordDirty(false);
     setDrill(null);
@@ -892,6 +900,21 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     setRecordDirty(false);
     setModal(null);
   }
+  function openQuickAction(action: QuickAddAction) {
+    setQuickAddOpen(false);
+    setError('');
+    if (action === 'mileage') {
+      setQuickMileage(true);
+      return;
+    }
+    const kind = action === 'fuel' ? 'expense'
+      : action === 'inspection' || action === 'tires' || action === 'event' || action === 'reminder' ? 'service'
+      : action;
+    const planned = action === 'event' || action === 'reminder';
+    const initialCategory = action === 'fuel' ? 'Combustibil' : action === 'tires' ? 'Anvelope'
+      : action === 'inspection' ? 'Revizie generală' : planned ? 'Altă operațiune' : undefined;
+    setModal({kind, planned, initialCategory, quickAction:action});
+  }
   const profileValues = () =>
     data
       ? {
@@ -920,6 +943,9 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
       plate: str('plate'),
       vin: str('vin').trim().toUpperCase() || null,
       engine: str('engine'),
+      generation: str('generation') || null,
+      transmission: str('transmission') || null,
+      powerKw: number('powerKw'),
       fuel: str('fuel'),
       capacity: number('capacity'),
       odometer: number('odometer') || 0,
@@ -934,6 +960,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     const method = modal.vehicle ? 'PATCH' : 'POST';
     if (await act(() => api(path, method, payload))) {
       setRecordDirty(false);
+      setNotice(language === 'en' ? 'Vehicle saved.' : 'Vehiculul a fost salvat.');
       setModal(null);
     }
   }
@@ -1054,6 +1081,12 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     <ApplicationLanguageProvider language={language}><div className="app-shell ac-workspace ac-studio ac-reference-theme" data-language={language} data-settings-panel={settingsPanel} data-workspace-section={tab} data-signature-android={androidApk||undefined} data-update-busy={!!(modal || busy || recordDirty || recordSaving)} data-update-preview={!!previewData}>
       <WorkspaceViewport service={tab==='Întreținere'}/>
       <a className="ws-skip" data-workspace-ui href="#workspace-main">{language==='en'?'Skip to workspace':'Sari la conținut'}</a>
+      {quickAddOpen && <QuickAdd hasVehicle={activeCars.length > 0} onClose={() => setQuickAddOpen(false)} onAction={openQuickAction}/>}
+      {quickMileage && activeCars.length > 0 && <InlineMileageEditor
+        initialOpen cars={activeCars} vehicleId={primaryVehicleId || activeCars[0].id}
+        currentKm={(activeCars.find(car => car.id === primaryVehicleId) ?? activeCars[0]).odometer}
+        preview={!!previewData} today={nowDate} onDismiss={() => setQuickMileage(false)}
+        onSaved={async () => { await refresh(); setNotice(language === 'en' ? 'Mileage saved.' : 'Kilometrajul a fost salvat.'); }}/>}
       {launcherOpen && <Dialog title={language==='en'?'Search & quick actions':'Căutare și acțiuni rapide'} onClose={()=>setLauncherOpen(false)}><WorkspaceLauncher data={data} language={language} navigate={navigate} onCreate={kind=>{setLauncherOpen(false);setError('');setModal({kind: kind === 'vehicle' || activeCars.length ? kind : 'vehicle'});}} onRecord={record=>{setLauncherOpen(false);setModal({kind:record.kind as 'document'|'service'|'expense',record});}} onVehicle={id=>navigate('Garaj', 'push', id)} /></Dialog>}
       {racingMenu&&<MobileMenu active={tab} onClose={()=>setRacingMenu(false)} name={name} premium={!!data?.premium} navigate={navigate} onSignOut={()=>void signOut()} preview={!!previewData} signingOut={signingOut}/>}
       <aside className="rg-sidebar sidebar">
@@ -1068,7 +1101,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
       {data&&!previewData&&<NativeTripSync ownerId={data.profile.userId} vehicles={data.vehicles.filter(v=>!v.archived)} onUpdated={refresh} onReview={()=>navigate('Plan întreținere')} english={language==='en'}/>}
       <SiteLanguage language={language} />
       <ApplicationHeader android={androidApk} menuOpen={racingMenu} onMenu={()=>setRacingMenu(true)} onHelp={()=>void navigate('Centru de ajutor')} onHome={()=>void navigate('Dashboard')} reference onLanguage={changeLanguage} title={tab === 'Dashboard' ? (language==='en'?'Home':'Acasă') : (tab==='Feedback utilizatori'?(language==='en'?'User feedback':'Feedback utilizatori'):(workspaceSections.find(s=>s.id===tab)?.[language] ?? tab))} name={name} unread={data?.notifications.filter(n=>!n.readAt).length ?? 0} premium={!!data?.premium} onSearch={()=>setLauncherOpen(true)} onNotifications={()=>navigate('Notificări')} onAccount={()=>navigate('Cont')} onPremium={()=>navigate('Premium')} onSignOut={()=>void signOut()} signingOut={signingOut} preview={!!previewData}/>
-      <MobileNavigation android={androidApk} menuOpen={racingMenu} smartDrive={androidApk&&smartDriveEnabled} onMenu={()=>setRacingMenu(true)} tab={tab} navigate={navigate} path={previewData?'/previzualizare':'/cont'} onAdd={()=>setLauncherOpen(true)}/>
+      <MobileNavigation android={androidApk} menuOpen={racingMenu} smartDrive={androidApk&&smartDriveEnabled} onMenu={()=>setRacingMenu(true)} tab={tab} navigate={navigate} path={previewData?'/previzualizare':'/cont'} onAdd={()=>setQuickAddOpen(true)}/>
       <main id="workspace-main" tabIndex={-1} aria-busy={busy||!data}
         className={
           'main workspace-' +
@@ -2065,7 +2098,12 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
         )}
         {modal && data && (
           <SignatureDialog
-            title={modal.kind === 'vehicle'
+            title={modal.quickAction === 'fuel' ? (language === 'en' ? 'Add fuel fill' : 'Adaugă alimentare')
+              : modal.quickAction === 'inspection' ? (language === 'en' ? 'Add scheduled maintenance' : 'Adaugă revizie')
+              : modal.quickAction === 'tires' ? (language === 'en' ? 'Add tires' : 'Adaugă anvelope')
+              : modal.quickAction === 'event' ? (language === 'en' ? 'Add vehicle event' : 'Adaugă eveniment auto')
+              : modal.quickAction === 'reminder' ? (language === 'en' ? 'Schedule a service reminder' : 'Planifică un reminder de service')
+              : modal.kind === 'vehicle'
               ? modal.vehicle ? (language === 'en' ? 'Edit vehicle' : 'Editează vehiculul') : (language === 'en' ? 'Add vehicle' : 'Adaugă vehicul')
               : modal.completionOf ? (language === 'en' ? 'Record completed service' : 'Înregistrează lucrarea efectuată')
               : modal.kind === 'service' ? modal.record
@@ -2075,7 +2113,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                 ? (language === 'en' ? 'Edit document' : 'Editează documentul') : (language === 'en' ? 'Add document' : 'Adaugă document')
               : modal.record ? (language === 'en' ? 'Edit expense' : 'Editează cheltuiala') : (language === 'en' ? 'Add expense' : 'Adaugă cheltuială')}
             icon={modal.kind === 'vehicle' ? CarFront : modal.kind === 'service' ? Wrench : modal.kind === 'document' ? Files : Wallet}
-            compact={modal.kind === 'expense'}
+            compact={modal.kind === 'expense' && modal.quickAction !== 'fuel'}
             wide={modal.kind !== 'expense'}
             busy={busy || recordSaving}
             onClose={closeRecord}
@@ -2087,12 +2125,12 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
               <RecordEditor
                 key={modal.completionOf ? 'completion:' + modal.completionOf : modal.record?.id || modal.kind}
                 kind={modal.kind}
-                initialCategory={tab === 'RCA & Rovinietă' ? renewalCategory : undefined}
+                initialCategory={modal.initialCategory ?? (tab === 'RCA & Rovinietă' ? renewalCategory : undefined)}
                 record={modal.record}
                 initialDate={modal.initialDate}
                 planned={modal.planned || (!modal.completionOf && !!modal.record && isPlannedService(modal.record, nowDate))}
                 data={data}
-                vehicleId={filter || undefined}
+                vehicleId={(modal.quickAction ? primaryVehicleId : filter) || undefined}
                 onDirty={setRecordDirty}
                 onCancel={closeRecord}
                 uploading={recordUploading}

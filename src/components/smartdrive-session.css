@@ -489,3 +489,36 @@
 .sd-live-cockpit.rg-smartdrive-map[data-guiding=true]:has([data-map-theme=night]) .sd-route-strip {
   background:#102b37;color:#e2f1f5;border-color:#416478;
 }
+
+/* Signature 22 trip controls and recorded data */
+.rg-sd-record-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+.sd-live-cockpit .rg-sd-record-actions :is(.sd-finish,.sd-pause) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 44px; padding: 6px 9px; font-size: .79rem; white-space: normal;
+}
+.sd-live-cockpit .rg-sd-record-actions .sd-pause {
+  background: #e6f2f5; color: #0c4253; border: 1px solid #bfd9e1; border-radius: 12px;
+}
+.rg-sd-speed-ring { position: absolute; inset: 3px; margin: auto; width: calc(100% - 6px); color: #76cddd; opacity: .66; pointer-events: none; }
+.rg-navigation-speed[data-over-limit=true] .rg-sd-speed-ring { color: #f7ac69; }
+.sd-live-cockpit.rg-smartdrive-map[data-android-apk=true] .rg-navigation-speed :is(.ac-drive-speed-number,span) { position: relative; }
+.sd-trip-review {
+  inset: auto max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+  width: min(584px, calc(100% - 16px)); max-height: 87dvh; overscroll-behavior: contain;
+  box-shadow: 0 16px 70px #021d2c50;
+}
+.sd-trip-review > h2 { margin: 0 0 8px; font-size: clamp(1.25rem,4vw,1.65rem); }
+.rg-trip-review-metrics { display: grid; min-width: 0; gap: 10px; }
+.rg-trip-review-metrics > header { display: flex; justify-content: space-between; gap: 5px 12px; align-items: baseline; flex-wrap: wrap; }
+.rg-trip-review-metrics > header span { color: var(--color-muted); font-size: .82rem; }
+.rg-trip-review-metrics > dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; margin: 0; }
+.rg-trip-review-metrics > dl > div { min-width: 0; padding: 8px 10px; border-radius: 12px; background: var(--color-surface-muted); }
+.rg-trip-review-metrics dt { display: flex; gap: 5px; align-items: center; color: var(--color-muted); font-size: .76rem; }
+.rg-trip-review-metrics dt svg { flex: 0 0 16px; }
+.rg-trip-review-metrics dd { margin: 4px 0 0; line-height: 1.15; font-weight: 720; font-size: 1.08rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rg-trip-review-map { min-width: 0; overflow: clip; border-radius: 14px; }
+.rg-trip-review-map .ac-road-map { min-height: 200px; height: min(28dvh,260px); }
+@media (max-width: 520px) {
+  .rg-trip-review-metrics > dl { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .sd-live-cockpit .sd-summary-body:has(.sd-pause) { flex-wrap: wrap; }
+}

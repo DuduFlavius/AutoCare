@@ -12,12 +12,13 @@ import dynamic from 'next/dynamic';
 import { clearTripRoutes, readTripRoute } from '@/lib/local-trip-routes';
 import { driveDuration } from '@/lib/drive-display';
 import MapStage from './map-stage';
+import DriveTripReview from './drive-trip-review';
 import { Gauge, History, Bell, Route, Clock3 } from 'lucide-react';
 import { mileageMetrics } from '@/lib/smartdrive-metrics';
 const RoadMapView = dynamic(() => import('./road-map'), { ssr: false });
 type Vehicle = { id: string; brand: string; model: string; plate?: string; odometer: number };
 type Reading = { id: string; odometer: number; recordedAt: string; source: string };
-type Trip = { id: string; distanceMeters: number; durationSeconds: number; startedAt: string };
+type Trip = { id: string; distanceMeters: number; durationSeconds: number; startedAt: string; endedAt?: string; source?: string };
 type TripStats = { count: number; meters: number; seconds: number };
 type Preferences = { frequencyDays: number; enabled: boolean };
 async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
@@ -155,6 +156,13 @@ export default function SmartDriveHistory({ vehicles, preview, onUpdateMileage, 
         </nav>}
       </div>
       <div className="ac-trip-history-map">
+        {selectedTrip && <DriveTripReview
+          meters={selectedTrip.distanceMeters} seconds={selectedTrip.durationSeconds}
+          startedAt={Date.parse(selectedTrip.startedAt)} endedAt={selectedTrip.endedAt ? Date.parse(selectedTrip.endedAt) : null}
+          timezone={timezone} points={route ?? undefined}
+          vehicle={currentVehicle && [currentVehicle.brand, currentVehicle.model, currentVehicle.plate].filter(Boolean).join(' · ')}/>}
+        {selectedTrip?.source === 'browser-gps-synced' &&
+          <p className="small" role="status">{t('Kilometraj sincronizat', 'Mileage synced')}</p>}
         {route && route.length > 1 ? (
           <MapStage title={t('Traseu salvat', 'Saved route')} english={english}>
             <RoadMapView key={selectedTrip.id} points={route} history active={false} english={english} />
