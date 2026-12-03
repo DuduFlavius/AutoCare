@@ -235,3 +235,14 @@ html body .mail-center.mail-studio .mail-recipients .studio-recipient input[type
 .studio-language-picker label {display:flex;flex-direction:row;align-items:center;gap:7px;min-height:44px;padding:7px 10px;border:1px solid var(--color-border);border-radius:8px;cursor:pointer}
 .studio-language-picker label:has(input:checked) {background:var(--color-primary-soft);border-color:var(--color-primary)}
 .studio-language-picker input[type=radio] {inline-size:auto;min-block-size:0;margin:0;accent-color:var(--color-primary)}
+.mail-studio .sig-mail-index {display:grid;grid-template-columns:minmax(0,1.8fr) minmax(160px,.8fr);justify-content:space-between;align-items:end;gap:12px}
+.mail-studio .sig-mail-primary {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;min-width:0}
+.mail-studio .sig-mail-primary button {min-width:0;min-height:48px;display:flex;align-items:center;justify-content:center;white-space:normal;overflow-wrap:anywhere;gap:6px;padding:8px;font-size:.81rem}
+.mail-studio .sig-mail-primary button svg {flex:none}
+.mail-studio .sig-mail-other {display:grid;gap:4px;min-width:0;font-size:.78rem}
+.mail-studio .sig-mail-other select {min-height:48px;min-width:0;width:100%;margin:0}
+@media (max-width:980px) {
+  .mail-studio .sig-mail-index {grid-template-columns:minmax(0,1fr)}
+  .mail-studio .sig-mail-primary {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mail-studio .sig-mail-primary button {justify-content:start;text-align:start}
+}

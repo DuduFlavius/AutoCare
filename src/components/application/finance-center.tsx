@@ -161,15 +161,15 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
         </button>)}
       </div>
     </section>}
-    {section==='summary'&&<section className="rg-finance-snapshot">
+    {section==='summary'&&<div className="sig-finance-summary"><section className="rg-finance-snapshot">
       <header><span>{t('Total în selecție','Selection total')}</span><strong>{historyKnown.length?money(historyTotal):'—'}</strong>
         <small>{historyKnown.length} {t('costuri înregistrate','recorded costs')}</small></header>
       {!!historyKnown.length&&<div className="rg-finance-snapshot-breakdown">
-        <SignatureDonut segments={segments} label={t('Categorii','Categories')} total={String(segments.filter(row=>row.amount>0).length)}/>
+        <SignatureDonut segments={segments} label={t('Categorii','Categories')} total={money(historyTotal)} format={money}/>
         <ul>{segments.filter(row=>row.amount>0).slice(0,3).map(row=><li key={row.key}><span><i style={{background:row.color}} aria-hidden="true"/>{categoryName(row.key)}</span><strong>{money(row.amount)}</strong></li>)}</ul>
       </div>}
-    </section>}
-    {section==='summary'&&<section className="ac-finance-kpis" aria-label={t('Rezumat financiar', 'Financial overview')}>
+    </section>
+    <section className="ac-finance-kpis" aria-label={t('Rezumat financiar', 'Financial overview')}>
       {[
         [Wallet, t('Luna curentă', 'Current month'), report.monthKnown ? money(report.monthBani) : '—', t('Costuri înregistrate', 'Recorded costs')],
         [CalendarDays, t('Anul curent', 'Current year'), report.yearKnown ? money(report.yearBani) : '—', year],
@@ -179,7 +179,7 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
         const MetricIcon = Icon as typeof Wallet;
         return <article key={String(label)} className="ac-finance-card"><MetricIcon size={18} aria-hidden="true" /><span>{String(label)}</span><strong>{String(value)}</strong><small>{String(detail)}</small></article>;
       })}
-    </section>}
+    </section></div>}
     {section==='trends'&&<section className="ac-finance-card ac-finance-chart">
         <header><div><h3>{t('Evoluția cheltuielilor', 'Expense trends')}</h3><p>{view === 'year' ? year + ' / ' + (y - 1) : month + ' / ' + prevMonth}</p></div>
           <div className="ac-finance-toggle">{(['month', 'year'] as const).map(value => <button key={value} type="button" aria-pressed={view === value} onClick={() => { setView(value); setRange(value); setPage(0); setPoint(null); }}>{value === 'month' ? t('Lunar', 'Monthly') : t('Anual', 'Annual')}</button>)}</div>
@@ -202,7 +202,7 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
         </section>}
     {section==='categories'&&data.premium&&<section className="ac-finance-categories ac-finance-card" aria-labelledby="ac-category-title">
       <h3 id="ac-category-title" className="ac-category-heading">{t('Cheltuieli pe categorii','Expenses by category')}</h3>
-      <SignatureDonut segments={segments} label={t('Total selecție','Selection total')} total={historyKnown.length?money(historyTotal):'—'}/>
+      <SignatureDonut segments={segments} label={t('Total selecție','Selection total')} total={historyKnown.length?money(historyTotal):'—'} format={money}/>
       {selection.categories.length ? <ul className="ac-category-list">
         {selection.categories.map(item => {
           const Icon = categoryIcons[financeGroup({category:item.name,kind:item.kind})];

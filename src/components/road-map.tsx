@@ -2,8 +2,8 @@
 import type { SpeedRoad } from '@/lib/road-speed-limit';
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
-import { Crosshair,Layers,Sun,Moon } from 'lucide-react';
-import type { Map as RoadMap, Marker, GeoJSONSource, AllPaintProperties } from 'maplibre-gl';
+import { Crosshair,Layers,Sun,Moon,RefreshCw } from 'lucide-react';
+import type { Map as RoadMap, Marker, GeoJSONSource, AllPaintProperties, StyleSpecification } from 'maplibre-gl';
 import { createRoadPositionMarker, updateRoadPositionMarker } from '@/lib/road-position-marker';
 import { autoPointCategories, type AutoPoint, type MapArea } from '@/lib/auto-points';
 import {drivingBearing,drivingView,drivingInsets,cameraSettlingTime} from '@/lib/driving-camera';
@@ -133,6 +133,7 @@ export default function RoadMapView({
     const routePoints = alternateRoutes?.length ? [...plannedRoute, ...alternateRoutes.flatMap(route => route.coordinates)] : plannedRoute;
     view.fitBounds(plannedRouteBounds(routePoints), { padding: Math.min(58, view.getCanvas().clientHeight * .2), maxZoom: 16, duration: 650 });
   }
+  const [mapAttempt, setMapAttempt] = useState(0);
   const manualZoom = useRef<number | null>(null);
   const [opened,setOpened]=useState(visible);
   useEffect(()=>{if(visible)setOpened(true);},[visible]);
@@ -144,9 +145,22 @@ export default function RoadMapView({
     let disposed = false,
       resize: ResizeObserver | undefined;
     let recoveryTimer:number|undefined;
+    const styleRequest = new AbortController();
+    const styleDeadline = window.setTimeout(() => styleRequest.abort(), 6500);
+    async function fetchStyle(): Promise<StyleSpecification> {
+      try {
+        const response = await fetch(roadMapStyle, { signal: styleRequest.signal });
+        if (!response.ok) throw new Error('Street map style returned HTTP ' + response.status);
+        return await response.json() as StyleSpecification;
+      } finally {
+        window.clearTimeout(styleDeadline);
+      }
+    }
     function fallback(){
       if(disposed)return;
       disposed=true;
+      styleRequest.abort();
+      window.clearTimeout(styleDeadline);
       window.clearTimeout(fallbackTimer);
       window.clearTimeout(recoveryTimer);
       window.cancelAnimationFrame(animationFrame.current);
@@ -162,15 +176,15 @@ export default function RoadMapView({
     }
     // Keep working tiles when a single tile fails. Fall back only if the map cannot load.
     const fallbackTimer=window.setTimeout(fallback,15000);
-    void import('maplibre-gl')
-      .then((lib) => {
+    void Promise.all([import('maplibre-gl'), fetchStyle()])
+      .then(([lib, style]) => {
         if (disposed || !host.current) return;
         lib.setWorkerUrl('/maps/maplibre-gl-worker.mjs');
         const p = latestPosition.current,initial=areaRef.current;
         try {
           const view = new lib.Map({
             container: host.current,
-            style: roadMapStyle,
+            style,
             transformStyle: (_previous, next) => streetOnlyStyle(next,dayRef.current),
             center: initial ? [initial.longitude, initial.latitude] : p ? [p.longitude, p.latitude] : [24.9668, 45.9432],
             zoom: initial?.zoom ?? (p ? 15.8 : 5.2),
@@ -223,9 +237,8 @@ export default function RoadMapView({
             window.clearTimeout(recoveryTimer);
             reframeCamera(revision=>revision+1);
           });
-          view.on('load', () => {
+          view.once('load', () => {
             if (disposed) return;
-            window.clearTimeout(fallbackTimer);
             view.addSource('directions-alternates', { type:'geojson', data: alternateRouteGeometry([]) });
             view.addLayer({ id:'directions-alternates-line',type:'line',source:'directions-alternates',
               paint:{'line-color':'#677e9b','line-width':6,'line-opacity':.8,'line-dasharray':[1.5,.5]},
@@ -275,6 +288,7 @@ export default function RoadMapView({
               view.fitBounds(tripBounds(latest.current), { padding: 52, maxZoom: 16, duration: 0 });
             } else if (position && follow.current)
               view.jumpTo({ center: [position.longitude, position.latitude], zoom: 16 });
+            window.clearTimeout(fallbackTimer);
             setLoading(false);
           });
           let lastWidth=0,lastHeight=0;
@@ -296,13 +310,15 @@ export default function RoadMapView({
       })
       .catch((error) => {
         console.warn(
-          'AutoCare street-map module unavailable',
+          'AutoCare vector map resources unavailable',
           error instanceof Error ? error.message : 'Map unavailable',
         );
         fallback();
       });
     return () => {
       disposed = true;
+      styleRequest.abort();
+      window.clearTimeout(styleDeadline);
       window.clearTimeout(fallbackTimer);
       window.clearTimeout(recoveryTimer);
       if(trackUpdate.current!==null)window.clearTimeout(trackUpdate.current);
@@ -314,7 +330,7 @@ export default function RoadMapView({
       map.current?.remove();
       map.current = null;
     };
-  }, [english, history, opened]);
+  }, [english, history, opened, mapAttempt]);
   const priorRouteMatch = useRef<RouteCameraMatch | undefined>(undefined);
   const previousPositionSegment = useRef<string | undefined>(undefined);
   const turnDistance = useRef(untilTurn);
@@ -533,7 +549,12 @@ export default function RoadMapView({
     <RasterRoadMap points={points} mappedRoads={traceRoads} position={position} active={active} visible={visible} english={english} history={history} initialArea={initialArea} onAreaChange={onAreaChange} autoPoints={autoPoints} onAutoPoint={onAutoPoint} onLocate={onLocate} locating={locating} locationError={locationError} onDestination={onDestination} plannedRoute={plannedRoute} alternateRoutes={alternateRoutes} onSelectRoute={onSelectRoute} destination={destination} routeStart={routeStart}/>
     {!history && <div className="rg-map-modes">{themeToggle}</div>}
     {appearance}
-    <p className="rg-map-fallback-note" role="status">{english ? '2D fallback map' : 'Hartă de rezervă 2D'}</p>
+    <div className="rg-map-fallback-note">
+      <span>{english ? '2D map' : 'Hartă 2D'}</span>
+      <button type="button" onClick={() => {setLoading(true);setFailed(false);setMapAttempt(attempt=>attempt+1);}}>
+        <RefreshCw size={14} aria-hidden="true"/>{english ? 'Retry map' : 'Reîncearcă harta'}
+      </button>
+    </div>
   </div>;
   return (
     <div className="ac-road-map" data-workspace-ui data-map-theme={daylight ? 'day' : 'night'} data-map-quality={effective}>

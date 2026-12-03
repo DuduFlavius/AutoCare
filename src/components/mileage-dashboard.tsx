@@ -141,11 +141,11 @@ export default function MileageDashboard({cars,primaryId,timezone,preview,onUpda
             {!!monthly.disjoint&&<p>{t('Lunile cu scăderi ale odometrului nu au total calculat.','Totals are unavailable for months with a decreasing odometer.')}</p>}
           </>}
         </section>
-        <dl className="rg-mileage-metrics">
+        <aside className="sig-distance-overview"><h3>{t('Distanță parcursă','Distance travelled')}</h3><dl className="rg-mileage-metrics">
           <div><dt><Route size={17}/>{t('Distanță în interval','Distance in period')}</dt><dd>{km(series.distance)}</dd></div>
           <div><dt><TrendingUp size={17}/>{t('Media zilnică','Daily average')}</dt><dd>{series.average==null?'—':km(series.average)+t('/zi','/day')}</dd></div>
           <div><dt><ArrowDownUp size={17}/>{t('Față de perioada anterioară','Versus previous period')}</dt><dd>{change(difference)}</dd><small>{previous?.distance==null?t('Necesită citiri în ambele perioade','Requires readings in both periods'):t('Anterior','Previous')+' · '+km(previous.distance)}</small></div>
-        </dl>
+        </dl></aside>
       </div>}
       {view==='history'&&
       <section className="ac-mileage-panel">

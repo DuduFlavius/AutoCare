@@ -70,7 +70,10 @@ export function SignaturePlot({ points, title, format, empty, selectLabel, mode 
   };
   const lines=paths('value');
   const references=mode==='bar'?[]:paths('reference');
-  function select(i:number) { setPicked(points[i].key); onSelect?.(i); }
+  function select(i: number) {
+    setPicked(points[i].key);
+    onSelect?.(i);
+  }
   function pointer(event: PointerEvent<SVGSVGElement>) {
     if (event.type==='pointerdown') {
       drag.current=event.pointerId;
@@ -84,17 +87,28 @@ export function SignaturePlot({ points, title, format, empty, selectLabel, mode 
       const middle=(low+high)>>>1;
       if(x(middle)<cursor)low=middle+1;else high=middle;
     }
+    // Pointer selection follows the rendered geometry, including irregular dates.
     const next=low>0&&Math.abs(x(low-1)-cursor)<=Math.abs(x(low)-cursor)?low-1:low;
     if(next!==index) select(next);
   }
   function stopPointer() { drag.current=null; setInspecting(false); }
   const pickedValue=item.value!=null&&Number.isFinite(item.value)?format(item.value):'—';
+  const referenceValue=item.reference!=null&&Number.isFinite(item.reference)?format(item.reference):'—';
+  const difference=item.value!=null&&item.reference!=null&&Number.isFinite(item.value-item.reference)?item.value-item.reference:null;
   const landmarks = [...new Set([0, Math.floor((points.length-1)/2), points.length-1])];
   const barWidth = Math.min(42,(right-left)/points.length*.62);
   return <figure className="rg-signature-plot" data-compact={compact || undefined} data-mode={mode} data-accent={accent} aria-label={title}>
     <figcaption className="rg-signature-chart-readout">
-      <span>{item.label}{item.detail && <small>{item.detail}</small>}</span>
-      <strong>{pickedValue}{referenceLabel&&<small>{referenceLabel} · {item.reference==null?'—':format(item.reference)}</small>}</strong>
+      <div className="rg-chart-reading">
+        <span>{item.label}</span>
+        <strong>{pickedValue}</strong>
+        {item.detail && <small>{item.detail}</small>}
+      </div>
+      {referenceLabel&&<div className="rg-chart-comparison">
+        <span><i aria-hidden="true"/>{referenceLabel}</span>
+        <strong>{referenceValue}</strong>
+        {difference!=null&&difference!==0&&<small className="rg-chart-difference" aria-label="Δ">{difference>0?'+':'−'}{format(Math.abs(difference))}</small>}
+      </div>}
     </figcaption>
     <div className="rg-signature-chart-grid">
       <div className="rg-signature-chart-axis" aria-hidden="true">{ticks.map(tick=><span key={tick}>{format(lower+(upper-lower)*tick)}</span>)}</div>
@@ -115,7 +129,7 @@ export function SignaturePlot({ points, title, format, empty, selectLabel, mode 
             {references.map(({path})=><path key={path} d={path} fill="none" stroke="var(--color-muted)" strokeDasharray="4 5" strokeWidth="1.75" vectorEffect="non-scaling-stroke"/>)}
             {lines.map(({group,path})=><g key={group[0].x+':'+group[0].y+':'+path}>
               {group.length>1&&<path d={`${path} L${group.at(-1)?.x},${bottom} L${group[0].x},${bottom} Z`} fill={`url(#${gradient})`}/>}
-              <path d={path} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
+              <path className="rg-chart-line" d={path} fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
             </g>)}
           </>}
         </svg>
@@ -126,12 +140,12 @@ export function SignaturePlot({ points, title, format, empty, selectLabel, mode 
         })}
       </div>
       <div className="rg-signature-chart-dates" aria-hidden="true" data-positioned={!!axisTicks || undefined}>
-        {axisTicks ? axisTicks.map(tick=><span key={tick.label} style={{insetInlineStart:(left+(right-left)*tick.position)/width*100+'%'}}>{tick.label}</span>)
+        {axisTicks ? axisTicks.map(tick=><span key={tick.label+tick.position} style={{insetInlineStart:(left+(right-left)*tick.position)/width*100+'%'}}>{tick.label}</span>)
           : landmarks.map(i=><span key={points[i].key}>{points[i].label}</span>)}
       </div>
     </div>
     {points.length>1&&<input className="rg-signature-chart-slider" type="range" min="0" max={points.length-1} value={index} aria-label={selectLabel}
-      onFocus={()=>setInspecting(true)} onBlur={stopPointer} aria-valuetext={item.label+' · '+(pickedValue==='—'?empty:pickedValue)} onChange={event=>select(Number(event.target.value))}/>}
+      onFocus={()=>setInspecting(true)} onBlur={stopPointer} aria-valuetext={[item.label,pickedValue==='—'?empty:pickedValue,referenceLabel&&referenceLabel+' '+referenceValue].filter(Boolean).join(' · ')} onChange={event=>select(Number(event.target.value))}/>}
   </figure>;
 }
 
@@ -144,15 +158,15 @@ export function SignatureDonut({ segments, label, total, format }:{
   const sum=values.reduce((n,segment)=>n+segment.amount,0);
   let offset=0;
   return <div className="rg-signature-ring">
-    <svg viewBox="0 0 120 120" role="group" aria-label={label}>
+    <svg viewBox="0 0 120 120" role="group" data-selected={!!selected || undefined} aria-label={label}>
       <circle cx="60" cy="60" r="51" fill="none" stroke="var(--color-border)" strokeWidth="12"/>
       {values.map(segment=>{
         const start=offset,share=segment.amount/sum*100;
         offset+=share;
-        return <circle key={segment.key} tabIndex={0} role="button" aria-pressed={selected?.key===segment.key} aria-label={(segment.label??segment.key)+' · '+(format?.(segment.amount)??Math.round(share)+'%')} onClick={()=>setActive(key=>key===segment.key?undefined:segment.key)} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();setActive(key=>key===segment.key?undefined:segment.key);}}} cx="60" cy="60" r="51" pathLength="100" fill="none" stroke={segment.color} strokeWidth="12"
+        return <circle key={segment.key} className="rg-chart-slice" tabIndex={0} role="button" aria-pressed={selected?.key===segment.key} aria-label={(segment.label??segment.key)+' · '+(format?.(segment.amount)??Math.round(share)+'%')} onClick={()=>setActive(key=>key===segment.key?undefined:segment.key)} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();setActive(key=>key===segment.key?undefined:segment.key);}}} cx="60" cy="60" r="51" pathLength="100" fill="none" stroke={segment.color} strokeWidth="12"
           strokeDasharray={`${share} 100`} strokeDashoffset={-start} transform="rotate(-90 60 60)"/>;
       })}
     </svg>
-    <div aria-live="polite"><span>{selected?.label??selected?.key??label}</span><strong>{selected?format?.(selected.amount)??Math.round(selected.amount/sum*100)+'%':total}</strong></div>
+    <div aria-live="polite"><span>{selected?.label??selected?.key??label}</span><strong>{(selected?format?.(selected.amount)??Math.round(selected.amount/sum*100)+'%':total).replace(/[\u00a0\u202f](?=\p{Sc}|[A-Z]{3}\b)/gu,' ')}</strong></div>
   </div>;
 }

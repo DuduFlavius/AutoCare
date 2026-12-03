@@ -75,6 +75,7 @@ import './application/reference-board.css';
 import './application/signature-shell.css';
 import './application/home-chat-polish.css';
 import './application/signature-native.css';
+import './application/signature-workspaces.css';
 import ServiceMileage from './service-mileage';
 import {parseServiceDetails} from '@/lib/service-details';
 import {completedServiceSeed} from '@/lib/completed-service';
@@ -524,10 +525,6 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     refresh();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   }, []);
-  useEffect(() => {
-    if (previewData || tab !== 'Notificări' || !data?.notifications.some(n => !n.readAt)) return;
-    void api('notifications/read', 'POST').then(() => refresh()).catch(e => setError(e.message));
-  }, [tab, previewData, data?.notifications]);
   useEffect(() => {
     if (previewData) return;
     if (tab === 'Abonament' || tab === 'Premium') void refresh(true);
@@ -1694,8 +1691,8 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
               action={['Descoperă aplicația Android','Explore the Android app']} onAction={()=>window.location.assign(language==='en'?'/en/download':'/descarca')}/>:<section className="ac-home-smartdrive"><h2>SmartDrive GPS</h2><p>{language==='en'?'Navigation and trip recording are available in the AutoCare Android app.':'Navigația și înregistrarea traseelor sunt disponibile în aplicația AutoCare pentru Android.'}</p><a className="primary" href="/aplicatie-auto">{language==='en'?'Install AutoCare for Android':'Instalează AutoCare pentru Android'}</a><button type="button" onClick={()=>navigate('Kilometraj')}>{language==='en'?'Mileage and trip history':'Kilometraj și istoric trasee'}</button></section>)}
             {androidApk&&(smartDriveEnabled?(smartDriveOpened||tab==='Plan întreținere')&&<div hidden={tab!=='Plan întreținere'}><MileagePlanner onExit={()=>{void navigate('Dashboard');}} data={data} preview={!!previewData} onUpdated={refresh} onError={setError} driveVisible={tab==='Plan întreținere'} initialDrive={initialDrive}/></div>:tab==='Plan întreținere'&&<SmartDriveMaintenance english={language==='en'} onBack={()=>navigate('Acasă')}/>)}
             {tab === 'Notificări' && (
-              <div className="overview-stack">
-                <section className="ac-notification-toolbar" data-workspace-ui><span><BellRing size={24} strokeWidth={1.6}/><b>{data.notifications.filter(row=>!row.readAt).length}</b></span><h2>{data.notifications.some(row=>!row.readAt)?(language==='en'?'Your new notifications':'Notificările tale noi'):(language==='en'?'You are up to date':'Ești la zi')}</h2><p>{language==='en'?'Your vehicle deadlines and important alerts, in one place.':'Termenele mașinii și alertele importante, într-un singur loc.'}</p><button className="ac-m-primary" type="button" disabled={busy||!!previewData} onClick={()=>void act(registerPush,language==='en'?'Notifications activated on this device.':'Notificările au fost activate pe acest dispozitiv.') }><BellRing size={18}/>{language==='en'?'Activate notifications':'Activează notificările'}</button></section>
+              <div className="sig-alert-layout">
+                <aside className="sig-alert-index"><section className="ac-notification-toolbar" data-workspace-ui><span><BellRing size={24} strokeWidth={1.6}/><b>{data.notifications.filter(row=>!row.readAt).length}</b></span><h2>{data.notifications.some(row=>!row.readAt)?(language==='en'?'Your new notifications':'Notificările tale noi'):(language==='en'?'You are up to date':'Ești la zi')}</h2><p>{language==='en'?'Your vehicle deadlines and important alerts, in one place.':'Termenele mașinii și alertele importante, într-un singur loc.'}</p><button className="ac-m-primary" type="button" disabled={busy||!!previewData} onClick={()=>void act(registerPush,language==='en'?'Notifications activated on this device.':'Notificările au fost activate pe acest dispozitiv.') }><BellRing size={18}/>{language==='en'?'Activate notifications':'Activează notificările'}</button></section>
                 <details className="ac-notification-setup"><summary>{language==='en'?'Notification delivery settings':'Setări de livrare a notificărilor'}</summary><PushSettings
                   configured={data.notificationSetup.pushConfigured}
                   emailConfigured={data.notificationSetup.emailConfigured}
@@ -1708,7 +1705,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                     ).then(() => {})
                   }
                 />
-                </details><ReminderInbox
+                </details><AppUpdateSettings/></aside><div className="sig-alert-feed"><ReminderInbox
                   data={data}
                   open={(record) =>
                     setModal({ kind: record.kind as 'document' | 'service' | 'expense', record })
@@ -1716,7 +1713,6 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                 />
                 <section className="card autocare-notifications">
                   <div className="autocare-notifications-header">
-                    <AppUpdateSettings />
                     <div><h3>{language === 'en' ? 'Your alerts' : 'Alertele tale'}</h3><p>{language === 'en' ? 'Review, mark as read or dismiss.' : 'Consultă, marchează ca citite sau elimină alertele.'}</p></div>
                     <button type="button" className="autocare-notifications-settings" onClick={async () => { if (await navigate('Setări')) setSettingsPanel('alerts'); }}>
                       {language === 'en' ? 'Preferences' : 'Preferințe'}
@@ -1731,7 +1727,8 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                   {data.notifications.some(item => !unreadOnly || !item.readAt) ? (
                     <div className="autocare-notifications-list">
                       {data.notifications.filter(item => !unreadOnly || !item.readAt).map(item => (
-                        <article key={item.id} className="ac-alert-row">
+                        <article key={item.id} className="ac-alert-row" data-unread={!item.readAt || undefined}>
+                          <BellRing size={18} aria-hidden="true"/>
                           <div className="autocare-notification-content">
                             <strong data-user-content>{item.message}</strong><small>{item.localDate} · {item.channel}</small>
                           </div>
@@ -1747,7 +1744,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                       ))}
                     </div>
                   ) : <Empty text={language === 'en' ? 'No alerts to show.' : 'Nu există alerte de afișat.'}/>}
-                </section>
+                </section></div>
               </div>
             )}
             {tab === 'Centru de suport' && (
@@ -1777,9 +1774,21 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
             )}
             {tab === 'Setări' && (
               <div className="ws-settings-layout ac-settings-premium">
-              <nav className="ws-settings-nav" aria-label={language==='en'?'Settings categories':'Categorii setări'} data-workspace-ui>{([['account','Setări cont','Account Settings'],['alerts','Notificări și email','Notifications & email'],['device','Aplicație și afișare','App & display'],['help','Ajutor','Help']] as const).map(([id,ro,en])=><button type="button" key={id} aria-current={settingsPanel===id?'page':undefined} onClick={()=>setSettingsPanel(id)}>{language==='en'?en:ro}<ArrowUpRight size={15}/></button>)}</nav>
+              <nav className="ws-settings-nav sig-settings-nav" aria-label={language==='en'?'Settings categories':'Categorii setări'} data-workspace-ui>
+                {([
+                  ['account','Setări cont','Account Settings',Shield],['alerts','Notificări și email','Notifications & email',BellRing],
+                  ['device','Aplicație și afișare','App & display',SlidersHorizontal],['help','Ajutor','Help',MessageSquare],
+                ] as const).map(([id,ro,en,Icon])=><button type="button" key={id} aria-current={settingsPanel===id?'page':undefined} onClick={()=>setSettingsPanel(id)}>
+                  <Icon size={18} aria-hidden="true"/><span>{language==='en'?en:ro}</span><ChevronRight size={15} aria-hidden="true"/>
+                </button>)}
+              </nav>
               <div className="grid2 settings-workspace">
-                <section hidden={settingsPanel!=='device'} className="card ac-install-settings"><h3>AutoCare pe telefon</h3><p className="small muted">Instalează aplicația pe iPhone sau Samsung, fără să pierzi datele contului.</p><MobileInstall /><AppUpdateSettings /><WorkspacePreferences language={language} currency={preferredCurrency} onLanguage={changeLanguage} onCurrency={changeCurrency}/></section>
+                <section hidden={settingsPanel!=='device'} className="card ac-install-settings sig-device-settings">
+                  <div><h3>{language==='en'?'Display preferences':'Preferințe de afișare'}</h3>
+                    <WorkspacePreferences language={language} currency={preferredCurrency} onLanguage={changeLanguage} onCurrency={changeCurrency}/>
+                  </div>
+                  <div><h3>{language==='en'?'On this device':'Pe acest dispozitiv'}</h3><AppUpdateSettings/><MobileInstall/></div>
+                </section>
                 <section hidden={settingsPanel!=='alerts'} className="card">
                   <div className="settings-section-title">
                     <span className="list-icon">

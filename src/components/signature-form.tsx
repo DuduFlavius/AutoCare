@@ -79,7 +79,7 @@ export function SignatureDialog({ title, icon: Icon, children, onClose, busy, co
       }}>
       <header className="sf-header">
         <span className="sf-header-icon"><Icon size={22} aria-hidden="true" /></span>
-        <h2 id={titleId} ref={heading} tabIndex={-1}>{title}</h2>
+        <div className="sig-form-heading"><h2 id={titleId} ref={heading} tabIndex={-1}>{title}</h2></div>
         <button className="sf-close" type="button" aria-label={en ? 'Close' : 'Închide'} disabled={busy} onClick={onClose}><X size={20} /></button>
       </header>
       {children}
@@ -110,7 +110,10 @@ export function SignatureActions({ children, onCancel, busy, label, status, canc
 }
 
 export function SignatureGroup({title,icon:Icon,children}: {title:string;icon:LucideIcon;children:ReactNode}) {
-  return <section className="sf2-group"><h3><Icon size={17} aria-hidden="true"/>{title}</h3><div className="sf2-group-content">{children}</div></section>;
+  return <section className="sf2-group">
+    <header><span className="sig-form-section-icon"><Icon size={17} aria-hidden="true"/></span><h3>{title}</h3></header>
+    <div className="sf2-group-content">{children}</div>
+  </section>;
 }
 
 export function SignatureFold({title,summary,icon:Icon,children}: {title:string;summary?:string;icon:LucideIcon;children:ReactNode}) {

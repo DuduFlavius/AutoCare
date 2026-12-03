@@ -42,7 +42,8 @@ export function DocumentVault({data,vehicleId,onVehicle,onEdit,onCreate,onArchiv
 </details>
   <div className="ac-document-layout">
   <section className="ac-document-folder" aria-labelledby="document-folder-title">
-    <h2 id="document-folder-title">{t('Dosarul vehiculului','Vehicle folder')}</h2>
+    <header className="sig-vault-heading"><div><FileText size={22} aria-hidden="true"/><h2 id="document-folder-title">{t('Dosarul vehiculului','Vehicle folder')}</h2></div>
+      <span>{rows.length.toLocaleString(locale)} {t('documente','documents')}</span></header>
   <div className="rg-vault-cards">{rows.map(row=>{
    const car=data.vehicles.find(vehicle=>vehicle.id===row.vehicleId),files=data.attachments.filter(file=>file.recordId===row.id);
    const Icon=row.category==='RCA'||row.category==='CASCO'?ShieldCheck:row.category==='ITP'?ClipboardCheck:row.category==='Rovinietă'?Route:row.category==='Permis'||row.category==='CIV'?CreditCard:FileText;
@@ -69,7 +70,7 @@ export function DocumentVault({data,vehicleId,onVehicle,onEdit,onCreate,onArchiv
         {row.status.days!=null&&<div><dt>{row.status.days<0?t('Zile de la expirare','Days overdue'):t('Zile rămase','Days remaining')}</dt><dd>{Math.abs(row.status.days).toLocaleString(locale)}</dd></div>}
       </dl>
     </details>
-    <footer>{!preview&&<DocumentSheetAction id={row.id}/>} {files[0]&&<DocumentActions file={files[0]} previewOnly/>}
+    <footer><div className="sig-vault-files">{files[0]&&<DocumentActions file={files[0]} previewOnly/>}{!preview&&<DocumentSheetAction id={row.id}/>}</div>
      {!row.expiresAt&&!row.cancelled&&<button type="button" disabled={busy} onClick={()=>onEdit(row)}>{t('Adaugă data de expirare','Add an expiry date')}</button>}
      <ActionMenu label={t('Acțiuni pentru ','Actions for ')+row.category}><button onClick={()=>onEdit(row)}>{t('Editează','Edit')}</button><button disabled={preview||busy} onClick={()=>{setUploadRow(row);setUploadFile(null);setUploadError('');}}><Upload size={15}/>{t('Atașează document','Attach document')}</button><button onClick={()=>onHistory(row)}>{t('Istoric modificări','Change history')}</button><button disabled={preview||busy} onClick={()=>row.cancelled?onRestore(row):onArchive(row)}>{row.cancelled?t('Restaurează','Restore'):t('Arhivează','Archive')}</button>{files.map(file=><span className="ac-action-file" key={file.id}><strong data-user-content>{file.name}</strong><DocumentActions file={file}/><button disabled={preview||busy} onClick={()=>onDeleteFile(file)}>{t('Șterge atașamentul','Delete attachment')}</button></span>)}{onDelete&&<button className="ac-action-danger" disabled={busy} onClick={()=>onDelete(row)}>{t('Șterge definitiv','Delete permanently')}</button>}</ActionMenu>
     </footer>

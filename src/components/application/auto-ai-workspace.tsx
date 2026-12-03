@@ -392,7 +392,9 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, displa
             </ActionMenu>
           </div>
         </div>
-        {vehiclePicker}
+        <div className="sig-ai-context">{vehiclePicker}
+          {visibleTurns.length>0&&selectedGroup?.title&&<strong data-user-content title={selectedGroup.title}>{selectedGroup.title}</strong>}
+        </div>
 
         {!available && <p className="ac-ai-state" role="status">{t('AI-ul nu este disponibil momentan. Încearcă mai târziu sau contactează suportul.', 'AI is currently unavailable. Try later or contact support.')}</p>}
         <div ref={messageScroll} className="ac-ai-message-scroll" role="log" aria-label={t('Mesaje', 'Messages')} aria-busy={pending || loading} onScroll={event => { const el = event.currentTarget; autoScroll.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100; setAtBottom(autoScroll.current); }}>

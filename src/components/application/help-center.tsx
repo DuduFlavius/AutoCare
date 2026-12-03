@@ -1,6 +1,6 @@
 'use client';
 import {useState} from 'react';
-import {ChevronDown, Headset, LifeBuoy, Search, X} from 'lucide-react';
+import {BookOpen, ChevronDown, Headset, LifeBuoy, Search, X} from 'lucide-react';
 import {useApplicationLanguage} from '../application-locale';
 import {relevantResults} from '@/lib/relevant-search';
 import './help-center.css';
@@ -27,38 +27,46 @@ export default function HelpCenter({onSupport,onFeedback}:{onSupport:()=>void;on
   const en=useApplicationLanguage()==='en';
   const [query,setQuery]=useState('');
   const [category,setCategory]=useState('');
+  const [allCategories,setAllCategories]=useState(false);
+  const [allQuestions,setAllQuestions]=useState(false);
   const results=relevantResults(articles.filter(article=>!category||article[0]===category),query,article=>[...article]);
   return <section className="ac-help-library" data-workspace-ui>
-    <h1 id="workspace-page-title" tabIndex={-1}>{en?'Help Center':'Centrul de ajutor'}</h1>
+    <h1 id="workspace-page-title" className="sr-only" tabIndex={-1}>{en?'Help Center':'Centrul de ajutor'}</h1>
     <header className="ac-help-hero">
-      <h2>{en?'How can we help?':'Cu ce te putem ajuta?'}</h2>
+      <div className="sig-help-title"><BookOpen size={24} aria-hidden="true"/><h2>{en?'How can we help?':'Cu ce te putem ajuta?'}</h2></div>
       <label className="ac-help-search">
         <Search size={20} aria-hidden="true"/>
         <input type="search" value={query} onChange={event=>setQuery(event.target.value)} aria-label={en?'Search the help center':'Caută în centrul de ajutor'} placeholder={en?'Search the help center':'Caută în centrul de ajutor'}/>
         {query&&<button type="button" aria-label={en?'Clear search':'Șterge căutarea'} onClick={()=>setQuery('')}><X size={18}/></button>}
       </label>
     </header>
-    <details className="ac-help-categories">
-      <summary>{en?'Browse by category':'Răsfoiește după categorie'}{category&&<small>{articles.find(article=>article[0]===category)?.[en?1:0]}</small>}<ChevronDown aria-hidden="true" size={16}/></summary>
+    <div className="ac-help-layout">
+    <aside className="sig-help-index">
+    <nav className="ac-help-categories" aria-label={en?'Help categories':'Categorii de ajutor'}>
       <div>
         <button type="button" aria-pressed={!category} onClick={()=>setCategory('')}>{en?'All':'Toate'}</button>
-        {articles.map(article=><button type="button" key={article[0]} aria-pressed={category===article[0]} onClick={()=>setCategory(article[0])}>{article[en?1:0]}</button>)}
+        {articles.filter((article,index)=>allCategories||index<5||article[0]===category).map(article=><button type="button" key={article[0]} aria-pressed={category===article[0]} onClick={()=>setCategory(article[0])}>{article[en?1:0]}</button>)}
+        <button type="button" aria-expanded={allCategories} onClick={()=>setAllCategories(value=>!value)}>
+          {allCategories?(en?'Show fewer':'Arată mai puține'):(en?'All categories':'Toate categoriile')}<ChevronDown size={16} aria-hidden="true"/>
+        </button>
       </div>
-    </details>
-    <div className="ac-help-layout">
+    </nav>
+    <div className="ac-help-contact">
+      <button type="button" onClick={onSupport}><Headset size={18} aria-hidden="true"/>{en?'Open support':'Deschide suportul'}</button>
+      <button type="button" onClick={onFeedback}><LifeBuoy size={18} aria-hidden="true"/>{en?'Report a problem or suggest an idea':'Raportează o problemă sau trimite o idee'}</button>
+    </div>
+    </aside>
       <section className="ac-help-results" aria-labelledby="ac-help-questions">
         <h2 id="ac-help-questions">{en?'Questions and answers':'Întrebări și răspunsuri'}</h2>
-        {results.map(article=><details key={article[0]}>
+        {(allQuestions||query.trim()||category?results:results.slice(0,6)).map(article=><details key={article[0]}>
           <summary><span><small>{article[en?1:0]}</small><strong>{article[en?3:2]}</strong></span><ChevronDown size={18} aria-hidden="true"/></summary>
           <p>{article[en?5:4]}</p>
         </details>)}
+        {!query.trim()&&!category&&results.length>6&&<button type="button" className="sig-help-more" onClick={()=>setAllQuestions(value=>!value)} aria-expanded={allQuestions}>
+          {allQuestions?(en?'Show fewer questions':'Arată mai puține întrebări'):(en?'Show all questions':'Vezi toate întrebările')}
+        </button>}
         {!results.length&&<p role="status">{en?'No questions match your search.':'Nicio întrebare nu corespunde căutării.'}</p>}
       </section>
-      <aside className="ac-help-contact">
-        <h2>{en?'Contact AutoCare':'Contactează AutoCare'}</h2>
-        <button type="button" onClick={onSupport}><Headset size={18} aria-hidden="true"/>{en?'Open support':'Deschide suportul'}</button>
-        <button type="button" onClick={onFeedback}><LifeBuoy size={18} aria-hidden="true"/>{en?'Report a problem or suggest an idea':'Raportează o problemă sau trimite o idee'}</button>
-      </aside>
     </div>
   </section>;
 }

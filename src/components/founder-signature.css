@@ -79,13 +79,17 @@ html body .founder-signature .founder-sidebar nav button:is(.active,:hover) { ba
 
 @media (max-width:900px) {
   html body .ac-admin-frame .founder-signature .founder-sidebar {
-    background:#082e25!important;color:#effbf5!important;
+    background:var(--fc-surface,var(--color-surface))!important;color:var(--fc-text,var(--color-text))!important;
   }
   html body .ac-admin-frame .founder-signature .founder-sidebar :is(.founder-brand,.founder-owner,.founder-back,nav button) {
-    color:#effbf5!important;
+    color:var(--fc-text,var(--color-text))!important;
   }
   html body .ac-admin-frame .founder-signature .founder-sidebar nav button:is([aria-current=page],:hover) {
-    background:#17654d!important;color:white!important;border-color:#629a86!important;
+    background:var(--color-primary-soft)!important;color:var(--color-primary-ink)!important;border-color:var(--color-border)!important;
   }
-  html body .ac-admin-frame .founder-signature .founder-tool-search {color:#b4edda}
+  html body .ac-admin-frame .founder-signature .founder-tool-search {color:var(--fc-text,var(--color-text))}
 }
+.founder-signature .sig-founder-board {grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr)}
+.founder-signature .sig-founder-board .founder-command-money {font-variant-numeric:tabular-nums;padding-block:12px}
+.founder-signature .sig-founder-drilldown {display:flex;min-height:44px;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;text-align:start}
+@media(max-width:850px) {.founder-signature .sig-founder-board {grid-template-columns:minmax(0,1fr)}}

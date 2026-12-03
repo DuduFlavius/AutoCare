@@ -1,0 +1,114 @@
+/* Signature layouts. Each workspace sets its own reading order and surface hierarchy. */
+.sig-finance-summary,.sig-alert-layout,.sig-account-columns {display:grid;min-width:0;gap:14px;align-items:start}
+.sig-finance-summary {grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+.sig-finance-summary .ac-finance-kpis {grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:8px}
+.sig-fuel-summary {display:grid!important;grid-template-columns:minmax(0,.82fr) minmax(0,1.5fr);gap:10px}
+.sig-fuel-primary {display:flex;align-items:center;gap:14px;min-width:0;padding:15px;background:var(--color-primary-soft);color:var(--color-primary-ink);border-radius:14px}
+.sig-fuel-primary svg,.sig-fuel-summary dt svg {flex:none}
+.sig-fuel-primary h3 {margin:0;font-size:.81rem;line-height:1.35}
+.sig-fuel-primary strong {display:block;margin-top:3px;font-size:clamp(1.25rem,3vw,1.8rem);line-height:1.15;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.sig-fuel-summary dl {margin:0;grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.sig-fuel-summary dl > div svg {color:var(--color-primary-ink)}
+.sig-fuel-series {display:grid;gap:12px;min-width:0}
+.sig-distance-overview {display:grid;min-width:0;gap:10px;align-content:start}
+.sig-distance-overview h3 {margin:0;font-size:1rem}
+.sig-report-breakdown {display:grid;min-width:0;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));grid-column:1/-1}
+
+.ac-help-library .ac-help-layout {grid-template-columns:minmax(200px,1fr) minmax(0,2.4fr)}
+.sig-help-title {display:flex;align-items:center;gap:12px}
+.sig-help-title svg {flex:none}
+html body .ac-help-library .ac-help-hero {background:var(--color-primary-soft);color:var(--color-text)}
+html body .ac-help-library .ac-help-hero h2 {margin:0;color:var(--color-text)!important}
+.sig-help-more {margin-top:8px}
+.sig-help-index {display:grid;gap:12px;align-content:start;min-width:0}
+.sig-help-index .ac-help-categories {padding:8px}
+.sig-help-index .ac-help-categories div {display:grid;gap:2px;padding:0}
+.sig-help-index .ac-help-categories button {display:flex;align-items:center;justify-content:space-between;text-align:start;padding:9px 12px;border:0;background:transparent}
+.sig-help-index .ac-help-categories button[aria-pressed=true] {color:var(--color-primary-ink);background:var(--color-primary-soft);box-shadow:inset 3px 0 var(--color-primary)}
+.ac-help-library .ac-help-results {padding:16px 20px}
+.ac-help-library .ac-help-results details p {color:var(--color-text);font-size:.95rem;overflow-wrap:anywhere}
+.sig-help-index .ac-help-contact {padding:8px;border:0;background:transparent}
+.sig-ai-context:empty {display:none}
+.sig-ai-context {display:flex;min-width:0;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px 12px;border-bottom:1px solid var(--color-border)}
+.sig-ai-context > strong {min-width:0;padding:0 .9rem .35rem;font-size:.81rem;color:var(--color-muted);text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+
+.sig-vault-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-block-end:12px}
+.sig-vault-heading div {display:flex;align-items:center;gap:8px}
+.sig-vault-heading svg {color:var(--color-primary-ink);flex:none}
+.sig-vault-heading h2 {margin:0}
+.sig-vault-heading > span {color:var(--color-muted);font-size:.8rem}
+.sig-vault-files {display:flex;flex-wrap:wrap;gap:5px;min-width:0}
+.sig-service-plan-header {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sig-service-plan-header strong {border-radius:8px;padding:3px 10px;background:var(--color-primary-soft);color:var(--color-primary-ink)}
+.sig-calendar .rg-month > header h2 {margin:0;font-size:1.1rem}
+.sig-calendar .rg-month > header > div {text-align:center;min-width:0}
+.sig-calendar .rg-month > header .sig-calendar-today {width:auto;min-width:0;min-height:44px;font-size:.83rem;padding:4px 14px}
+.sig-calendar .rg-month-grid [aria-current=date]:not([aria-pressed=true]) {box-shadow:inset 0 0 0 1px var(--color-primary);color:var(--color-primary-ink)}
+.sig-calendar .rg-calendar-events > header {display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--color-border);padding-bottom:10px}
+.sig-calendar .rg-calendar-events > header h2 {margin:0}
+.sig-calendar .rg-calendar-events > header small {color:var(--color-muted)}
+.sig-alert-layout {grid-template-columns:minmax(205px,.7fr) minmax(0,1.8fr)}
+.sig-alert-layout > * {min-width:0;display:grid;gap:10px}
+.sig-alert-index .ac-notification-toolbar {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 12px}
+.sig-alert-index .ac-notification-toolbar > :is(p,button) {grid-column:1/-1}
+.sig-alert-index .ac-notification-toolbar h2 {margin:0;font-size:1.05rem}
+.sig-alert-feed .ac-alert-row {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 12px}
+.sig-alert-feed .ac-alert-row > svg {color:var(--color-primary-ink)}
+.sig-alert-feed .ac-alert-row[data-unread] {border-inline-start:3px solid var(--color-primary)}
+.sig-alert-feed .ac-alert-row .ac-notification-controls {grid-column:2;justify-content:start;flex-wrap:wrap}
+
+.rg-account.sig-account {display:grid;gap:14px;max-width:1000px;min-width:0}
+.sig-account-profile {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:18px;border-radius:16px;background:var(--color-primary-soft)}
+.sig-account-profile h1 {margin:0 0 4px;font-size:clamp(1.15rem,4vw,1.65rem);overflow-wrap:anywhere}
+.sig-account-profile > button,.sig-sign-out {display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px}
+.sig-account-columns {grid-template-columns:repeat(2,minmax(0,1fr))}
+.sig-account-section {padding:13px;border:1px solid var(--color-border);border-radius:14px;background:var(--color-surface);min-width:0}
+.sig-account-section h2 {margin:0 0 7px;font-size:1rem}
+.sig-account-rows {display:grid;min-width:0}
+.sig-account-rows > :is(button,a),.sig-account-tools > summary,.sig-account-language {
+  display:flex;align-items:center;gap:10px;min-height:48px;border:0;border-bottom:1px solid var(--color-border);
+  border-radius:0;background:transparent;color:var(--color-text);padding:7px;text-align:start;min-width:0;
+}
+.sig-account-rows > :last-child {border-bottom:0}
+.sig-account-rows > :is(button,a) > span,.sig-account-language > span {flex:1;min-width:0;overflow-wrap:anywhere}
+.sig-account-rows svg,.sig-account-tools svg {flex:none;color:var(--color-primary-ink)}
+.sig-account-tools > summary {cursor:pointer;font-weight:690;border:0}
+.sig-account-tools > summary::-webkit-details-marker {display:none}
+.sig-account-tools > summary > svg:last-child {margin-inline-start:auto}
+.sig-account-tools[open] > summary > svg:last-child {rotate:90deg}
+.sig-account-language div {display:flex;gap:4px;flex:none}
+.sig-account-language button {min-width:44px;min-height:48px;padding-inline:5px}
+.sig-account-language button[aria-pressed=true] {background:var(--color-primary-soft);color:var(--color-primary-ink)}
+.sig-sign-out {justify-self:start}
+
+.rg-map-fallback-note {display:flex;align-items:center;gap:6px;max-inline-size:calc(100% - 24px)}
+.rg-map-fallback-note button {display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:5px 9px;color:var(--color-text);background:var(--color-surface)}
+@media (min-width:1100px) {
+  .ac-support-page.sc-signature[data-customer] {grid-template-columns:minmax(210px,.7fr) minmax(0,2.3fr);align-items:start}
+  .ac-support-page.sc-signature[data-customer] > .sc-board-overview {grid-column:1;grid-row:1}
+  .ac-support-page.sc-signature[data-customer] > .sc-navigation {grid-column:1;grid-row:2}
+  .ac-support-page.sc-signature[data-customer] > .ac-support-conversation {grid-column:2;grid-row:1/3;min-width:0}
+  .ac-support-page.sc-signature[data-customer] .sc-hero {grid-template-columns:minmax(0,1fr);gap:12px}
+  .ac-support-page.sc-signature[data-customer] .sc-navigation {display:grid}
+}
+@media (max-width:900px) {
+  .sig-finance-summary,.sig-alert-layout,.ac-help-library .ac-help-layout,.sig-fuel-summary {grid-template-columns:minmax(0,1fr)}
+  .sig-help-index .ac-help-categories div {display:flex;flex-wrap:wrap}
+  .sig-help-index {display:contents}
+  .sig-help-index .ac-help-contact {order:1;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:600px) {
+  .sig-account-columns {grid-template-columns:minmax(0,1fr)}
+  .sig-account-profile {grid-template-columns:auto minmax(0,1fr);padding:12px}
+  .sig-account-profile > button {grid-column:1/-1;justify-self:start}
+  .sig-fuel-summary dl {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .sig-help-index .ac-help-contact {grid-template-columns:minmax(0,1fr)}
+}
+
+.sig-settings-nav button {display:flex;align-items:center;gap:7px;min-height:48px;text-align:start}
+.sig-settings-nav button span {flex:1;min-width:0;overflow-wrap:anywhere}
+.sig-settings-nav svg {flex:none}
+.sig-device-settings:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.sig-device-settings > div {display:grid;align-content:start;gap:8px;min-width:0}
+.sig-device-settings h3 {margin:0;font-size:1.04rem}
+@media (max-width:680px) {.sig-device-settings:not([hidden]){grid-template-columns:minmax(0,1fr)}}

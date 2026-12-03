@@ -303,10 +303,10 @@ export default function AutoUpdate() {
       <p role="status">{phases[phase][en?1:0]}</p>
     </div>
     <div className="uc-content">
-      <div className="uc-versions">
-        <div><small>{t('Versiune instalată','Installed version')}</small><strong>{label((candidate?.kind ?? latest?.kind)!=='web' || play && !candidate ? installed?.version ?? webBuild : webBuild)}</strong></div>
-        <div><small>{t('Ultima versiune disponibilă','Latest available version')}</small><strong>{label(release?.version)}</strong></div>
-      </div>
+      <dl className="uc-versions" data-candidate={!!candidate || undefined}>
+        <div><dt>{t('Versiune instalată','Installed version')}</dt><dd>{label((candidate?.kind ?? latest?.kind)!=='web' || play && !candidate ? installed?.version ?? webBuild : webBuild)}</dd></div>
+        <div><dt>{t('Ultima versiune disponibilă','Latest available version')}</dt><dd>{label(release?.version)}</dd></div>
+      </dl>
       {release && <section>{release.critical && <strong>{t('Actualizare critică','Critical update')}</strong>}<h3>{release.title?.[en?'en':'ro'] ?? t('Noutățile versiunii','What’s new')}</h3>
         {release.publishedAt && <p className="uc-date">{notesDate(release.publishedAt,en)}</p>}
         {release.changes?.[en?'en':'ro']?.length ? <ul>{release.changes[en?'en':'ro'].map((note,i)=><li key={i}>{note}</li>)}</ul>

@@ -1,8 +1,9 @@
 'use client';
 import { MessageSquare, Star, CreditCard, Bell, Settings, HelpCircle, LogOut, ChevronRight, CarFront as CarFrontIcon, Gauge, Wallet, CalendarDays, History, Shield, Files, Wrench } from 'lucide-react';
 import { useApplicationLanguage } from '../application-locale';
+import { AppUpdateSettings } from '../auto-update';
 import MobileInstall from '../mobile-install';
-import { AppSection, AppStatus } from './ui';
+import { AppStatus } from './ui';
 import type { dashboard } from '@/lib/service';
 type Data = Awaited<ReturnType<typeof dashboard>>;
 export default function AccountHub({ data, name, navigate, onSettings, onLanguage, onSignOut, signingOut, preview }: { data: Data; name: string; navigate: (tab: string) => void; onSettings: (panel: string) => void; onLanguage:(language:'ro'|'en')=>void; onSignOut: () => void; signingOut: boolean; preview: boolean }) {
@@ -11,15 +12,61 @@ export default function AccountHub({ data, name, navigate, onSettings, onLanguag
     {title: en ? 'My garage tools' : 'Instrumentele garajului', rows: [
       ['Documente','Documente','Documents',Files],['RCA & Rovinietă','RCA & Rovinietă','RCA & Road vignette',Shield],['Întreținere','Întreținere','Maintenance',Wrench],['Rapoarte','Rapoarte','Reports',Files],['Kilometraj','Kilometraj și istoric','Mileage & readings',Gauge],['Cheltuieli','Cheltuieli','Expenses',Wallet],['Calendar','Calendar','Calendar',CalendarDays],['Istoric auto','Istoric complet','Vehicle history',History],
     ]},
-    {title: en ? 'Membership' : 'Abonament și beneficii', rows: [['Premium','Instrumente Premium','Premium tools',Star],['Abonament','Gestionează abonamentul','Manage subscription',CreditCard]]},
-    {title: en ? 'Preferences & help' : 'Preferințe și ajutor', rows: [['Feedback','Trimite feedback','Send feedback',HelpCircle],['Notificări','Centrul de notificări','Notifications',Bell],['Setări','Setări cont','Account Settings',Settings],['Centru de suport','Ajutor și suport','Help & support',HelpCircle]]},
   ] as const;
-  return <div className="rg-account" data-workspace-ui><section className="rg-m-settings"><header className="rg-page-heading"><div><h1 id="workspace-page-title">{en?'Settings':'Setări'}</h1><p>{en?'Personalize your experience.':'Personalizează experiența.'}</p></div></header><button className="rg-m-profile" onClick={()=>onSettings('account')}><span className="rg-m-avatar">{name.trim().split(/\s+/).map(value=>value[0]).slice(0,2).join('')}</span><span><strong data-user-content>{name}</strong><small>{data.premium?'AutoCare Premium':en?'Free account':'Cont gratuit'}</small></span><ChevronRight size={19}/></button><div className="rg-m-settings-list"><button onClick={()=>navigate('Garaj')}><CarFrontIcon/><span>{en?'My vehicles':'Vehiculele mele'}</span><ChevronRight size={18}/></button><button onClick={()=>navigate('Notificări')}><Bell size={22}/><span>{en?'Notifications':'Notificări'}</span><ChevronRight size={18}/></button><div className="rg-m-language-row"><Settings size={22}/><span>{en?'Language':'Limba'}</span><div><button aria-pressed={!en} onClick={()=>onLanguage('ro')}>RO</button><button aria-pressed={en} onClick={()=>onLanguage('en')}>EN</button></div></div><button onClick={()=>onSettings('device')}><Files size={22}/><span>{en?'About the app':'Despre aplicație'}</span><ChevronRight size={18}/></button><button onClick={()=>navigate('Feedback')}><Star size={22}/><span>{en?'Send feedback':'Trimite feedback'}</span><ChevronRight size={18}/></button><button onClick={()=>navigate('Centru de suport')}><HelpCircle size={22}/><span>{en?'Help & support':'Ajutor și suport'}</span><ChevronRight size={18}/></button><button onClick={()=>onSettings('account')}><Shield size={22}/><span>{en?'Security & personal data':'Securitate și date personale'}</span><ChevronRight size={18}/></button><button onClick={onSignOut} disabled={signingOut||preview}><LogOut size={22}/><span>{signingOut?(en?'Signing out…':'Se deconectează…'):(en?'Sign out':'Deconectare')}</span></button></div><button className="rg-m-profile" onClick={()=>navigate('Abonament')}><Star size={28}/><span><strong>AutoCare Premium</strong><small>{data.premium?(en?'Manage your subscription':'Gestionează abonamentul'):(en?'View available plans':'Vezi planurile disponibile')}</small></span><ChevronRight size={19}/></button><details className="rg-release-notes"><summary>{en?'What’s new · Racing Green':'Noutăți · Racing Green'}</summary><ul><li>{en?'A compact Home screen with your selected vehicle and upcoming maintenance.':'Acasă compact, cu mașina selectată și următoarea intervenție.'}</li><li>{en?'Documents in a desktop table and mobile cards.':'Documente în tabel pe desktop și carduri pe telefon.'}</li><li>{en?'A redesigned sidebar, calendar and maintenance history.':'Sidebar, calendar și istoric de întreținere reorganizate.'}</li><li>{en?'Report totals and categories follow the selected chart period.':'Totalul și categoriile raportului urmăresc perioada selectată în grafic.'}</li></ul></details><details className="rg-m-more-tools"><summary>{en?'All tools & membership':'Toate instrumentele și abonamentul'}</summary>{links.map(group=><div key={group.title}><h3>{group.title}</h3>{group.rows.map(([tab,ro,english,Icon])=><button key={tab} onClick={()=>navigate(tab)}><Icon size={20}/>{en?english:ro}<ChevronRight size={16}/></button>)}</div>)}{['founder','superadmin','admin','assistant'].includes(data.profile.role)&&<a href="/admin"><Shield size={20}/>{en?'Founder / staff panel':'Panou fondator / echipă'}</a>}</details></section><h1 tabIndex={-1}>{en ? 'My account' : 'Contul meu'}</h1><section className="app-account-identity"><span className="app-profile-avatar">{name.trim().split(' ').map(s=>s[0]).slice(0,2).join('')}</span><div><h2 data-user-content>{name}</h2><AppStatus state={data.premium ? 'valid' : 'unscheduled'}>{data.premium ? 'AutoCare Premium' : (en ? 'Free account' : 'Cont gratuit')}</AppStatus></div><button className="app-text-action" onClick={() => onSettings('account')}>{en ? 'Edit' : 'Editează'}<ChevronRight size={16}/></button></section>
-    <div className="ac-account-hub-grid">{links.map(group => <AppSection key={group.title} title={group.title}><div className="app-account-links">{group.rows.map(([tab,ro,english,Icon]) => <button key={tab} className="app-record-row" onClick={() => navigate(tab)}><span className="app-icon"><Icon size={20}/></span><span><strong>{en ? english : ro}</strong>{tab === 'Abonament' && <small>{en ? 'Validity, renewals and billing' : 'Valabilitate, prelungiri și facturare'}</small>}</span><ChevronRight size={17}/></button>)}</div></AppSection>)}</div>
-    {['admin','superadmin','founder'].includes(data.profile.role)&&<button className="app-founder-link" onClick={()=>navigate('Feedback utilizatori')}><MessageSquare size={18}/>{en?'User feedback':'Feedback utilizatori'}</button>}
-    <AppSection title={en ? 'On this device' : 'Pe acest dispozitiv'}><p className="app-caption">{en ? 'Install AutoCare for faster access. Your account is shared across devices. An internet connection is required to save changes.' : 'Instalează AutoCare pentru acces rapid. Contul se sincronizează pe dispozitive. Salvarea modificărilor necesită internet.'}</p><MobileInstall/><button className="app-text-action" onClick={() => onSettings('alerts')}>{en ? 'Notification preferences' : 'Preferințe notificări'}<ChevronRight size={16}/></button></AppSection>
-    {['founder', 'superadmin', 'admin', 'assistant'].includes(data.profile.role) && <a className="app-founder-link" href="/admin"><Shield size={18}/>{data.profile.role === 'founder' ? (en ? 'Founder panel' : 'Panou Fondator') : 'Mail Center'}<ChevronRight size={16}/></a>}
-    {data.profile.role === 'admin' && <button onClick={() => navigate('Administrare')}><Shield size={18}/>{en ? 'Administration' : 'Administrare'}</button>}
-    <button className="app-account-signout" onClick={onSignOut} disabled={signingOut || preview}><LogOut size={19}/>{signingOut ? (en ? 'Signing out…' : 'Se deconectează…') : (en ? 'Sign out' : 'Deconectare')}</button><p className="app-account-footnote">AutoCare · {en ? 'Your digital garage' : 'Garajul tău digital'}</p>
-  </div>;
+  const t = (ro: string, english: string) => en ? english : ro;
+  const staff = ['founder', 'superadmin', 'admin', 'assistant'].includes(data.profile.role);
+  return <section className="rg-account sig-account" data-workspace-ui>
+    <header className="sig-account-profile">
+      <span className="app-profile-avatar" aria-hidden="true">{name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('')}</span>
+      <div><h1 data-user-content>{name}</h1><AppStatus state={data.premium?'valid':'unscheduled'}>{data.premium?'AutoCare Premium':t('Cont gratuit','Free account')}</AppStatus></div>
+      <button type="button" onClick={()=>onSettings('account')}>{t('Editează profilul','Edit profile')}<ChevronRight size={17}/></button>
+    </header>
+    <div className="sig-account-columns">
+      <section className="sig-account-section">
+        <h2>{t('Cont și preferințe','Account and preferences')}</h2>
+        <div className="sig-account-rows">
+          <button type="button" onClick={()=>onSettings('account')}><Shield size={20}/><span>{t('Securitate și date personale','Security and personal data')}</span><ChevronRight size={17}/></button>
+          <button type="button" onClick={()=>onSettings('alerts')}><Bell size={20}/><span>{t('Preferințe notificări','Notification preferences')}</span><ChevronRight size={17}/></button>
+          <button type="button" onClick={()=>navigate('Setări')}><Settings size={20}/><span>{t('Setări aplicație','App settings')}</span><ChevronRight size={17}/></button>
+          <div className="sig-account-language"><span>{t('Limba aplicației','App language')}</span><div role="group" aria-label={t('Limba aplicației','App language')}>
+            <button type="button" aria-pressed={!en} onClick={()=>onLanguage('ro')}>RO</button>
+            <button type="button" aria-pressed={en} onClick={()=>onLanguage('en')}>EN</button>
+          </div></div>
+        </div>
+      </section>
+      <section className="sig-account-section">
+        <h2>{t('Abonament și dispozitiv','Membership and device')}</h2>
+        <div className="sig-account-rows">
+          <button type="button" onClick={()=>navigate('Abonament')}><CreditCard size={20}/><span>{t('Gestionează abonamentul','Manage subscription')}</span><ChevronRight size={17}/></button>
+          <button type="button" onClick={()=>navigate('Premium')}><Star size={20}/><span>{t('Beneficii Premium','Premium benefits')}</span><ChevronRight size={17}/></button>
+          <AppUpdateSettings/>
+          <button type="button" onClick={()=>onSettings('device')}><Files size={20}/><span>{t('Despre aplicație','About the app')}</span><ChevronRight size={17}/></button>
+          <MobileInstall/>
+        </div>
+      </section>
+      <section className="sig-account-section">
+        <h2>{t('Ajutor','Help')}</h2>
+        <div className="sig-account-rows">
+          <button type="button" onClick={()=>navigate('Centru de ajutor')}><HelpCircle size={20}/><span>{t('Centrul de ajutor','Help center')}</span><ChevronRight size={17}/></button>
+          <button type="button" onClick={()=>navigate('Centru de suport')}><MessageSquare size={20}/><span>{t('Centrul de suport','Support center')}</span><ChevronRight size={17}/></button>
+          <button type="button" onClick={()=>navigate('Feedback')}><Star size={20}/><span>{t('Trimite feedback','Send feedback')}</span><ChevronRight size={17}/></button>
+        </div>
+      </section>
+      <details className="sig-account-section sig-account-tools">
+        <summary><CarFrontIcon size={20}/>{t('Instrumentele garajului','Garage tools')}<ChevronRight size={17}/></summary>
+        <div className="sig-account-rows">{links[0].rows.map(([tab,ro,english,Icon])=><button type="button" key={tab} onClick={()=>navigate(tab)}>
+          <Icon size={20}/><span>{t(ro,english)}</span><ChevronRight size={17}/>
+        </button>)}</div>
+      </details>
+      {staff&&<section className="sig-account-section">
+        <h2>{t('Echipa AutoCare','AutoCare team')}</h2>
+        <div className="sig-account-rows">
+          <a href="/admin"><Shield size={20}/><span>{t('Panoul echipei','Team workspace')}</span><ChevronRight size={17}/></a>
+          {['admin','superadmin','founder'].includes(data.profile.role)&&<button type="button" onClick={()=>navigate('Feedback utilizatori')}><MessageSquare size={20}/><span>{t('Feedback utilizatori','User feedback')}</span><ChevronRight size={17}/></button>}
+          {data.profile.role==='admin'&&<button type="button" onClick={()=>navigate('Administrare')}><Shield size={20}/><span>{t('Administrare','Administration')}</span><ChevronRight size={17}/></button>}
+        </div>
+      </section>}
+    </div>
+    <button className="sig-sign-out" type="button" onClick={onSignOut} disabled={signingOut||preview}><LogOut size={19}/>{signingOut?t('Se deconectează…','Signing out…'):t('Deconectare','Sign out')}</button>
+  </section>;
 }

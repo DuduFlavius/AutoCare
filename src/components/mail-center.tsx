@@ -326,8 +326,20 @@ export default function MailCenter() {
           {notice}
         </p>
       )}
-      <nav className="studio-navigation" aria-label={t('Meniu Mail Studio','Mail Studio navigation')}>
-        {studioSections.map(([id,ro,english,Icon])=><button key={id} type="button" aria-current={section===id?'page':undefined} onClick={()=>setSection(id)}><Icon size={17}/><span>{t(ro,english)}</span></button>)}
+      <nav className="studio-navigation sig-mail-index" aria-label={t('Meniu Mail Studio','Mail Studio navigation')}>
+        <div className="sig-mail-primary">
+          {studioSections.filter(([id])=>['compose','library','history','overview'].includes(id)).map(([id,ro,english,Icon])=>
+            <button key={id} type="button" aria-current={section===id?'page':undefined} onClick={()=>setSection(id)}><Icon size={17}/><span>{t(ro,english)}</span></button>)}
+        </div>
+        <label className="sig-mail-other">
+          <span>{t('Instrumente Mail Studio','Mail Studio tools')}</span>
+          <select aria-label={t('Instrumente Mail Studio','Mail Studio tools')} value={['compose','library','history','overview'].includes(section)?'':section}
+            onChange={event=>{if(event.target.value)setSection(event.target.value as StudioSection);}}>
+            <option value="" disabled>{t('Alege un instrument','Choose a tool')}</option>
+            {studioSections.filter(([id])=>!['compose','library','history','overview'].includes(id)).map(([id,ro,english])=>
+              <option key={id} value={id}>{t(ro,english)}</option>)}
+          </select>
+        </label>
       </nav>
       {data.permissions.canApprove && (section==='overview'||section==='settings'||section==='compose'&&step===3) &&
         <GoogleMailSettings compact={section!=='settings'} onStatus={setGmailStatus}/>}

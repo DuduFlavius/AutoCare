@@ -1,7 +1,7 @@
 name: Native GPS builds
 on:
   push:
-    branches: [feature/autocare-native-gps-20261104, feature/autocare-ai-integrated, audit/rca-gps-play-20261117, release/smartdrive-61, release/play-readiness, release/signature-forms, release/signature-3-final, release/enterprise-audit, release/supreme-5, feature/signature-experience-10, feature/project-reborn-11, feature/emergency-layout, feature/reference-board, feature/signature-updates, feature/signature-16, feature/signature-19]
+    branches: [feature/autocare-native-gps-20261104, feature/autocare-ai-integrated, audit/rca-gps-play-20261117, release/smartdrive-61, release/play-readiness, release/signature-forms, release/signature-3-final, release/enterprise-audit, release/supreme-5, feature/signature-experience-10, feature/project-reborn-11, feature/emergency-layout, feature/reference-board, feature/signature-updates, feature/signature-16, feature/signature-19, feature/signature-20]
     # Recheck native packaging when the Android-backed dashboard or navigation changes.
     paths:
       - "mobile/**"
@@ -46,7 +46,7 @@ jobs:
           "$JAVA_HOME_21_X64/bin/javac" -version
       - run: npm ci --prefix mobile
       - name: Target the candidate Preview in the test APK
-        if: github.ref == 'refs/heads/feature/project-reborn-11' || github.ref == 'refs/heads/feature/emergency-layout' || github.ref == 'refs/heads/feature/reference-board' || github.ref == 'refs/heads/feature/signature-16' || github.ref == 'refs/heads/feature/signature-19'
+        if: github.ref == 'refs/heads/feature/project-reborn-11' || github.ref == 'refs/heads/feature/emergency-layout' || github.ref == 'refs/heads/feature/reference-board' || github.ref == 'refs/heads/feature/signature-16' || github.ref == 'refs/heads/feature/signature-19' || github.ref == 'refs/heads/feature/signature-20'
         run: |
           node --input-type=module <<'JS'
           import fs from 'node:fs';
@@ -57,6 +57,7 @@ jobs:
             'feature/emergency-layout':'auto-care-git-feature-emergency-layout-auto-care4.vercel.app',
             'feature/reference-board':'auto-care-git-feature-reference-board-auto-care4.vercel.app',
             'feature/signature-16':'auto-care-git-feature-signature-16-auto-care4.vercel.app',
+            'feature/signature-20':'auto-care-git-feature-signature-20-auto-care4.vercel.app',
             'feature/signature-19':'auto-care-git-feature-signature-19-auto-care4.vercel.app',
           };
           config.server.url='https://'+previewHosts[process.env.GITHUB_REF_NAME]+'/cont';
@@ -80,7 +81,7 @@ jobs:
           cd mobile/android
           ./gradlew :app:assembleDebug :app:lintRelease :app:testDebugUnitTest :autocare-native-tracking:testDebugUnitTest
       - name: Restore the release host before production package checks
-        if: github.ref == 'refs/heads/feature/project-reborn-11' || github.ref == 'refs/heads/feature/emergency-layout' || github.ref == 'refs/heads/feature/reference-board' || github.ref == 'refs/heads/feature/signature-16' || github.ref == 'refs/heads/feature/signature-19'
+        if: github.ref == 'refs/heads/feature/project-reborn-11' || github.ref == 'refs/heads/feature/emergency-layout' || github.ref == 'refs/heads/feature/reference-board' || github.ref == 'refs/heads/feature/signature-16' || github.ref == 'refs/heads/feature/signature-19' || github.ref == 'refs/heads/feature/signature-20'
         run: |
           git restore -- mobile/capacitor.config.json
           cd mobile && npx cap sync android

@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Fuel } from 'lucide-react';
+import { Fuel, Droplets, Gauge, Receipt } from 'lucide-react';
 import { SignaturePlot } from './signature-plot';
 import { fuelIntervals, readFuelFill } from '@/lib/fuel-log';
 import { financeGroup } from '@/lib/finance-overview';
@@ -43,18 +43,20 @@ export function FuelAnalysis({rows, en, locale, money, from, to}:{
   const consumption=(value:number)=>number.format(value)+' L/100 km';
   const unit=(value:number)=>money(value)+' / L';
   const metrics=[
-    [t('Consum mediu','Average consumption'),measured?consumption(100*used/measured):'—'],
-    [t('Preț mediu pe litru','Average price per litre'),pricedLiters?unit(cost/pricedLiters):'—'],
-    [t('Cost per kilometru','Cost per kilometre'),paidDistance?money(measuredCost/paidDistance)+' / km':'—'],
-    [t('Cantitate înregistrată','Recorded volume'),recorded.length?number.format(liters)+' L':'—'],
-  ];
+    [Gauge,t('Consum mediu','Average consumption'),measured?consumption(100*used/measured):'—'],
+    [Fuel,t('Preț mediu pe litru','Average price per litre'),pricedLiters?unit(cost/pricedLiters):'—'],
+    [Receipt,t('Cost per kilometru','Cost per kilometre'),paidDistance?money(measuredCost/paidDistance)+' / km':'—'],
+    [Droplets,t('Cantitate înregistrată','Recorded volume'),recorded.length?number.format(liters)+' L':'—'],
+  ] as const;
   const points=view==='price'?priced.map(({row,fill})=>({key:row.id,label:label(row.date!),value:row.amountBani/fill.liters}))
     :view==='cost'?[...months].map(([key,value])=>({key,label:monthDate.format(new Date(key+'-01T12:00:00Z')),value}))
     :intervals.map((row,i)=>({key:String(i),label:label(row.date),value:100*row.liters/row.distance,detail:number.format(row.distance)+' km'}));
   return <section className="rg-fuel-analysis" aria-label={t('Analiza alimentărilor','Fuel analysis')}>
-    <header><Fuel size={21}/><h3>{t('Analiza alimentărilor','Fuel analysis')}</h3></header>
-    <dl>{metrics.map(([name,value])=><div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
-    <nav aria-label={t('Statistici combustibil','Fuel statistics')}>
+    <header className="sig-fuel-summary">
+      <div className="sig-fuel-primary"><Gauge size={25} aria-hidden="true"/><div><h3>{metrics[0][1]}</h3><strong>{metrics[0][2]}</strong></div></div>
+      <dl>{metrics.slice(1).map(([Icon,name,value])=><div key={name}><Icon size={18} aria-hidden="true"/><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+    </header>
+    <div className="sig-fuel-series"><nav aria-label={t('Statistici combustibil','Fuel statistics')}>
       {([
         ['consumption',t('Consum','Consumption')],['price',t('Preț pe litru','Price per litre')],['cost',t('Cost lunar','Monthly cost')],['history',t('Istoric','History')],
       ] as const).map(([id,name])=><button type="button" key={id} aria-pressed={id===view} onClick={()=>setView(id)}>{name}</button>)}
@@ -68,6 +70,6 @@ export function FuelAnalysis({rows, en, locale, money, from, to}:{
       selectLabel={t('Alege punctul din grafic','Choose chart point')}
       format={view==='price'?unit:view==='cost'?money:consumption}
       empty={t('Nu sunt suficiente date confirmate pentru acest grafic.','There is not enough confirmed data for this chart.')}/>}
-    <small>{t('Consumul și costul pe kilometru folosesc intervale închise între două plinuri pentru același vehicul.','Consumption and cost per kilometre use completed intervals between two full tanks for the same vehicle.')}</small>
+    </div><small>{t('Consumul și costul pe kilometru folosesc intervale închise între două plinuri pentru același vehicul.','Consumption and cost per kilometre use completed intervals between two full tanks for the same vehicle.')}</small>
   </section>;
 }

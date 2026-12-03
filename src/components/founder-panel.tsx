@@ -321,7 +321,7 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
                 })}
               </div>
             </section>
-            <div className="founder-command-detail">
+            <div className="founder-command-detail sig-founder-board">
               <section className="founder-command-panel">
                 <header><span className="founder-command-icon"><Star size={18}/></span><h2>{t('Încasări confirmate','Confirmed payments')}</h2></header>
                 {overview.revenues.length ? overview.revenues.map(r => (
@@ -330,7 +330,9 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
                     <strong>{new Intl.NumberFormat(locale, { style:'currency', currency:r.currency.toUpperCase() }).format(r.total / 100)}</strong>
                   </div>
                 )) : <p>{t('Nu există facturi live cu plată confirmată.','No paid live invoices are recorded.')}</p>}
-                <p>{t('Facturile de test și accesul Premium acordat manual sunt excluse.','Test invoices and manually granted Premium access are excluded.')}</p>
+                <button type="button" className="sig-founder-drilldown" onClick={()=>navigate('Abonamente')}>
+                  {t('Vezi abonamentele','View subscriptions')}<ArrowUpRight size={16}/>
+                </button>
               </section>
               <section className="founder-command-panel">
                 <header><span className="founder-command-icon"><MessageSquare size={18}/></span><h2>{t('Solicitări de suport','Support tickets')}</h2></header>
@@ -348,6 +350,9 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
                   `Primul răspuns al echipei: ${Math.ceil(overview.responseTime.averageSeconds / 60)} min în medie, din ${overview.responseTime.answered} solicitări.`,
                   `Average first response: ${Math.ceil(overview.responseTime.averageSeconds / 60)} min, from ${overview.responseTime.answered} tickets.`,
                 )}</p>
+                <button type="button" className="sig-founder-drilldown" onClick={()=>navigate('Chat și suport')}>
+                  {t('Deschide inboxul','Open inbox')}<ArrowUpRight size={16}/>
+                </button>
               </section>
             </div>
             <button type="button" className="founder-command-audit" onClick={() => navigate('Jurnal de audit')}>

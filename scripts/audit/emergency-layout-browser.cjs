@@ -33,6 +33,9 @@ async function run() {
   cursor.setUTCMonth(cursor.getUTCMonth()-7);
   await post('/api/v1/records',{kind:'expense',category:'Service',title:'Service mai vechi',vehicleId:car.id,date:cursor.toISOString().slice(0,7)+'-10',amountBani:8200});
   await post('/api/v1/records',{kind:'document',category:'ITP',title:'Inspecție tehnică',vehicleId:car.id,date:today,expiresAt:'2027-10-10'});
+  if (!phase.startsWith('before')) {
+   await post('/api/v1/records',{kind:'service',category:'Revizie',title:'Schimb ulei și filtre',vehicleId:car.id,date:today,nextKm:95000,odometer:87250});
+  }
   const storageState=await fixture.storageState();
   await fixture.close();
   if (evidence) await fs.mkdir(evidence,{recursive:true});
@@ -128,7 +131,41 @@ async function run() {
         const section=await main.evaluate(el=>el.closest('[data-workspace-section]')?.dataset.workspaceSection);
         assert.ok(section===tab||(tab==='Plan întreținere'&&['Dashboard','Kilometraj','SmartDrive GPS'].includes(section)),`Expected ${tab}, found ${section}`);
         assert.ok((await main.innerText()).trim().length>0,'Workspace is blank');
-        if(name==='fuel') await main.getByRole('button',{name:'Alimentări',exact:true}).click();
+        if(name==='fuel') {
+          await main.getByRole('button',{name:'Alimentări',exact:true}).click();
+          if (!phase.startsWith('before')) {
+            const fuel=main.locator('.rg-fuel-analysis');
+            await fuel.getByRole('figure').waitFor();
+            await fuel.scrollIntoViewIfNeeded();
+            if(evidence)await page.screenshot({path:path.join(evidence,`${phase}-fuel-chart-${profile.name}.png`),scale:'css'});
+            await fuel.getByRole('button',{name:'Preț pe litru',exact:true}).click();
+            const cursor=fuel.getByRole('slider');
+            await cursor.press('Home');
+            assert.match(await cursor.getAttribute('aria-valuetext'),/7,25/);
+            await fuel.getByRole('button',{name:'Istoric',exact:true}).click();
+            assert.match(await fuel.getByRole('table').innerText(),/40 L/);
+          }
+        }
+        if(name==='mileage' && !phase.startsWith('before')) {
+          const mileage = main.locator('.rg-mileage-analysis');
+          const figure = mileage.getByRole('figure');
+          await figure.waitFor();
+          await figure.getByRole('slider').press('End');
+          assert.match(await figure.getByRole('slider').getAttribute('aria-valuetext'),/87[.\s]250 km/);
+          await page.evaluate(()=>window.scrollTo(0,0));
+        }
+        if(name==='help' && !phase.startsWith('before')) {
+          const search=main.getByRole('searchbox');
+          await search.fill('parola');
+          const article=main.locator('.ac-help-results details').filter({hasText:'Cum recuperez accesul la cont?'});
+          await article.locator('summary').click();
+          await article.getByText('Folosește adresa asociată contului',{exact:false}).waitFor();
+          await search.clear();
+          await main.getByRole('button',{name:'Vezi toate întrebările'}).click();
+          assert.equal(await main.locator('.ac-help-results details').count(),15);
+          await main.getByRole('button',{name:'Arată mai puține întrebări'}).click();
+          await page.evaluate(()=>window.scrollTo(0,0));
+        }
         if(name==='dashboard' && !phase.startsWith('before')){
           const metrics = await main.locator('.rg-reborn-home').evaluate(board=>{
             const groups = ['.rg-home-vehicle','.rg-home-snapshot','.rg-home-workbench','.rg-home-activity','.ac-home-smartdrive-compact']

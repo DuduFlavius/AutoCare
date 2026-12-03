@@ -85,7 +85,7 @@ export function ReportOverview({rows,vehicleCount,today,en,nextKm,money,from,to,
             title={t('Comparație lunară','Monthly comparison')} selectLabel={t('Alege luna','Choose month')} format={money}
             empty={t('Nicio sumă înregistrată în acest interval.','No recorded amounts in this period.')}/>
         </article>
-        {selected.categories.length>0&&<article className="ed-report-card ed-report-categories">
+        <aside className="sig-report-breakdown">{selected.categories.length>0&&<article className="ed-report-card ed-report-categories">
           <h4>{t('Distribuție pe categorii','Expense distribution')}</h4>
           <SignatureDonut segments={positive.map(row=>({key:row.name,amount:row.bani,color:colorsForCategories.get(row.name)!}))}
             label={t('Total în selecție','Selection total')} total={money(total)}/>
@@ -103,7 +103,7 @@ export function ReportOverview({rows,vehicleCount,today,en,nextKm,money,from,to,
             <span><CarFront size={17}/>{names.get(id)??'—'}</span><strong>{money(bani).replaceAll('\u00a0',' ')}</strong>
             <progress max={1} value={total?bani/total:0} aria-label={names.get(id)??'—'}/><small>{percent.format(total?bani/total:0)}</small>
           </li>)}</ul>
-        </article>}
+        </article>}</aside>
       </div>
     </>:<div className="ed-report-empty ed-report-card"><Wallet size={21}/><h4>{t('Încă nu sunt costuri în selecție','No costs in this selection yet')}</h4>
       <p>{t('Înregistrează o cheltuială sau alege un alt interval pentru a vedea analiza.','Record an expense or select another period to see the analysis.')}</p></div>}

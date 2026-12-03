@@ -113,13 +113,18 @@ export default function RasterRoadMap({
           attribution:
             '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>' +
             (initialArea ? ' · <a href="https://www.openstreetmap.org/edit" target="_blank" rel="noopener noreferrer">' + (english ? 'Fix the map' : 'Corectează harta') + '</a>' : ''),
-        }).addTo(view);
-        layer.on('tileerror', () => {
-          if (!disposed) setTileError(true);
         });
-        layer.on('load', () => {
+        let loadedTile = false;
+        layer.on('loading', () => { loadedTile = false; });
+        layer.on('tileload', () => {
+          loadedTile = true;
           if (!disposed) setTileError(false);
         });
+        // Leaflet also emits load after a batch whose tiles all failed.
+        layer.on('load', () => {
+          if (!disposed) setTileError(!loadedTile);
+        });
+        layer.addTo(view);
         planned.current = L.polyline([], { color: '#087353', weight: 7, interactive: false }).addTo(view);
         line.current = L.polyline(
           visualTrackGeometry(latest.current,latestRoads.current).features.map((f) =>
@@ -344,8 +349,8 @@ export default function RasterRoadMap({
       {tileError && (
         <p className="ac-road-map-message" role="status">
           {english
-            ? 'Street tiles are temporarily unavailable. GPS recording is independent.'
-            : 'Drumurile nu se pot încărca momentan. Înregistrarea GPS este independentă.'}
+            ? 'The basemap is unavailable. GPS recording can continue.'
+            : 'Harta de fundal nu este disponibilă. Înregistrarea GPS poate continua.'}
         </p>
       )}
     </div>

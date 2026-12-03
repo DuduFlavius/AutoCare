@@ -31,8 +31,9 @@ export function RacingSupport({ role, accountId, preview, onFeedback, onHelp, on
       <button type="button" aria-label={t('Secțiuni suport','Support sections')} aria-expanded={menuOpen} aria-controls="sc-board-navigation" onClick={()=>setMenuOpen(open=>!open)}><MoreHorizontal size={22}/></button>
     </header>
     <details className="sc-board-overview" open={staff || undefined}>
-      <summary><Headphones size={17} aria-hidden="true"/>{t('Echipa AutoCare','AutoCare team')}
-        {!staff && availability && <span>{states[availability.state]}</span>}
+      <summary><Headphones size={17} aria-hidden="true"/>
+        <strong>{t('Echipa AutoCare','AutoCare team')}</strong>
+        {!staff && availability && <span data-state={availability.state}>{states[availability.state]}</span>}
       </summary>
     <header className="sc-hero" data-staff={staff}>
       <div>

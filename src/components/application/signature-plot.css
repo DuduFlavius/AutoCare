@@ -95,3 +95,23 @@ html body .rg-signature-plot .rg-signature-chart-slider {
   width:12px;height:12px;border:2px solid var(--color-surface,#fff);
   border-radius:50%;background:var(--plot-ink);box-shadow:0 0 0 1px var(--plot-ink);
 }
+
+/* Keep the selected value and comparison legible outside the SVG viewport. */
+.rg-signature-plot .rg-signature-chart-readout {
+  align-items: start;
+  border-block-end: 1px solid var(--color-border);
+  padding-block: 0 .7rem;
+  gap: .55rem 1rem;
+}
+.rg-chart-reading, .rg-chart-comparison {display:grid;min-inline-size:0;gap:.22rem}
+.rg-chart-reading > span,.rg-chart-comparison span {font-size:.77rem;color:var(--color-muted)}
+.rg-signature-plot .rg-chart-reading strong {font-size:clamp(1.05rem,3vw,1.65rem);text-align:start;font-variant-numeric:tabular-nums}
+.rg-chart-comparison {text-align:end}
+.rg-chart-comparison i {display:inline-block;width:.7rem;border-top:2px dashed currentColor;margin-inline-end:.3rem;vertical-align:middle}
+.rg-chart-difference {font-variant-numeric:tabular-nums}
+.rg-signature-ring .rg-chart-slice {transition:opacity 160ms ease,stroke-width 160ms ease}
+.rg-signature-ring svg[data-selected] .rg-chart-slice:not([aria-pressed=true]) {opacity:.45}
+.rg-signature-ring .rg-chart-slice:is(:focus-visible,[aria-pressed=true]) {stroke-width:16}
+@media (prefers-reduced-motion: reduce) {
+  .rg-signature-ring .rg-chart-slice {transition:none}
+}
