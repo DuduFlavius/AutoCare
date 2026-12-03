@@ -99,7 +99,7 @@ export function SignaturePlot({ points, title, format, empty, selectLabel, mode 
     <div className="rg-signature-chart-grid">
       <div className="rg-signature-chart-axis" aria-hidden="true">{ticks.map(tick=><span key={tick}>{format(lower+(upper-lower)*tick)}</span>)}</div>
       <div className="rg-signature-chart-drawing rg-chart-surface">
-        {inspecting && <div aria-hidden="true" className="rg-chart-tooltip" style={{insetInlineStart:`clamp(66px, ${x(index)/width*100}%, calc(100% - 66px))`}}>
+        {inspecting && <div aria-hidden="true" className="rg-chart-tooltip" style={{insetInlineStart:`clamp(min(70px, 50%), ${x(index)/width*100}%, max(calc(100% - 70px), 50%))`}}>
           <span>{item.label}</span><b>{pickedValue}</b>
         </div>}
         <svg viewBox={`0 0 ${width} 188`} preserveAspectRatio="none" aria-hidden="true" onPointerMove={pointer} onPointerDown={pointer} onPointerUp={stopPointer} onPointerCancel={stopPointer} onPointerLeave={stopPointer}>
@@ -136,7 +136,7 @@ export function SignaturePlot({ points, title, format, empty, selectLabel, mode 
 }
 
 export function SignatureDonut({ segments, label, total, format }:{
-  segments: {key:string;color:string;amount:number}[];label:string;total:string;format?:(amount:number)=>string;
+  segments: {key:string;label?:string;color:string;amount:number}[];label:string;total:string;format?:(amount:number)=>string;
 }) {
   const [active,setActive]=useState<string>();
   const values=segments.filter(segment=>Number.isFinite(segment.amount)&&segment.amount>0);
@@ -149,10 +149,10 @@ export function SignatureDonut({ segments, label, total, format }:{
       {values.map(segment=>{
         const start=offset,share=segment.amount/sum*100;
         offset+=share;
-        return <circle key={segment.key} tabIndex={0} role="button" aria-pressed={selected?.key===segment.key} aria-label={segment.key+' · '+(format?.(segment.amount)??Math.round(share)+'%')} onClick={()=>setActive(key=>key===segment.key?undefined:segment.key)} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();setActive(key=>key===segment.key?undefined:segment.key);}}} cx="60" cy="60" r="51" pathLength="100" fill="none" stroke={segment.color} strokeWidth="12"
+        return <circle key={segment.key} tabIndex={0} role="button" aria-pressed={selected?.key===segment.key} aria-label={(segment.label??segment.key)+' · '+(format?.(segment.amount)??Math.round(share)+'%')} onClick={()=>setActive(key=>key===segment.key?undefined:segment.key)} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();setActive(key=>key===segment.key?undefined:segment.key);}}} cx="60" cy="60" r="51" pathLength="100" fill="none" stroke={segment.color} strokeWidth="12"
           strokeDasharray={`${share} 100`} strokeDashoffset={-start} transform="rotate(-90 60 60)"/>;
       })}
     </svg>
-    <div aria-live="polite"><span>{selected?.key??label}</span><strong>{selected?format?.(selected.amount)??Math.round(selected.amount/sum*100)+'%':total}</strong></div>
+    <div aria-live="polite"><span>{selected?.label??selected?.key??label}</span><strong>{selected?format?.(selected.amount)??Math.round(selected.amount/sum*100)+'%':total}</strong></div>
   </div>;
 }

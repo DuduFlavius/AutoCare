@@ -8,10 +8,10 @@
   },
   "android": {
     "allowMixedContent": false,
-    "zoomEnabled": false
+    "zoomEnabled": true
   },
   "ios": {
     "contentInset": "automatic",
-    "zoomEnabled": false
+    "zoomEnabled": true
   }
 }

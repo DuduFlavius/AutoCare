@@ -410,7 +410,14 @@ export default function SmartDriveTrip({ preview, vehicles, onSaved, ownerId, bl
   const currentCar = vehicles.find(vehicle => vehicle.id === vehicleId) ?? vehicles[0];
   const currentPosition = latestGPSFix(mapPosition, idleLocation.position);
   const telemetry = gpsTelemetry(currentPosition, clock);
-  const status = active && signal === 'requesting' && !currentPosition ? 'requesting' : gpsSignal({ position: currentPosition, now: clock, requested: active || idleLocation.waiting, failed: signal === 'lost' && active || !!idleLocation.error, denied: !!error && !active && !telemetry.fresh });
+  const gpsRequested = active || paused || idleLocation.waiting;
+  const status = active && signal === 'requesting' && !currentPosition ? 'requesting' : gpsSignal({
+    position: gpsRequested || telemetry.fresh ? currentPosition : null,
+    now: clock,
+    requested: gpsRequested,
+    failed: signal === 'lost' && active || !!idleLocation.error,
+    denied: !!error && !active && !telemetry.fresh,
+  });
   const speed = active&&!paused&&telemetry.fresh&&telemetry.accuracy!==null&&telemetry.accuracy<=50
     ? telemetry.speed??(measuredKmh===null?null:Math.round(measuredKmh)) : null;
   const [dial,setDial]=useState<number|null>(null);

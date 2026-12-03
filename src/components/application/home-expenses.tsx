@@ -1,7 +1,7 @@
 'use client';
 
 import {useState} from 'react';
-import {ArrowUpRight, ChartNoAxesCombined} from 'lucide-react';
+import {ArrowUpRight, ChartNoAxesCombined, ChevronDown} from 'lucide-react';
 import {expenseSelection} from '@/lib/finance-selection';
 import type {FinanceEntry} from '@/lib/finance-overview';
 import {translateApplicationCopy} from '@/lib/application-language';
@@ -65,12 +65,12 @@ export function HomeExpenses({entries, today, money, onOpen, exchangeNote}: {
       <ExpenseStepChart key={period + ':' + current.start + ':' + current.end} selection={current} en={en} locale={locale} money={money} compact/>
       {exchangeNote && <small>{exchangeNote}</small>}
     </section>
-    <section className="rg-home-distribution" aria-labelledby="home-expense-breakdown-title">
-      <header><h2 id="home-expense-breakdown-title">{t('Distribuția cheltuielilor', 'Expense breakdown')}</h2></header>
+    <details className="rg-home-distribution">
+      <summary>{t('Distribuția cheltuielilor', 'Expense breakdown')}<ChevronDown size={18} aria-hidden="true"/></summary>
       {segments.length > 0 ? <div className="rg-home-donut">
         <SignatureDonut segments={segments} label={t('Pe categorii', 'By category')} total={money(distributionTotal).replace(/[\u00a0\u202f]/g, ' ')}/>
         <ul>{segments.map(item => <li key={item.key}><i aria-hidden="true" style={{background:item.color}}/><span>{item.label}</span><strong>{Math.round(item.amount / distributionTotal * 100)}%</strong></li>)}</ul>
       </div> : <p>{t('Distribuția va apărea după ce înregistrezi cheltuieli în perioada aleasă.', 'The breakdown will appear after you record expenses in the selected period.')}</p>}
-    </section>
+    </details>
   </>;
 }

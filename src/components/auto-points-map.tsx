@@ -3,14 +3,14 @@ import { Capacitor } from '@capacitor/core';
 import {DriveSessionPanel,type DrivePanelData} from './drive-session-panel';
 
 import dynamic from 'next/dynamic';
-import { MapPin,Volume2,VolumeX,ChevronDown,X,SlidersHorizontal,ArrowLeft,MoreHorizontal,History,Bluetooth } from 'lucide-react';
+import { MapPin,Volume2,VolumeX,ChevronDown,X,SlidersHorizontal,ArrowLeft,LocateFixed,Radio,MoreHorizontal,History,Bluetooth } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState,type ReactNode } from 'react';
 import { autoPointCategories, defaultAutoPointsArea, type AutoPoint, type MapArea } from '@/lib/auto-points';
 import { browserGPSFix, latestGPSFix, segmentMeters, type GPSFix } from '@/lib/gps-tracking';
 import { guidanceFix, initialGuidanceObservation, navigationProgress, observeGuidance, rerouteDue, routeDisplayFix, type Coordinate, type DrivingRoute, type RouteCameraMatch } from '@/lib/road-navigation';
 import {parseSavedDestinations,rememberDestination,destinationIdentity,type SavedDestination} from '@/lib/drive-destinations';
 import {useRoadSpeed} from './use-road-speed';
-import {gpsTelemetry} from '@/lib/gps-status';
+import {gpsSignal,gpsTelemetry} from '@/lib/gps-status';
 import './smartdrive-navigation.css';
 import './smartdrive-session.css';
 import './smartdrive-maps.css';
@@ -351,6 +351,12 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
   const telemetry=gpsTelemetry(position,now);
   const nativeTelemetry=gpsTelemetry(latestGPSFix(nativePosition,session?.position??null),now);
   const speed=nativeTelemetry.speed??telemetry.speed??(telemetry.fresh&&telemetry.accuracy!==null&&telemetry.accuracy<=50?session?.speed??null:null);
+  const guidanceSignal=gpsSignal({position,now,requested:navigating,failed:!!(locationError||location.error)});
+  const guidanceSignalLabel=guidanceSignal==='connected'?t('GPS stabil','GPS ready')
+    : guidanceSignal==='weak'?t('GPS slab','Weak GPS')
+    : guidanceSignal==='stale'?t('Semnal GPS pierdut','GPS signal lost')
+    : guidanceSignal==='error'?t('GPS indisponibil','GPS unavailable')
+    : t('În căutarea semnalului GPS','Acquiring GPS');
   const roadSpeed=useRoadSpeed(telemetry.fresh && position && now-position.timestamp<8000 ? position : null,speed,androidApk&&visible&&!preview&&(navigating||session?.state==='active'));
   const speak = (message: string) => {
     if (!('speechSynthesis' in window)) return;
@@ -445,7 +451,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
           </div>
         </div>}
         {androidApk && <div className="rg-navigation-speed" data-over-limit={roadSpeed.over} aria-label={t('Viteza GPS','GPS speed')}>
-          <strong>{speed ?? '—'}</strong><span>km/h</span>
+          <span className="ac-drive-speed-number">{speed==null?<LocateFixed size={21} aria-hidden="true"/>:<strong>{speed}</strong>}</span><span>km/h</span>
           {roadSpeed.limit!==null&&<div className="sd-speed-sign" aria-label={t(`Limită informativă: ${roadSpeed.limit} km/h. Respectă indicatoarele rutiere.`,`Advisory limit: ${roadSpeed.limit} km/h. Follow road signs.`)}>{roadSpeed.limit}</div>}
         </div>}
         <button className="rg-navigation-audio" type="button" aria-label={audioMode === 'off' ? t('Mod audio: silențios', 'Audio mode: muted') : audioMode === 'alerts' ? t('Mod audio: doar alerte', 'Audio mode: alerts only') : t('Mod audio: ghidare vocală', 'Audio mode: voice guidance')}
@@ -466,6 +472,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
           onStart={()=>{setNavigating(true);requestLocate();lastReroute.current=0}}/>}
         {navigating && <div className="sd-route-strip">
           <div className="sd-route-arrival">
+            <small className="ac-drive-signal" data-signal={guidanceSignal}><Radio size={14} aria-hidden="true"/>{guidanceSignalLabel}</small>
             <strong aria-label={progress?t('Durata rămasă','Time remaining'):t('Ora estimată a sosirii','Estimated arrival')}>{progress ? `${minutes} min` : eta ?? '—'}</strong>
             <span>{progress ? `${remaining != null ? distance(remaining) : '—'}${eta ? ' · '+t('Sosire','Arrival')+' '+eta : ''}` :
               !online ? t('Fără internet', 'Offline') : arrived ? t('Destinație atinsă', 'Destination reached') : t('Estimare indisponibilă', 'Estimate unavailable')}</span>

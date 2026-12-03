@@ -46,7 +46,8 @@ import { canonicalVehicleMake, vehicleMakeAliases } from '@/lib/vehicle-catalog-
 import { normalizeWorkspaceTab, workspaceHref, workspaceSections } from '@/lib/workspace';
 import SiteLanguage from './site-language';
 import ApplicationHome from './application/home';
-import {RacingMenu,RacingMaintenance,RacingCalendar} from './application/racing-screens';
+import {RacingMaintenance,RacingCalendar} from './application/racing-screens';
+import MobileMenu from './application/mobile-menu';
 import {RacingSupport} from './application/racing-support';
 import HelpCenter from './application/help-center';
 import { AutoAiWorkspace } from './application/auto-ai-workspace';
@@ -73,6 +74,7 @@ import './targeted-green-ui-fixes.css';
 import './application/reference-board.css';
 import './application/signature-shell.css';
 import './application/home-chat-polish.css';
+import './application/signature-native.css';
 import ServiceMileage from './service-mileage';
 import {parseServiceDetails} from '@/lib/service-details';
 import {completedServiceSeed} from '@/lib/completed-service';
@@ -1050,7 +1052,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
       <WorkspaceViewport service={tab==='Întreținere'}/>
       <a className="ws-skip" data-workspace-ui href="#workspace-main">{language==='en'?'Skip to workspace':'Sari la conținut'}</a>
       {launcherOpen && <Dialog title={language==='en'?'Search & quick actions':'Căutare și acțiuni rapide'} onClose={()=>setLauncherOpen(false)}><WorkspaceLauncher data={data} language={language} navigate={navigate} onCreate={kind=>{setLauncherOpen(false);setError('');setModal({kind: kind === 'vehicle' || activeCars.length ? kind : 'vehicle'});}} onRecord={record=>{setLauncherOpen(false);setModal({kind:record.kind as 'document'|'service'|'expense',record});}} onVehicle={id=>navigate('Garaj', 'push', id)} /></Dialog>}
-      {racingMenu&&<Dialog className="rg-menu-dialog" title={language==='en'?'Menu':'Meniu'} onClose={()=>setRacingMenu(false)}><RacingMenu active={tab} onClose={()=>setRacingMenu(false)} name={name} premium={!!data?.premium} navigate={async next=>{if(await navigate(next))setRacingMenu(false);}} onSignOut={()=>void signOut()} preview={!!previewData}/></Dialog>}
+      {racingMenu&&<MobileMenu active={tab} onClose={()=>setRacingMenu(false)} name={name} premium={!!data?.premium} navigate={navigate} onSignOut={()=>void signOut()} preview={!!previewData} signingOut={signingOut}/>}
       <aside className="rg-sidebar sidebar">
         <Brand racing href={previewData?'/previzualizare':'/cont'} onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();navigate('Dashboard');}}/>
         <div className="rg-sidebar-scroll"><WorkspaceNavigation tab={tab} language={language} navigate={navigate} notifications={data?.notifications.filter(n=>!n.readAt).length} support={supportUnread} premium={!!data?.premium} path={previewData?'/previzualizare':'/cont'}/>
@@ -1062,8 +1064,8 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
       </aside>
       {data&&!previewData&&<NativeTripSync ownerId={data.profile.userId} vehicles={data.vehicles.filter(v=>!v.archived)} onUpdated={refresh} onReview={()=>navigate('Plan întreținere')} english={language==='en'}/>}
       <SiteLanguage language={language} />
-      <ApplicationHeader onMenu={()=>setRacingMenu(true)} onHelp={()=>void navigate('Centru de ajutor')} onHome={()=>void navigate('Dashboard')} reference onLanguage={changeLanguage} title={tab === 'Dashboard' ? (language==='en'?'Home':'Acasă') : (tab==='Feedback utilizatori'?(language==='en'?'User feedback':'Feedback utilizatori'):(workspaceSections.find(s=>s.id===tab)?.[language] ?? tab))} name={name} unread={data?.notifications.filter(n=>!n.readAt).length ?? 0} premium={!!data?.premium} onSearch={()=>setLauncherOpen(true)} onNotifications={()=>navigate('Notificări')} onAccount={()=>navigate('Cont')} onPremium={()=>navigate('Premium')} onSignOut={()=>void signOut()} signingOut={signingOut} preview={!!previewData}/>
-      <MobileNavigation smartDrive={androidApk&&smartDriveEnabled} onMenu={()=>setRacingMenu(true)} tab={tab} navigate={navigate} path={previewData?'/previzualizare':'/cont'} onAdd={()=>setLauncherOpen(true)}/>
+      <ApplicationHeader menuOpen={racingMenu} onMenu={()=>setRacingMenu(true)} onHelp={()=>void navigate('Centru de ajutor')} onHome={()=>void navigate('Dashboard')} reference onLanguage={changeLanguage} title={tab === 'Dashboard' ? (language==='en'?'Home':'Acasă') : (tab==='Feedback utilizatori'?(language==='en'?'User feedback':'Feedback utilizatori'):(workspaceSections.find(s=>s.id===tab)?.[language] ?? tab))} name={name} unread={data?.notifications.filter(n=>!n.readAt).length ?? 0} premium={!!data?.premium} onSearch={()=>setLauncherOpen(true)} onNotifications={()=>navigate('Notificări')} onAccount={()=>navigate('Cont')} onPremium={()=>navigate('Premium')} onSignOut={()=>void signOut()} signingOut={signingOut} preview={!!previewData}/>
+      <MobileNavigation menuOpen={racingMenu} smartDrive={androidApk&&smartDriveEnabled} onMenu={()=>setRacingMenu(true)} tab={tab} navigate={navigate} path={previewData?'/previzualizare':'/cont'} onAdd={()=>setLauncherOpen(true)}/>
       <main id="workspace-main" tabIndex={-1} aria-busy={busy||!data}
         className={
           'main workspace-' +

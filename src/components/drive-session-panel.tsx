@@ -19,7 +19,7 @@ export function DriveSessionPanel({session,english=false,children,compact=false,
  const review=session.state==='unsaved'||session.state==='saving'||session.state==='finished';
  const state=session.state==='paused'?t('Sesiune în pauză','Session paused'):session.state==='finished'?t('Sesiune finalizată','Session finished'):session.state==='active'?t('Înregistrare activă','Recording active'):session.state==='saving'?t('Se salvează sesiunea…','Saving session…'):session.state==='unsaved'?t('Sesiune nesalvată','Unsaved session'):t('Pregătit de drum','Ready to drive');
  return <section className="sd-session-panel" data-state={session.state} data-compact={compact} aria-label={t('Statisticile sesiunii GPS','GPS session statistics')}>
-  <div className="sd-session-heading"><span><i/>{state}</span>{compact?<small className="sd-compact-signal">{signals[session.signal]}</small>:children}
+  <div className="sd-session-heading"><span><i/>{state}</span>{compact?<small className="sd-compact-signal ac-drive-signal" data-signal={session.signal}><Radio size={14} aria-hidden="true"/>{signals[session.signal]}</small>:children}
    {!!session.pendingCount&&<button type="button" className="sd-pending-count" aria-expanded={expanded} aria-controls={detailsId} onClick={()=>setExpanded(value=>!value)}>{t('Nesalvate','Unsaved')} · {session.pendingCount}</button>}
    <button className="sd-details-toggle" type="button" aria-expanded={expanded} aria-controls={detailsId} aria-label={t('Detalii sesiune','Session details')} onClick={()=>setExpanded(value=>!value)}><ChevronUp size={22} aria-hidden="true"/></button>
   </div>

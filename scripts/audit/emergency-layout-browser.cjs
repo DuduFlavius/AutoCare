@@ -150,13 +150,17 @@ async function run() {
               panelWidths:panels.map(rect=>Math.round(rect.width)),
               clipped:panels.concat(snapshot).some(rect=>rect.width<=0||rect.left<boardBounds.left-1||rect.right>boardBounds.right+1),
               collisions:hits.length,
-              ordered:positions[1].top>=positions[0].bottom-1&&positions[2].top>=positions[1].bottom-1,
+              mobile:matchMedia('(max-width:900px)').matches,
+              ordered:positions[1].top>=positions[0].bottom-1 && positions[2].top>=positions[0].bottom-1 &&
+                (matchMedia('(max-width:900px)').matches
+                  ? positions[1].top>=positions[2].bottom-1
+                  : positions[2].top>=positions[1].bottom-1),
             };
           });
           console.log(JSON.stringify({profile:profile.name,dashboard:metrics}));
           if(!profile.zoom) assert.equal(metrics.sidebar,profile.width>1050);
           assert.equal(metrics.metricCount,3);
-          assert.equal(metrics.metricRow,3);
+          assert.equal(metrics.metricRow,1);
           assert.equal(metrics.collisions,0,'Dashboard status and labels collide');
           assert.equal(metrics.clipped,false,'Dashboard cards extend outside their grid');
           assert.equal(metrics.ordered,true,'Main dashboard groups overlap');
@@ -177,6 +181,34 @@ async function run() {
           await cursor.press('End');
           assert.match(await cursor.getAttribute('aria-valuetext'),/682,00/);
         }
+      });
+    }
+    if(profile.mobile && !profile.homeOnly && phase.startsWith('before')){
+      await check('mobile-menu',async()=>{
+        await open('Dashboard');
+        await page.getByRole('button',{name:'Mai multe',exact:true}).click();
+        await page.getByRole('dialog',{name:'Meniu',exact:true}).waitFor();
+        if(evidence)await page.screenshot({path:path.join(evidence,`${phase}-menu-open-${profile.name}.png`),scale:'css'});
+        await page.keyboard.press('Escape');
+      });
+    }
+    if(profile.mobile && !profile.homeOnly && !phase.startsWith('before')){
+      await check('mobile-menu',async()=>{
+        await open('Dashboard');
+        const trigger=page.getByRole('button',{name:'Deschide meniul',exact:true});
+        await trigger.click();
+        const menu=page.getByRole('dialog',{name:'Meniu',exact:true});
+        await menu.waitFor();
+        assert.equal(await menu.getByRole('button',{name:'Acasă',exact:true}).getAttribute('aria-current'),'page');
+        assert.equal(await menu.locator('nav').evaluate(el=>el.scrollHeight>el.clientHeight),true);
+        if(evidence)await page.screenshot({path:path.join(evidence,`${phase}-menu-open-${profile.name}.png`),scale:'css'});
+        await page.keyboard.press('Escape');
+        await menu.waitFor({state:'hidden'});
+        assert.equal(await trigger.evaluate(el=>document.activeElement===el),true);
+        await page.getByRole('button',{name:'Mai multe',exact:true}).click();
+        await menu.getByRole('button',{name:'Garajul meu',exact:true}).click();
+        await menu.waitFor({state:'hidden'});
+        await main.locator('.rg-garage-page').waitFor();
       });
     }
     if (!profile.homeOnly){

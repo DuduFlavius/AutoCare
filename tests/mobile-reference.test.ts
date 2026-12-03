@@ -48,8 +48,9 @@ test('home labels the last known expense when the current month has no known amo
  const old={...data.records[0],id:'old',date:previous.toISOString().slice(0,10),amountBani:25000};
  const unpriced={...data.records[0],id:'unpriced',kind:'expense',amountKnown:false};
  const home=renderToStaticMarkup(createElement(MobileCockpit,{data:{...data,records:[old,unpriced]},selectedVehicle:car.id,onSelectVehicle:noop,navigate:noop,onVehicle:noop,onCreate:noop,onRecord:noop,onNextService:noop,money:bani=>bani/100+' RON',exchangeNote:''}));
- const metrics=home.slice(home.indexOf('rg-home-snapshot'),home.indexOf('rg-home-workbench'));
- assert.match(metrics,/Ultima cheltuială<\/span><strong>250 RON<\/strong>/);
+ const metrics=home.slice(home.indexOf('rg-home-snapshot'),home.indexOf('rg-home-activity'));
+ assert.match(metrics,/Ultima cheltuială/);
+ assert.match(metrics,/<strong>250 RON<\/strong>/);
  assert.match(metrics,/Fără sume luna aceasta/);
  assert.match(metrics,/Date insuficiente/);
  assert.doesNotMatch(metrics,/<strong>—<\/strong>/);

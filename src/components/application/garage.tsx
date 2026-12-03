@@ -4,10 +4,11 @@ import {FilterSelect} from '../filter-select';
 import { translateApplicationCopy } from '@/lib/application-language';
 
 import {
-  Archive, ArrowUpRight, ChevronRight, CarFront, Check, FileText, Gauge, Layers3,
+  Archive, ArrowUpRight, ChevronDown, ChevronRight, SlidersHorizontal, CarFront, Check, FileText, Gauge, Layers3,
   Pencil, Plus, Search, Sparkles, Wallet, Wrench,
 } from 'lucide-react';
 import type { dashboard } from '@/lib/service';
+import {formatVehicleName} from '@/lib/vehicle-display';
 import { garageOverview, garageVehicleSummary } from '@/lib/garage-overview';
 import InlineMileageEditor from '../inline-mileage-editor';
 import { useApplicationLanguage, useApplicationLocale } from '../application-locale';
@@ -68,6 +69,7 @@ export function ApplicationGarage({
   if(sort==='name')visible.sort((a,b)=>(a.brand+' '+a.model).localeCompare(b.brand+' '+b.model,locale));
   if(sort==='year')visible.sort((a,b)=>b.year-a.year);
   if(sort==='mileage')visible.sort((a,b)=>b.odometer-a.odometer);
+  const activeFilters=[make,model,year,engine,status,document,sort].filter(Boolean).length;
   const reset=()=>{setMake('');setModel('');setStatus('');setDocument('');setSort('');setYear('');setEngine('');onQuery('');onShowArchived(false);};
   const maintenanceLabels: Record<string, string> = {
     valid: t('În termen', 'Within interval'),
@@ -80,10 +82,11 @@ export function ApplicationGarage({
     <div className="rg-garage-page" data-workspace-ui>
       <section aria-labelledby="rg-garage-vehicles-title" className="rg-garage-inventory">
         <header className="rg-garage-bar">
-          <div>
+          <div className="ac-garage-title">
             <h2 id="rg-garage-vehicles-title">{t('Vehiculele tale', 'Your vehicles')}</h2>
-            <p>{number.format(totals.active)} {totals.active === 1 ? t('vehicul activ', 'active vehicle') : t('vehicule active', 'active vehicles')}</p>
+            <span className="ac-garage-count" aria-label={number.format(totals.active)+' '+(totals.active===1?t('vehicul activ','active vehicle'):t('vehicule active','active vehicles'))}>{number.format(totals.active)}</span>
           </div>
+          <button type="button" className="ac-garage-add-action" disabled={busy} onClick={onAdd}><Plus size={19} aria-hidden="true"/>{t('Adaugă vehicul','Add vehicle')}</button>
           <div className="rg-garage-filters">
             {data.vehicles.length > 1 && (
               <label className="rg-garage-search">
@@ -97,7 +100,7 @@ export function ApplicationGarage({
           </div>
         </header>
         {data.vehicles.length>0&&<details className="rg-board-garage-filters">
-          <summary>{t('Filtrează vehiculele','Filter vehicles')}</summary>
+          <summary><SlidersHorizontal size={17} aria-hidden="true"/>{t('Filtrează vehiculele','Filter vehicles')}{activeFilters>0&&<b>{activeFilters}</b>}<ChevronDown size={16} aria-hidden="true"/></summary>
           <div className="rg-garage-refinements">
           <label>{t('Marcă','Make')}<FilterSelect value={make} onChange={e=>{setMake(e.target.value);setModel('');setYear('');setEngine('');}}><option value="">{t('Toate mărcile','All makes')}</option>{makes.map(value=><option key={value} value={value}>{value}</option>)}</FilterSelect></label>
           <label>{t('Model','Model')}<FilterSelect value={model} onChange={e=>{setModel(e.target.value);setYear('');setEngine('');}}><option value="">{t('Toate modelele','All models')}</option>{models.map(value=><option key={value} value={value}>{value}</option>)}</FilterSelect></label>
@@ -113,17 +116,18 @@ export function ApplicationGarage({
           {visible.map(vehicle => {
             const primary = !vehicle.archived && primaryId === vehicle.id;
             const { activeDocuments, maintenance, deadline } = garageVehicleSummary(records.get(vehicle.id) ?? [], vehicle.odometer, data.profile.timezone);
-            const deadlineText = deadline
-              ? date.format(new Date(deadline.date + 'T12:00:00Z'))
+            const deadlineText = deadline ? date.format(new Date(deadline.date + 'T12:00:00Z'))
               : maintenance?.service.nextKm != null ? number.format(maintenance.service.nextKm) + ' km' : '—';
+            const deadlineStatus = deadline ? (deadline.overdue ? t('Depășit','Overdue') : t('În termen','Within interval'))
+              : maintenanceLabels[maintenance?.status.state??'unscheduled'];
             return (
               <article key={vehicle.id} className="rg-garage-vehicle" data-primary={primary || undefined} aria-labelledby={'rg-garage-vehicle-' + vehicle.id}>
                 <div className="rg-garage-identity">
                   <span className="rg-garage-icon"><CarFront size={20} aria-hidden="true" /></span>
                   <div className="rg-garage-identity-main">
-                    <h3 id={'rg-garage-vehicle-' + vehicle.id} data-user-content>{vehicle.brand} {vehicle.model}</h3>
+                    <h3 id={'rg-garage-vehicle-' + vehicle.id} data-user-content>{formatVehicleName(vehicle.brand,vehicle.model)}</h3>
                     <span className="rg-garage-plate" data-user-content>{vehicle.plate}</span>
-                    <p>{vehicle.year} · <span data-user-content>{translateApplicationCopy(vehicle.fuel,english?'en':'ro')}{vehicle.engine ? ' · ' + vehicle.engine : ''}{vehicle.capacity ? ' · ' + number.format(vehicle.capacity) + ' cm³' : ''}</span></p>
+                    <p>{vehicle.year} · <span data-user-content>{translateApplicationCopy(vehicle.fuel,english?'en':'ro')}{vehicle.engine ? ' · ' + vehicle.engine : ''}</span></p>
                   </div>
                   {vehicle.archived||primary
                     ? <span className="rg-garage-badge" data-status={vehicle.archived?'archived':'primary'}>
@@ -139,8 +143,8 @@ export function ApplicationGarage({
                 <div className="rg-garage-passport">
                   <div className="rg-garage-passport-row">
                     <span className="rg-garage-icon"><Wrench size={17} aria-hidden="true"/></span>
-                    <span><strong data-user-content>{maintenance?.service.title??deadline?.title??t('Mentenanță','Maintenance')}</strong><small>{t('Următoarea întreținere','Next maintenance')}</small></span>
-                    <span className="rg-garage-passport-status"><strong>{deadlineText}</strong><small>{maintenanceLabels[maintenance?.status.state??'unscheduled']}</small></span>
+                    <span><strong data-user-content>{deadline?.title??maintenance?.service.title??t('Mentenanță','Maintenance')}</strong><small>{deadline?t('Următorul termen','Next deadline'):t('Următoarea întreținere','Next maintenance')}</small></span>
+                    <span className="rg-garage-passport-status"><strong>{deadlineText}</strong><small>{deadlineStatus}</small></span>
                   </div>
                   <button type="button" className="rg-garage-passport-row" onClick={()=>onDetails(vehicle.id)}>
                     <span className="rg-garage-icon"><ArrowUpRight size={17} aria-hidden="true"/></span>
@@ -149,7 +153,8 @@ export function ApplicationGarage({
                   </button>
                 </div>
                 <details className="ac-vehicle-tools">
-                  <summary>{t('Mai multe acțiuni','More actions')}</summary>
+                  <summary>{t('Mai multe acțiuni','More actions')}<ChevronDown size={16} aria-hidden="true"/></summary>
+                  {vehicle.capacity!=null&&vehicle.capacity>0&&<p className="ac-vehicle-displacement">{t('Cilindree declarată','Recorded displacement')} <strong>{number.format(vehicle.capacity)} cm³</strong></p>}
                   <div className="rg-garage-actions">
                     <button type="button" disabled={busy||vehicle.archived} onClick={()=>onEdit(vehicle)}><Pencil size={15}/>{t('Editează','Edit')}</button>
                     <button type="button" onClick={()=>onDocuments(vehicle.id)}><FileText size={15}/>{t('Documente','Documents')}</button>
@@ -170,15 +175,10 @@ export function ApplicationGarage({
             );
           })}
           {!visible.length && data.vehicles.length > 0 && <p className="rg-garage-no-results" role="status">{t('Niciun vehicul nu corespunde filtrelor active.', 'No vehicles match the current filters.')}</p>}
-          <article className="rg-garage-add">
-            <span className="rg-garage-icon"><CarFront size={25} aria-hidden="true" /></span>
-            <div><h3>{t('Adaugă un vehicul', 'Add a vehicle')}</h3><p>{t('Extinde-ți garajul digital', 'Expand your digital garage')}</p></div>
-            <button type="button" className="primary" disabled={busy} onClick={onAdd}><Plus size={17} />{t('Adaugă mașină', 'Add vehicle')}</button>
-          </article>
         </div>
       </section>
-      <section className="rg-garage-numbers" aria-labelledby="rg-garage-numbers-title">
-        <header><h2 id="rg-garage-numbers-title">{t('Garajul tău în cifre', 'Your garage in numbers')}</h2><p>{t('Totalurile istorice includ vehiculele arhivate. Documentele active sunt cele valabile sau fără expirare, de pe vehiculele active.', 'Historical totals include archived vehicles. Active documents are valid or non-expiring documents for active vehicles.')}</p></header>
+      <details className="rg-garage-numbers ac-garage-history">
+        <summary>{t('Garajul tău în cifre', 'Your garage in numbers')}<ChevronDown size={16} aria-hidden="true"/></summary><p>{t('Totalurile istorice includ vehiculele arhivate. Documentele active sunt cele valabile sau fără expirare, de pe vehiculele active.', 'Historical totals include archived vehicles. Active documents are valid or non-expiring documents for active vehicles.')}</p>
         <dl>
           {[
             { Icon: Layers3, label: t('Total vehicule', 'Total vehicles'), value: number.format(totals.vehicles) },
@@ -188,7 +188,7 @@ export function ApplicationGarage({
             { Icon: FileText, label: t('Documente active', 'Active documents'), value: number.format(totals.documents) },
           ].map(({ Icon, label, value }) => <div key={label}><dt><span className="rg-garage-icon"><Icon size={17} aria-hidden="true" /></span>{label}</dt><dd>{value}</dd></div>)}
         </dl>
-      </section>
+      </details>
     </div>
   );
 }

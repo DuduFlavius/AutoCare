@@ -10,14 +10,15 @@ import {HomeExpenses} from './home-expenses';
 import { CalendarDays, CarFront, ChevronRight, Files, Fuel, Navigation, Plus, Coins, Sparkles, Wrench, ShieldCheck } from 'lucide-react';
 import type { dashboard } from '@/lib/service';
 import { useApplicationLanguage, useApplicationLocale } from '../application-locale';
+import {formatVehicleName} from '@/lib/vehicle-display';
 import { financeOverview } from '@/lib/finance-overview';
 import { documentStatus, localDate } from '@/lib/config';
 
 type Data=Awaited<ReturnType<typeof dashboard>>;
 type RecordRow=Data['records'][number];
-export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onDrill=(tab)=>navigate(tab),onVehicle,onCreate,onRecord,onNextService,money,exchangeNote,smartDrive,androidSmartDrive,readings=[]}:{
+export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onDrill=(tab)=>navigate(tab),onVehicle,onCreate,onRecord,onNextService,money,exchangeNote,smartDrive,readings=[]}:{
  data:Data;selectedVehicle:string;onSelectVehicle:(id:string)=>void;onDrill?:(tab:string,vehicleId:string,ids:string[],label:string)=>void;navigate:(tab:string)=>void;onVehicle:(id:string)=>void;
- onCreate:(kind:'vehicle'|'service'|'document'|'expense',vehicleId?:string)=>void;onRecord:(row:RecordRow)=>void;onNextService:()=>void;money:(bani:number)=>string;exchangeNote:string;smartDrive?:ReactNode;androidSmartDrive?:boolean;readings?:OdometerReading[];
+ onCreate:(kind:'vehicle'|'service'|'document'|'expense',vehicleId?:string)=>void;onRecord:(row:RecordRow)=>void;onNextService:()=>void;money:(bani:number)=>string;exchangeNote:string;smartDrive?:ReactNode;readings?:OdometerReading[];
 }){
  const en=useApplicationLanguage()==='en',locale=useApplicationLocale();
  const t=(ro:string,enText:string)=>en?enText:ro;
@@ -62,7 +63,8 @@ export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onD
       <div className="ac-selected-heading">
         <div className="ac-selected-identity">
           <small>{t('Vehicul selectat','Selected vehicle')}</small>
-          <h2 data-user-content>{car.brand} {car.model}</h2>
+          <h2 data-user-content>{formatVehicleName(car.brand,car.model)}</h2>
+          {car.plate&&<span className="ac-native-plate" data-user-content>{car.plate.toUpperCase()}</span>}
         </div>
         {active.length>1
           ? <FilterSelect aria-label={t('Schimbă vehiculul','Switch vehicle')} value={car.id} onChange={event=>onSelectVehicle(event.target.value)}>{active.map(vehicle=><option key={vehicle.id} value={vehicle.id}>{vehicle.brand} {vehicle.model} · {vehicle.plate}</option>)}</FilterSelect>
@@ -70,34 +72,34 @@ export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onD
       </div>
       <button type="button" className="ac-selected-odometer" onClick={()=>navigate('Kilometraj')}>
         <strong>{car.odometer.toLocaleString(locale,{maximumFractionDigits:0})} <span>km</span></strong>
-        <span>{t('Kilometraj înregistrat','Recorded mileage')}{car.plate&&<> · <b data-user-content>{car.plate}</b></>}</span>
+        <span>{t('Kilometraj înregistrat','Recorded mileage')}</span>
         {monthly.distance!=null&&<small>+{km(monthly.distance)} {t('luna aceasta','this month')}</small>}
       </button>
     </section>
-    <div className="rg-home-snapshot">
-      {[
-        {Icon:Coins,label:expenseLabel,value:expenseValue,note:expenseNote,empty:!finance.monthKnown&&!lastKnownExpense,run:()=>onDrill('Cheltuieli',car.id,finance.entries.map(r=>r.id),t('Cheltuielile mașinii','Vehicle expenses'))},
-        {Icon:Fuel,label:t('Consum mediu confirmat','Confirmed average consumption'),value:consumption?consumption.litersPer100Km.toLocaleString(locale,{maximumFractionDigits:2})+' L/100 km':t('Date insuficiente','Insufficient data'),note:consumption?undefined:t('Necesită două plinuri cu kilometraj diferit','Requires two full fills at different odometer readings'),empty:!consumption,run:()=>navigate('Rapoarte')},
-        {Icon:Files,label:t('Documente valabile','Valid documents'),value:documents.length.toLocaleString(locale),run:()=>navigate('Documente')},
-      ].map(({Icon,label,value,note,empty,run})=><button type="button" key={label} data-incomplete={empty||undefined} onClick={run}>
-        <span className="rg-home-metric-label"><Icon size={16} aria-hidden="true"/>{label}</span><strong>{value}</strong>
-        {note&&<small className="rg-home-metric-note">{note}</small>}
-      </button>)}
-    </div>
-    <div className="rg-home-workbench">
-      <HomeExpenses key={car.id} entries={finance.entries} today={today} money={money} exchangeNote={exchangeNote}
-        onOpen={()=>onDrill('Cheltuieli',car.id,finance.entries.map(row=>row.id),t('Cheltuielile mașinii','Vehicle expenses'))}/>
-    </div>
     <section className="rg-home-secondary rg-home-entry" aria-labelledby="home-quick-access-title">
       <header><h2 id="home-quick-access-title">{t('Acces rapid','Quick access')}</h2></header>
       <nav className="ac-home-primary-actions" aria-label={t('Acces rapid','Quick access')}>
         {[
-          {Icon:Navigation,label:androidSmartDrive?'SmartDrive':t('Kilometraj','Mileage'),tab:androidSmartDrive?'Plan întreținere':'Kilometraj'},
+          {Icon:Navigation,label:'SmartDrive',tab:'Plan întreținere'},
           {Icon:Sparkles,label:'AutoCare AI',tab:'AutoCare AI'},
           {Icon:Files,label:t('Documente','Documents'),tab:'Documente'},
           {Icon:Wrench,label:t('Întreținere','Maintenance'),tab:'Întreținere'},
         ].map(({Icon,label,tab},i)=><button type="button" key={tab} className={i===1?'rg-home-ai-entry':undefined} onClick={()=>navigate(tab)}><span><Icon size={19} aria-hidden="true"/></span>{label}</button>)}
       </nav>
+    </section>
+    <div className="rg-home-workbench">
+      <HomeExpenses key={car.id} entries={finance.entries} today={today} money={money} exchangeNote={exchangeNote}
+        onOpen={()=>onDrill('Cheltuieli',car.id,finance.entries.map(row=>row.id),t('Cheltuielile mașinii','Vehicle expenses'))}/>
+    </div>
+    <section className="rg-home-snapshot" aria-label={t('Indicatori vehicul','Vehicle metrics')}>
+      {[
+        {Icon:Coins,label:expenseLabel,value:expenseValue,note:expenseNote,empty:!finance.monthKnown&&!lastKnownExpense,run:()=>onDrill('Cheltuieli',car.id,finance.entries.map(r=>r.id),t('Cheltuielile mașinii','Vehicle expenses'))},
+        {Icon:Fuel,label:t('Consum mediu confirmat','Confirmed average consumption'),value:consumption?consumption.litersPer100Km.toLocaleString(locale,{maximumFractionDigits:2})+' L/100 km':t('Date insuficiente','Insufficient data'),note:consumption?undefined:t('Necesită două plinuri cu kilometraj diferit','Requires two full fills at different odometer readings'),empty:!consumption,run:()=>navigate('Rapoarte')},
+        {Icon:Files,label:t('Documente valabile','Valid documents'),value:documents.length.toLocaleString(locale),run:()=>navigate('Documente')},
+      ].map(({Icon,label,value,note,empty,run})=><button type="button" key={label} data-incomplete={empty||undefined} onClick={run}>
+        <span className="ac-metric-symbol"><Icon size={17} aria-hidden="true"/></span>
+        <span className="ac-metric-copy"><span className="rg-home-metric-label">{label}</span>{note&&<small className="rg-home-metric-note">{note}</small>}</span><strong>{value}</strong>
+      </button>)}
     </section>
     <div className="rg-home-activity">
       <section className="rg-home-secondary rg-home-attention">

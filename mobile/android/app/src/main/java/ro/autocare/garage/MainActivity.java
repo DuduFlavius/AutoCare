@@ -21,7 +21,9 @@ public class MainActivity extends BridgeActivity {
   if(getBridge()!=null&&getBridge().getWebView()!=null){
    getBridge().getWebView().setBackgroundColor(android.graphics.Color.rgb(246,249,251));
    android.webkit.WebSettings settings=getBridge().getWebView().getSettings();
-   settings.setTextZoom(100);settings.setSupportZoom(false);settings.setBuiltInZoomControls(false);settings.setDisplayZoomControls(false);
+   settings.setSupportZoom(true);
+   settings.setBuiltInZoomControls(true);
+   settings.setDisplayZoomControls(false);
   }
   openAppLink(getIntent());
  }

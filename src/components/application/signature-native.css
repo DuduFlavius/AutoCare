@@ -1,0 +1,237 @@
+/* Mobile surfaces share the app's Petrol Blue tokens and accessible touch sizing. */
+:root {
+  --ac-native-accent: #075365;
+  --ac-native-touch: 48px;
+  --ac-native-radius: 16px;
+  --ac-native-rule: var(--color-border, #d6e5e9);
+}
+
+.ac-native-menu {
+  border: 0;
+  border-radius: 0 22px 22px 0;
+  box-shadow: 12px 0 40px rgb(6 34 44 / .16);
+  color: var(--color-text, #102634);
+  background: var(--color-surface, white);
+  margin: 0;
+  padding: 0;
+  inset: 0 auto 0 0;
+  block-size: 100dvh;
+  inline-size: min(91vw, 25rem);
+  max-inline-size: 100%;
+  max-block-size: none;
+  overflow: hidden;
+  animation: ac-native-menu-in .21s cubic-bezier(.2,.8,.2,1) both;
+}
+.ac-native-menu::backdrop {background: rgb(6 32 41 / .38)}
+.ac-native-menu[data-closing=true] {animation: ac-native-menu-out .16s ease-in both}
+.ac-native-menu[data-closing=true]::backdrop {opacity:0;transition:opacity .16s ease-in}
+.ac-native-menu-body {
+  display:flex;
+  flex-direction:column;
+  block-size:100%;
+  box-sizing:border-box;
+  padding-block: env(safe-area-inset-top,0px) env(safe-area-inset-bottom,0px);
+  padding-inline-start: env(safe-area-inset-left,0px);
+  min-inline-size:0;
+}
+.ac-native-menu-head,.ac-native-menu footer {padding: 4px 14px;display:flex;align-items:center;justify-content:space-between}
+.ac-native-menu-head h2 {margin:0;font-size:1.13rem;letter-spacing:-.02em}
+.ac-native-menu :is(button):focus-visible {outline:2px solid #1485a0;outline-offset:-3px}
+.ac-native-menu button {
+  min-block-size:var(--ac-native-touch);
+  min-inline-size:var(--ac-native-touch);
+  border:0;
+  background:transparent;
+  box-shadow:none;
+  color:inherit;
+  text-align:start;
+  font:inherit;
+}
+.ac-native-menu-head button {display:grid;place-items:center;padding:0;border-radius:12px;color:var(--color-primary-ink,#075365)}
+.ac-native-menu .ac-native-menu-profile {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;
+  margin:2px 14px 8px;padding:12px;border-radius:var(--ac-native-radius);
+  background:var(--color-secondary,#edf5f7);color:var(--color-text,#102634);
+}
+.ac-native-menu-profile strong,.ac-native-menu-profile small {display:block;overflow-wrap:anywhere}
+.ac-native-menu-profile small {color:var(--color-primary-ink,#075365);font-size:.82rem;margin-top:3px}
+.ac-native-menu-avatar {
+  display:grid;place-items:center;border-radius:14px;inline-size:42px;block-size:42px;
+  background:#075365;color:white;font-size:.95rem;font-weight:700;
+}
+.ac-native-menu-scroll {
+  overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
+  flex:1;min-block-size:0;padding:0 12px 8px;scrollbar-width:thin;
+}
+.ac-native-menu-scroll section+section {margin-top:7px;border-top:1px solid var(--ac-native-rule);padding-top:7px}
+.ac-native-menu-scroll h3 {margin:6px 10px 3px;color:var(--color-muted,#46606a);font-size:.8rem;font-weight:650}
+.ac-native-menu-scroll button {
+  width:100%;display:grid;grid-template-columns:20px minmax(0,1fr) 15px;align-items:center;gap:10px;
+  border-radius:11px;padding:7px 10px;overflow-wrap:anywhere;font-size:.94rem;
+}
+.ac-native-menu-scroll button > svg:first-child {color:var(--color-primary-ink,#075365)}
+.ac-native-menu-scroll button > svg:last-child {opacity:.55}
+.ac-native-menu [aria-current=page] {background:var(--color-primary-soft,#dfedf1);color:var(--color-primary-ink,#075365)}
+.ac-native-menu-scroll button[aria-current=page] {font-weight:680;box-shadow:inset 3px 0 var(--ac-native-accent)}
+.ac-native-menu footer {border-block-start:1px solid var(--ac-native-rule);}
+.ac-native-menu footer button {display:flex;align-items:center;gap:9px;padding-inline:8px;font-size:.92rem}
+.ac-native-menu footer button:disabled {opacity:.5}
+@keyframes ac-native-menu-in {from {transform:translateX(-100%)} to {transform:translateX(0)}}
+@keyframes ac-native-menu-out {to {transform:translateX(-100%)}}
+@media (prefers-reduced-motion:reduce) {
+  .ac-native-menu,.ac-native-menu[data-closing=true] {animation-duration:1ms}
+  .ac-native-menu::backdrop {transition:none}
+}
+
+.ac-reference-theme .ac-selected-identity .ac-native-plate {
+  display:inline-flex;max-inline-size:100%;border-radius:5px;padding:2px 6px;
+  background:#e9f5f8;color:#063744!important;letter-spacing:.07em;
+  font-weight:740;font-size:.75rem;line-height:1.3;overflow-wrap:anywhere;
+}
+.ac-reference-theme .rg-home-snapshot {
+  display:flex;flex-direction:column;gap:0;overflow:clip;
+  background:var(--color-surface);border:1px solid var(--ac-native-rule);border-radius:var(--ac-native-radius);
+}
+.ac-reference-theme .rg-home-snapshot>button {
+  display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,max-content);
+  gap:9px;align-items:center;justify-items:stretch;min-height:var(--ac-native-touch);padding:10px 12px;
+  background:transparent;border:0;border-radius:0;box-shadow:none;
+}
+.ac-reference-theme .rg-home-snapshot>button+button {border-top:1px solid var(--ac-native-rule)}
+.ac-reference-theme .rg-home-snapshot>button>.ac-metric-symbol {
+  width:33px;height:33px;display:grid;place-items:center;border-radius:9px;
+  background:var(--color-primary-soft);color:var(--color-primary-ink);
+}
+.ac-reference-theme .rg-home-snapshot>button>.ac-metric-copy {display:grid;gap:2px;min-width:0}
+.ac-reference-theme .rg-home-snapshot .rg-home-metric-label {font-size:.87rem;font-weight:650;color:var(--color-text);line-height:1.28}
+.ac-reference-theme .rg-home-snapshot .rg-home-metric-note {font-size:.75rem;color:var(--color-muted);line-height:1.28}
+.ac-reference-theme .rg-home-snapshot>button>strong {text-align:end;font-size:.96rem;max-inline-size:11ch}
+.ac-reference-theme .rg-home-snapshot>button[data-incomplete=true]>strong {font-size:.8rem;color:var(--color-muted);font-weight:640}
+.ac-reference-theme .rg-home-distribution > summary,
+.ac-reference-theme :is(.rg-board-garage-filters,.ac-vehicle-tools)>summary {
+  list-style:none;display:flex;align-items:center;gap:8px;min-height:var(--ac-native-touch);cursor:pointer;
+}
+.ac-reference-theme :is(.rg-home-distribution,.rg-board-garage-filters,.ac-vehicle-tools)>summary::-webkit-details-marker {display:none}
+.ac-reference-theme :is(.rg-home-distribution,.rg-board-garage-filters,.ac-vehicle-tools)>summary>svg:last-child {margin-inline-start:auto;flex:none}
+.ac-reference-theme :is(.rg-home-distribution,.rg-board-garage-filters,.ac-vehicle-tools)[open]>summary>svg:last-child {rotate:180deg}
+.ac-reference-theme .rg-home-distribution > summary {font-weight:680}
+.ac-reference-theme .rg-home-expenses .rg-home-expense-summary {padding:0;background:transparent;border:0;box-shadow:none}
+.ac-reference-theme .rg-home-expense-summary>div>strong {font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+
+.ac-reference-theme .rg-garage-bar {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;
+  background:none;border:0;box-shadow:none;padding:0;min-block-size:0;
+}
+.ac-reference-theme .ac-garage-title {display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.ac-reference-theme .ac-garage-title h2 {margin:0;font-size:1.1rem}
+.ac-reference-theme .ac-garage-count {
+  min-inline-size:26px;min-block-size:26px;display:grid;place-items:center;border-radius:8px;
+  background:var(--color-primary-soft);color:var(--color-primary-ink);padding:2px 5px;
+  font-size:.84rem;font-weight:680;font-variant-numeric:tabular-nums;
+}
+.ac-reference-theme .ac-garage-add-action {
+  min-block-size:var(--ac-native-touch);padding:6px 10px;border-radius:10px;display:flex;
+  align-items:center;justify-content:center;gap:6px;color:white;background:#075365;border:0;box-shadow:none;font-weight:650;font-size:.87rem;
+}
+.ac-reference-theme .ac-garage-add-action svg {flex:none}
+.ac-reference-theme .rg-garage-bar .rg-garage-filters {grid-column:1/-1}
+.ac-reference-theme .rg-garage-bar .rg-garage-filters:empty {display:none}
+.ac-reference-theme .rg-board-garage-filters {
+  border:1px solid var(--ac-native-rule);border-radius:12px;background:var(--color-surface);padding:0 11px;margin:0;
+}
+.ac-reference-theme .rg-board-garage-filters>summary {color:var(--color-primary-ink);font-weight:650}
+.ac-reference-theme .rg-board-garage-filters>summary b {font-weight:650;font-size:.8rem;background:var(--color-primary-soft);padding:2px 6px;border-radius:7px}
+.ac-reference-theme .rg-garage-vehicle {border:1px solid var(--ac-native-rule);box-shadow:none}
+.ac-reference-theme .ac-vehicle-displacement {font-size:.86rem;color:var(--color-muted);display:flex;flex-wrap:wrap;gap:4px 10px}
+.ac-reference-theme .ac-vehicle-tools summary {color:var(--color-primary-ink);font-size:.86rem}
+.ac-reference-theme .rg-garage-badge[data-status=primary] {color:var(--color-primary-ink);background:var(--color-primary-soft)}
+
+.ac-reference-theme .sd-live-cockpit[data-native-fullscreen=true] .rg-navigation-canvas::before {
+  position:absolute;content:"";inset:0 0 auto;z-index:5;pointer-events:none;
+  height:env(safe-area-inset-top,0px);background:#f6f9fb;
+}
+.ac-reference-theme .sd-live-cockpit[data-native-fullscreen=true] .sd-android-title {
+  color:#103e49;background:#f6f9fb;
+}
+.ac-reference-theme .sd-live-cockpit[data-native-fullscreen=true] .sd-android-title svg {color:#075365}
+.ac-reference-theme .sd-live-cockpit .rg-navigation-canvas :is(.rg-navigation-audio,.rg-navigation-back,.rg-navigation-tools>summary,.sd-destination-settings,.ac-road-map-center) {
+  min-inline-size:var(--ac-native-touch);min-block-size:var(--ac-native-touch);
+  border-radius:14px;color:#083b4a;background:#f8fcfd;border:1px solid #a6c4ce;box-shadow:0 2px 8px #05263120;backdrop-filter:none;
+}
+.ac-reference-theme .sd-live-cockpit .rg-navigation-canvas .ac-road-map-center {background:#075365;color:#fff;border-color:#d4eef5;z-index:700}
+.ac-reference-theme .sd-live-cockpit .rg-navigation-canvas .ac-road-map-center svg {color:inherit;flex:none}
+.ac-reference-theme .sd-live-cockpit.rg-smartdrive-map[data-android-apk=true] .sd-permanent-bottom,
+.ac-reference-theme .sd-live-cockpit.rg-smartdrive-map .sd-session-panel[data-compact=true] {
+  border-radius:var(--ac-native-radius);box-shadow:none;backdrop-filter:none;
+}
+.ac-reference-theme .sd-live-cockpit.rg-smartdrive-map[data-android-apk=true] .sd-permanent-bottom {border:1px solid #a6c4ce;box-shadow:0 2px 10px #05263118}
+.ac-reference-theme .sd-live-cockpit.rg-smartdrive-map .rg-navigation-speed {
+  border-radius:17px;background:#082f3d;color:#fff;box-shadow:0 2px 8px #05263130;
+  border:1px solid #a6c4ce;padding:4px;box-sizing:border-box;
+}
+.ac-drive-speed-number {display:grid;place-items:center;line-height:1}
+.ac-drive-speed-number strong {font-variant-numeric:tabular-nums;color:inherit}
+.ac-drive-signal {display:inline-flex;align-items:center;gap:5px;line-height:1.18;white-space:normal;color:inherit}
+.ac-drive-signal svg {flex:none;color:#65848e}
+.ac-drive-signal[data-signal=connected] svg {color:#1e7764}
+.ac-drive-signal:is([data-signal=weak],[data-signal=error],[data-signal=stale]) svg {color:#ae5b25}
+.ac-reference-theme .sd-route-arrival {display:grid;gap:2px;min-width:0}
+.ac-reference-theme .sd-route-strip {min-height:64px;gap:6px}
+.ac-reference-theme .sd-route-strip>button {min-height:var(--ac-native-touch)}
+.ac-reference-theme .sd-live-cockpit .rg-navigation-canvas .rg-guidance-turn {backdrop-filter:none;box-shadow:0 2px 10px #05263120}
+
+@media(max-width:900px) {
+  @layer autocare-workspace {
+    html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .rg-app-header .ac-native-menu-trigger {
+      display:grid;place-items:center;flex:none;width:48px;height:48px;padding:0;border:0;
+      border-radius:12px;background:var(--color-primary-soft)!important;color:var(--color-primary-ink)!important;
+    }
+    html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .rg-mobile-dock {
+      height:calc(56px + env(safe-area-inset-bottom,0px))!important;
+      min-height:calc(56px + env(safe-area-inset-bottom,0px))!important;
+      box-shadow:0 -1px 5px #0f2a3610!important;
+    }
+    html body .app-shell.ac-workspace.ac-studio.ac-reference-theme .rg-mobile-dock>button.rg-dock-add svg {
+      width:32px!important;height:32px!important;margin-block:0!important;
+      padding:6px!important;box-shadow:none!important;
+    }
+  }
+  .ac-reference-theme .rg-home-reference[data-populated=true] .rg-reborn-home {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"vehicle" "entry" "workbench" "snapshot" "activity";
+    gap:10px;
+  }
+  .ac-reference-theme .rg-home-reference[data-populated=true] .rg-home-vehicle.ac-selected-vehicle {
+    min-block-size:0;padding:12px 14px;
+  }
+  .ac-reference-theme .rg-home-reference .rg-home-welcome {gap:6px}
+  .ac-reference-theme .rg-home-reference .rg-home-welcome h1 {font-size:clamp(1.34rem,5.6vw,1.8rem)}
+  .ac-reference-theme .rg-home-reference[data-populated=true] .rg-home-welcome-garage {display:none}
+  .ac-reference-theme .rg-home-workbench {gap:8px}
+  .ac-reference-theme .rg-home-expenses .rg-home-expense-summary>div>strong {font-size:1.35rem}
+  .ac-reference-theme .rg-home-expenses .rg-home-expense-periods {box-shadow:none}
+  .ac-reference-theme .rg-home-workbench > section {padding:10px 12px}
+  .ac-reference-theme .rg-home-snapshot>button>strong {font-size:.94rem}
+}
+@container home-board (max-width:320px) {
+  .ac-reference-theme .rg-home-snapshot>button {grid-template-columns:auto minmax(0,1fr)}
+  .ac-reference-theme .rg-home-snapshot>button>strong {grid-column:2;max-inline-size:none;text-align:start}
+}
+
+.ac-reference-theme .ac-garage-history {padding:0 12px;box-shadow:none}
+.ac-reference-theme .ac-garage-history>summary {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  min-height:var(--ac-native-touch);list-style:none;font-weight:650;cursor:pointer;
+}
+.ac-reference-theme .ac-garage-history>summary::-webkit-details-marker {display:none}
+.ac-reference-theme .ac-garage-history[open]>summary>svg {rotate:180deg}
+.ac-reference-theme .ac-garage-history>p {font-size:.84rem;color:var(--color-muted)}
+html body .ac-reference-theme .sd-live-cockpit[data-native-fullscreen=true] .sd-android-title {
+  color:#103e49;background:#f6f9fb;box-shadow:none;
+}
+.ac-reference-theme .sd-live-cockpit.rg-smartdrive-map[data-native-fullscreen=true] .rg-navigation-canvas::before {
+  height:calc(env(safe-area-inset-top,0px) + 52px);background:#f6f9fb;
+}
+.ac-reference-theme .sd-live-cockpit.rg-smartdrive-map[data-android-apk=true] .rg-navigation-speed {
+  border-radius:17px;
+}
