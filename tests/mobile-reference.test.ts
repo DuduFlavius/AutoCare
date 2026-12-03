@@ -26,13 +26,15 @@ test('Signature 15 mobile navigation exposes Home, Garage, Add, Drive and More',
  assert.deepEqual(mobileWorkspaceSections.map(section=>section.id),['Dashboard','Garaj','Acțiuni','Plan întreținere','Mai multe']);
 });
 
-test('mobile Add action opens the real launcher and does not navigate to a fake tab',()=>{
+test('mobile Add opens Signature Quick Add while search keeps the workspace launcher',()=>{
  const nav=readFileSync(new URL('../src/components/application/mobile-navigation.tsx',import.meta.url),'utf8');
  const dashboard=readFileSync(new URL('../src/components/dashboard.tsx',import.meta.url),'utf8');
  assert.match(nav,/isAdd \? <button/);
  assert.match(nav,/type="button"/);
  assert.match(nav,/onClick=\{onAdd\}/);
- assert.match(dashboard,/onAdd=\{\(\)=>setLauncherOpen\(true\)\}/);
+ assert.match(dashboard,/onAdd=\{\(\)=>setQuickAddOpen\(true\)\}/);
+ assert.match(dashboard,/onSearch=\{\(\)=>setLauncherOpen\(true\)\}/);
+ assert.match(dashboard,/<QuickAdd[^>]+onAction=\{openQuickAction\}/);
  assert.doesNotMatch(nav,/navigate\('Acțiuni'\)/);
 });
 test('mobile reference navigation keeps five unique functional destinations',()=>{
