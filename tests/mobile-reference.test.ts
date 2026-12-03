@@ -41,3 +41,16 @@ test('mobile reference navigation keeps five unique functional destinations',()=
   assert.ok(section.ro && section.en);
  }
 });
+
+test('home labels the last known expense when the current month has no known amounts',()=>{
+ const previous=new Date(today.slice(0,7)+'-01T00:00:00Z');
+ previous.setUTCDate(0);
+ const old={...document,id:'old',date:previous.toISOString().slice(0,10),amountBani:25000};
+ const unpriced={...document,id:'unpriced',kind:'expense',amountKnown:false};
+ const home=renderToStaticMarkup(createElement(MobileCockpit,{data:{...data,records:[old,unpriced]},selectedVehicle:car.id,onSelectVehicle:noop,navigate:noop,onVehicle:noop,onCreate:noop,onRecord:noop,onNextService:noop,money:bani=>bani/100+' RON',exchangeNote:''}));
+ const metrics=home.slice(home.indexOf('rg-home-snapshot'),home.indexOf('rg-home-workbench'));
+ assert.match(metrics,/Ultima cheltuială<\/span><strong>250 RON<\/strong>/);
+ assert.match(metrics,/Fără sume luna aceasta/);
+ assert.match(metrics,/Date insuficiente/);
+ assert.doesNotMatch(metrics,/<strong>—<\/strong>/);
+});

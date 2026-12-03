@@ -7,7 +7,7 @@ import {mileageSeries} from '@/lib/mileage-history';
 import type {OdometerReading} from '@/lib/smartdrive-metrics';
 import {FilterSelect} from '../filter-select';
 import {HomeExpenses} from './home-expenses';
-import { CalendarDays, CarFront, ChevronRight, Files, Fuel, Gauge, Plus, Sparkles, Coins, Wrench, ShieldCheck } from 'lucide-react';
+import { CalendarDays, CarFront, ChevronRight, Files, Fuel, Gauge, Plus, Coins, Wrench, ShieldCheck } from 'lucide-react';
 import type { dashboard } from '@/lib/service';
 import { useApplicationLanguage, useApplicationLocale } from '../application-locale';
 import { financeOverview } from '@/lib/finance-overview';
@@ -28,8 +28,16 @@ export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onD
  const rows=data.records.filter(row=>row.vehicleId===car?.id&&!row.cancelled);
  const finance=financeOverview(rows,today,car?.id??'');
  const next=car?upcomingMaintenance(rows,car.odometer,null,data.profile.timezone)[0]:undefined;
- const recent=[...finance.entries].filter(row=>row.date&&row.date<=today).sort((a,b)=>(b.date??'').localeCompare(a.date??'')).slice(0,3);
+ const datedExpenses=finance.entries.filter(row=>row.date&&row.date<=today).sort((a,b)=>(b.date??'').localeCompare(a.date??''));
+ const recent=datedExpenses.slice(0,3);
  const date=(value:string)=>new Date(value+'T12:00:00Z').toLocaleDateString(locale,{day:'numeric',month:'short',timeZone:'UTC'});
+ const lastKnownExpense=datedExpenses.find(row=>row.amountKnown!==false);
+ const monthExpenseLabel=t('Cheltuieli în luna curentă','Current month expenses');
+ const expenseLabel=finance.monthKnown||!lastKnownExpense?monthExpenseLabel:t('Ultima cheltuială','Latest expense');
+ const expenseValue=finance.monthKnown?money(finance.monthBani):lastKnownExpense?money(lastKnownExpense.amountBani):t('Fără sume înregistrate','No amounts recorded');
+ const expenseNote=finance.monthKnown?undefined:lastKnownExpense
+   ? date(lastKnownExpense.date!)+' · '+t('Fără sume luna aceasta','No amounts this month')
+   : t('Adaugă o cheltuială din Acțiuni rapide','Add an expense from Quick actions');
  const active=data.vehicles.filter(row=>!row.archived);
  const consumption=fuelConsumption(rows.filter(row=>row.date&&row.date<=today));
  const km=(value:number)=>value.toLocaleString(locale,{maximumFractionDigits:0})+' km';
@@ -62,10 +70,13 @@ export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onD
         {monthly.distance!=null&&<small>+{km(monthly.distance)} {t('luna aceasta','this month')}</small>}
       </button>
       {[
-        {Icon:Coins,label:t('Cheltuieli în luna curentă','Current month expenses'),value:finance.monthKnown?money(finance.monthBani):'—',run:()=>onDrill('Cheltuieli',car.id,finance.entries.map(r=>r.id),t('Cheltuielile mașinii','Vehicle expenses'))},
-        {Icon:Fuel,label:t('Consum mediu confirmat','Confirmed average consumption'),value:consumption?consumption.litersPer100Km.toLocaleString(locale,{maximumFractionDigits:2})+' L/100 km':'—',run:()=>navigate('Rapoarte')},
+        {Icon:Coins,label:expenseLabel,value:expenseValue,note:expenseNote,empty:!finance.monthKnown&&!lastKnownExpense,run:()=>onDrill('Cheltuieli',car.id,finance.entries.map(r=>r.id),t('Cheltuielile mașinii','Vehicle expenses'))},
+        {Icon:Fuel,label:t('Consum mediu confirmat','Confirmed average consumption'),value:consumption?consumption.litersPer100Km.toLocaleString(locale,{maximumFractionDigits:2})+' L/100 km':t('Date insuficiente','Insufficient data'),note:consumption?undefined:t('Necesită două plinuri cu kilometraj diferit','Requires two full fills at different odometer readings'),empty:!consumption,run:()=>navigate('Rapoarte')},
         {Icon:Wrench,label:t('Întrețineri active','Planned maintenance'),value:planned.length.toLocaleString(locale),run:()=>navigate('Întreținere')},
-      ].map(({Icon,label,value,run})=><button type="button" key={label} onClick={run}><span className="rg-home-metric-label"><Icon size={16} aria-hidden="true"/>{label}</span><strong>{value}</strong></button>)}
+      ].map(({Icon,label,value,note,empty,run})=><button type="button" key={label} data-incomplete={empty||undefined} onClick={run}>
+        <span className="rg-home-metric-label"><Icon size={16} aria-hidden="true"/>{label}</span><strong>{value}</strong>
+        {note&&<small className="rg-home-metric-note">{note}</small>}
+      </button>)}
     </div>
     <div className="rg-home-workbench">
       <HomeExpenses key={car.id} entries={finance.entries} today={today} money={money} exchangeNote={exchangeNote}
@@ -94,7 +105,6 @@ export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onD
         {Icon:Coins,title:t('Adaugă cheltuială','Add expense'),run:()=>onCreate('expense',car.id)},
         {Icon:ShieldCheck,title:t('RCA și rovinietă','Insurance and vignette'),run:()=>navigate('RCA & Rovinietă')},
         {Icon:CalendarDays,title:t('Calendar','Calendar'),run:()=>navigate('Calendar')},
-        {Icon:Sparkles,title:'AutoCare AI',run:()=>navigate(data.premium?'AutoCare AI':'Premium')},
       ].map(({Icon,title,run})=><button type="button" key={title} onClick={run}><Icon size={17}/>{title}</button>)}
         </div>
       </section>

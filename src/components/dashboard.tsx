@@ -70,6 +70,7 @@ import { SignatureDialog } from './signature-form';
 import RecordEditor from './record-editor';
 import './targeted-green-ui-fixes.css';
 import './application/reference-board.css';
+import './application/home-chat-polish.css';
 import ServiceMileage from './service-mileage';
 import {parseServiceDetails} from '@/lib/service-details';
 import {completedServiceSeed} from '@/lib/completed-service';

@@ -1,6 +1,7 @@
 'use client';
 import './reference-home.css';
 import './home-expenses.css';
+import {ArrowUpRight, Sparkles} from 'lucide-react';
 import SmartDriveHomeCard from './smartdrive-home-card';
 import type {dashboard} from '@/lib/service';
 import {selectActiveVehicle,upcomingMaintenance} from '@/lib/application-home';
@@ -18,5 +19,8 @@ export default function ApplicationHome(props:Props){
  const rows=data.records.filter(r=>!r.cancelled&&r.vehicleId===car?.id);
  const next=car?upcomingMaintenance(rows,car.odometer,usage.dailyKm,data.profile.timezone)[0]:undefined;
  const openNext=()=>{const r=rows.find(r=>r.id===next?.service.id||next?.service.id.startsWith(r.id+':'));if(r)onRecord(r);else navigate('Întreținere');};
- return <section className="rg-home-reference" data-populated={!!car}><header className="rg-home-welcome"><div><h1 id="workspace-page-title" tabIndex={-1}>{t('Bine ai revenit,','Welcome back,')} {name.trim().split(/\s+/)[0]}!</h1><p>{t('Iată rezumatul garajului tău.','Here’s your garage at a glance.')}</p></div><button onClick={()=>navigate('Garaj')}>{t('Garajul meu','My garage')}</button></header><MobileCockpit {...props} readings={usage.readings??[]} onNextService={openNext} smartDrive={<SmartDriveHomeCard android={!!props.androidSmartDrive} showAndroidAvailability={data.vehicles.length===0} ownerId={data.profile.userId} preview={preview} onOpen={()=>navigate(props.androidSmartDrive?'Plan întreținere':'Kilometraj')}/>}/></section>;
+ return <section className="rg-home-reference" data-populated={!!car}><header className="rg-home-welcome"><div><h1 id="workspace-page-title" tabIndex={-1}>{t('Bine ai revenit,','Welcome back,')} {name.trim().split(/\s+/)[0]}!</h1><p>{t('Iată rezumatul garajului tău.','Here’s your garage at a glance.')}</p></div><div className="rg-home-welcome-actions">
+   <button type="button" className="rg-home-welcome-garage" onClick={()=>navigate('Garaj')}>{t('Garajul meu','My garage')}</button>
+   <button type="button" className="rg-home-ai-entry" onClick={()=>navigate('AutoCare AI')}><Sparkles size={17} aria-hidden="true"/>AutoCare AI<ArrowUpRight size={15} aria-hidden="true"/></button>
+ </div></header><MobileCockpit {...props} readings={usage.readings??[]} onNextService={openNext} smartDrive={<SmartDriveHomeCard android={!!props.androidSmartDrive} showAndroidAvailability={data.vehicles.length===0} ownerId={data.profile.userId} preview={preview} onOpen={()=>navigate(props.androidSmartDrive?'Plan întreținere':'Kilometraj')}/>}/></section>;
 }

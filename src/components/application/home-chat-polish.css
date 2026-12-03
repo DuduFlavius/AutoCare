@@ -1,0 +1,103 @@
+.ac-reference-theme .rg-home-welcome-actions {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+}
+.ac-reference-theme .rg-home-welcome-actions>button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:42px;
+  padding:7px 13px;
+  border-radius:11px;
+  white-space:nowrap;
+}
+html body .ac-reference-theme .rg-home-welcome-actions>.rg-home-ai-entry {
+  color:var(--color-on-primary);
+  background:var(--brand-petrol);
+  border:1px solid var(--brand-petrol);
+  font-weight:700;
+}
+html body .ac-reference-theme .rg-home-welcome-actions>.rg-home-ai-entry:hover {
+  background:var(--brand-petrol-dark);
+}
+.ac-reference-theme .rg-home-snapshot>button[data-incomplete]>strong {
+  font-size:clamp(.88rem,1.3cqw,1.08rem);
+}
+.ac-reference-theme .rg-home-snapshot>button>.rg-home-metric-note {
+  color:var(--color-muted);
+  font-size:.72rem;
+  font-weight:500;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+}
+.sc-board-mobile-title {display:grid;min-width:0;flex:1}
+.sc-board-mobile-title small {color:#c3e0e9!important;font-size:.66rem}
+
+@media(max-width:900px) {
+  .ac-reference-theme .rg-home-welcome .rg-home-welcome-actions {
+    margin-top:10px;
+    max-width:none;
+  }
+  .ac-reference-theme .rg-home-welcome-actions>.rg-home-welcome-garage {display:none}
+  .ac-reference-theme .rg-home-reference[data-populated=true] .rg-home-welcome-actions>.rg-home-ai-entry {
+    border-color:#83bac7;
+  }
+  .ac-reference-theme .rg-home-snapshot {gap:8px}
+  .ac-reference-theme .rg-home-snapshot>button {align-content:start}
+  .ac-reference-theme .rg-home-metric-label {align-items:flex-start!important}
+
+  html body .ac-reference-theme .rg-ai-page .ac-ai-heading {
+    background:var(--brand-petrol-dark);
+  }
+  html body .ac-reference-theme .rg-ai-page .ac-ai-heading :is(.ac-ai-back,.ac-ai-header-actions>button,.ac-ai-brand-icon,.ac-ai-actions-menu>summary) {
+    background:transparent;
+    border-color:transparent;
+    color:var(--color-on-primary);
+  }
+  .ac-reference-theme .rg-ai-page .ac-ai-brand-icon {display:none}
+  html body .ac-reference-theme .rg-ai-page .ac-ai-user-row>div {
+    background:var(--brand-petrol);
+    border-color:var(--brand-petrol);
+  }
+  .ac-reference-theme .rg-ai-page .ac-ai-turns {gap:15px;padding-block:12px}
+  .ac-reference-theme .rg-ai-page .ac-ai-answer {box-shadow:none}
+  .ac-reference-theme .rg-ai-page .ac-ai-quick-prompts {
+    justify-content:start;
+    gap:6px;
+  }
+  .ac-reference-theme .rg-ai-page .ac-ai-quick-prompts button {
+    background:var(--brand-ice);
+    color:var(--color-primary-ink);
+  }
+  html body .ac-reference-theme .rg-ai-page .ac-ai-composer .ac-ai-send:not(:disabled) {
+    background:var(--brand-petrol);
+  }
+  .ac-reference-theme .sc-board-mobile {background:var(--brand-petrol-dark)}
+}
+
+@layer autocare-workspace {
+  @media(max-width:900px) {
+    html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-chat-header {
+      padding:5px 12px!important;
+      min-height:44px!important;
+    }
+    html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-message.is-own {
+      background:#dceef1!important;
+      border-color:#bbd7df!important;
+    }
+    html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-message.is-own :is(p,strong,time,small,a,.support-rank) {
+      color:var(--brand-petrol-dark)!important;
+    }
+    html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-composer button.primary:not(:disabled) {
+      background:var(--brand-petrol)!important;
+    }
+    html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature #autocare-support#autocare-support.support-client .support-messages {
+      padding:12px!important;
+      gap:10px!important;
+    }
+  }
+}
