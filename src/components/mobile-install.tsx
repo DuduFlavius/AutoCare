@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useId, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
+import {useAppInstallation} from './public-install-state';
 import { useApplicationLanguage } from './application-locale';
 
 type InstallPromptEvent = Event & {
@@ -14,16 +15,13 @@ export default function MobileInstall() {
   const en = useApplicationLanguage() === 'en';
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [platform, setPlatform] = useState<Platform>('desktop');
-  const [installed, setInstalled] = useState(false);
+  const installed = useAppInstallation();
   const [expanded, setExpanded] = useState(false);
   const [message, setMessage] = useState('');
   const [androidRelease, setAndroidRelease] = useState<{version:string;url:string}|null>(null);
 
   useEffect(() => {
-    if (Capacitor.isNativePlatform()) {
-      setInstalled(true);
-      return;
-    }
+    if (installed || Capacitor.isNativePlatform()) return;
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const android = /Android/i.test(navigator.userAgent);
@@ -34,12 +32,6 @@ export default function MobileInstall() {
       const release=await response.json();
       if(release.available && /^\d+\.\d+\.\d+$/.test(release.version) && /^\/downloads\/AutoCare-[0-9.]+\.apk$/.test(release.url))setAndroidRelease({version:release.version,url:release.url});
     }).catch(()=>{});
-    const displayMode = window.matchMedia('(display-mode: standalone)');
-    const updateInstalled = () => setInstalled(displayMode.matches ||
-      Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
-    updateInstalled();
-    displayMode.addEventListener?.('change', updateInstalled);
-
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
@@ -47,21 +39,12 @@ export default function MobileInstall() {
       event.preventDefault();
       setInstallPrompt(event as InstallPromptEvent);
     };
-    const onInstalled = () => {
-      setInstalled(true);
-      setInstallPrompt(null);
-      setExpanded(false);
-      setMessage('');
-    };
     window.addEventListener('beforeinstallprompt', onPrompt);
-    window.addEventListener('appinstalled', onInstalled);
     return () => {
       controller.abort();
-      displayMode.removeEventListener?.('change', updateInstalled);
       window.removeEventListener('beforeinstallprompt', onPrompt);
-      window.removeEventListener('appinstalled', onInstalled);
     };
-  }, []);
+  }, [installed]);
 
   async function install() {
     setMessage('');

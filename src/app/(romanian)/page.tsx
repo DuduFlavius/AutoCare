@@ -1,3 +1,4 @@
+import {WhenAppNotInstalled} from '@/components/public-install-state';
 import Link from 'next/link';
 import { ArrowUpRight, Bell, CarFront, ChartNoAxesCombined, Download, Files, MapPin, Sparkles, Wrench } from 'lucide-react';
 import { PublicShell } from '@/components/public-shell';
@@ -36,7 +37,7 @@ export default function Home() {
               <p className="ac-brand-intro">Documentele, reviziile și costurile mașinii, într-un singur garaj digital. Știi ce expiră, ce ai făcut și ce urmează.</p>
               <div className="ac-brand-actions">
                 <Link prefetch={false} className="ac-brand-primary" href="/inregistrare">Începe acum <ArrowUpRight size={17} aria-hidden="true"/></Link>
-                <Link prefetch={false} className="ac-brand-secondary" href="/descarca"><Download size={17} aria-hidden="true"/> Descarcă aplicația Android</Link>
+                <WhenAppNotInstalled><Link prefetch={false} className="ac-brand-secondary" href="/descarca"><Download size={17} aria-hidden="true"/> Descarcă aplicația Android</Link></WhenAppNotInstalled>
               </div>
               <p className="ac-brand-plan">O mașină în planul gratuit. Fără card la înscriere.</p>
             </div>

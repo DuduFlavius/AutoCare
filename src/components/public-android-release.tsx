@@ -1,3 +1,4 @@
+import {AndroidDownloadActions, WhenAppNotInstalled} from './public-install-state';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Download, ShieldCheck, Smartphone } from 'lucide-react';
@@ -23,8 +24,10 @@ export function DownloadCenter({ english = false }: Props) {
           <div><dt>{english ? 'APK size' : 'Dimensiune APK'}</dt><dd>{new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(release.bytes / 1_000_000)} MB</dd></div>
           {release.minSdk && <div><dt>{english ? 'Requirements' : 'Cerințe'}</dt><dd>{release.minSdk === 24 ? 'Android 7.0+' : 'Android API ' + release.minSdk + '+'}</dd></div>}
         </dl>
+        <AndroidDownloadActions english={english}>
         <a className="ac-release-button" href={release.url} download><Download size={18} aria-hidden="true"/>{english ? 'Download the official APK' : 'Descarcă APK-ul oficial'}</a>
         <p className="ac-release-signing"><ShieldCheck size={17} aria-hidden="true"/>{english ? 'Official signed installer. Android verifies the signing certificate during updates.' : 'Instalator oficial semnat. Android verifică certificatul la actualizare.'}</p>
+        </AndroidDownloadActions>
       </> : <p role="status">{english ? 'The installer is currently unavailable. Try again later.' : 'Instalatorul este indisponibil momentan. Încearcă din nou mai târziu.'}</p>}
     </section>
     <figure className="ac-release-preview">
@@ -33,11 +36,12 @@ export function DownloadCenter({ english = false }: Props) {
     </figure>
     </div>
     <section className="ac-release-instructions">
+      <WhenAppNotInstalled>
       <div><h2>{english ? 'Install AutoCare' : 'Instalează AutoCare'}</h2><ol>
         <li>{english ? 'Download the official APK from this page.' : 'Descarcă APK-ul oficial de pe această pagină.'}</li>
         <li>{english ? 'Open the downloaded file. If prompted, allow your browser to install this APK.' : 'Deschide fișierul descărcat. Dacă Android cere permisiune, permite browserului să instaleze acest APK.'}</li>
         <li>{english ? 'Confirm installation and sign in with your AutoCare account.' : 'Confirmă instalarea și intră în contul AutoCare.'}</li>
-      </ol></div>
+      </ol></div></WhenAppNotInstalled>
       <div><h2>{english ? 'Update from AutoCare' : 'Actualizează din aplicație'}</h2><ol>
         <li>{english ? 'Save any active GPS trip.' : 'Salvează traseul GPS dacă ai o sesiune activă.'}</li>
         <li>{english ? 'Go to Settings → App & display → Check Android update.' : 'Intră la Setări → Aplicație și afișare → Verifică actualizarea Android.'}</li>
@@ -47,7 +51,7 @@ export function DownloadCenter({ english = false }: Props) {
     {release?.changes && <section><h2>{english ? 'What’s new' : 'Ce aduce versiunea actuală'}</h2><ul>
       {release.changes[english ? 'en' : 'ro'].map(change => <li key={change}>{change}</li>)}
     </ul><Link href={english ? '/en/releases' : '/noutati'}>{english ? 'View release history' : 'Vezi istoricul versiunilor'} →</Link></section>}
-    <p><Link href={english ? '/en/install' : '/instaleaza'}>{english ? 'Install the web app on your home screen' : 'Adaugă aplicația web pe ecranul principal'}</Link></p>
+    <WhenAppNotInstalled><p><Link href={english ? '/en/install' : '/instaleaza'}>{english ? 'Install the web app on your home screen' : 'Adaugă aplicația web pe ecranul principal'}</Link></p></WhenAppNotInstalled>
   </>;
 }
 
@@ -64,6 +68,6 @@ export function PublicReleaseHistory({ english = false }: Props) {
         </article>;
       })}
     </div>
-    <Link className="ac-release-button" href={english ? '/en/download' : '/descarca'}><Download size={18} aria-hidden="true"/>{english ? 'Download AutoCare for Android' : 'Descarcă AutoCare pentru Android'}</Link>
+    <WhenAppNotInstalled><Link className="ac-release-button" href={english ? '/en/download' : '/descarca'}><Download size={18} aria-hidden="true"/>{english ? 'Download AutoCare for Android' : 'Descarcă AutoCare pentru Android'}</Link></WhenAppNotInstalled>
   </>;
 }

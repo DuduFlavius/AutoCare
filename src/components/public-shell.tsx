@@ -1,3 +1,4 @@
+import {WhenAppNotInstalled} from './public-install-state';
 import PublicAnalytics from './public-analytics';
 import {ApplicationLanguageProvider} from './application-locale';
 import { localizedPublicPath } from '@/lib/public-routes';
@@ -51,7 +52,7 @@ export function PublicShell({
               <Link href={href('/autocare-maps')}>{t('AutoCare Maps')}</Link>
               <Link href={href('/smart-maintenance')}>{t('Smart Maintenance')}</Link>
               <Link href={href('/preturi')}>{t('Abonamente')}</Link>
-              <Link href={href('/descarca')}>{language==='en'?'Download Android':'Descarcă Android'}</Link>
+              <WhenAppNotInstalled><Link href={href('/descarca')}>{language==='en'?'Download Android':'Descarcă Android'}</Link></WhenAppNotInstalled>
               <Link href={href('/rca-rovinieta')}>{language==='en'?'RCA & Road vignette':'RCA & Rovinietă'}</Link>
               <Link href={href('/ghiduri')}>{t('Ghiduri')}</Link>
               <Link href={href('/despre-noi')}>{t('Despre noi')}</Link>
@@ -59,13 +60,13 @@ export function PublicShell({
           </details>
         </header>
         {children}
-        <section className="ac-install-banner" aria-label={language==='en'?'Install AutoCare on your phone':'Instalează AutoCare pe telefon'}>
+        <WhenAppNotInstalled><section className="ac-install-banner" aria-label={language==='en'?'Install AutoCare on your phone':'Instalează AutoCare pe telefon'}>
           <div className="ac-install-intro"><Smartphone size={34} aria-hidden="true"/><div>
             <strong>{t('AutoCare, direct pe telefonul tău')}</strong>
             <p>{language==='en'?'Add the web app to your phone and access your garage faster.':'Adaugă aplicația web pe telefon și accesează-ți garajul mai rapid.'}</p>
           </div></div>
           <MobileInstall />
-        </section>
+        </section></WhenAppNotInstalled>
         <PublicAnalytics/><footer className="footer">
           <div className="between">
             <span>
@@ -88,7 +89,7 @@ export function PublicShell({
             <Link href={href('/ghiduri')}>{t('Ghiduri')}</Link>
               <Link href={href('/despre-noi')}>{t('Despre noi')}</Link>
               <Link href={href('/contact')}>{t('Contact')}</Link>
-              <Link href={href('/descarca')}>{language==='en'?'Download Android':'Descarcă Android'}</Link>
+              <WhenAppNotInstalled><Link href={href('/descarca')}>{language==='en'?'Download Android':'Descarcă Android'}</Link></WhenAppNotInstalled>
               <Link href={href('/noutati')}>{language==='en'?'Release notes':'Noutăți'}</Link>
               <Link href={href('/intrebari-frecvente')}>{t('Întrebări')}</Link>
               <Link href={href('/stergere-cont')}>{language==='en'?'Delete account':'Ștergere cont'}</Link>

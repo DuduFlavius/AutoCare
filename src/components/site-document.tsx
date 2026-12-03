@@ -1,3 +1,4 @@
+import {PublicInstallState} from './public-install-state';
 import { startupImages } from '@/lib/pwa-launch';
 import './filter-select.css';
 import './document-controls.css';
@@ -65,7 +66,7 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, view
 export default function SiteDocument({ children, language }: { children: React.ReactNode; language:'ro'|'en' }) {
   return (
     <html lang={language === 'ro' ? 'ro-RO' : 'en-GB'}>
-      <body>{children}<PremiumDialogHost/><AutoUpdate /></body>
+      <body><PublicInstallState>{children}</PublicInstallState><PremiumDialogHost/><AutoUpdate /></body>
     </html>
   );
 }
