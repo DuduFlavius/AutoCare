@@ -68,12 +68,25 @@ jobs:
       - name: Install and open the APK in an Android emulator
         run: |
           set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$ANDROID_HOME/platform-tools:$JAVA_HOME/bin:$PATH"
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          fi
+          if [ ! -x "$sdkmanager" ]; then
+            echo "Android SDK Command-Line Tools are missing from the runner image."
+            exit 1
+          fi
+          avdmanager="$(dirname "$sdkmanager")/avdmanager"
           image='system-images;android-35;google_apis;x86_64'
-          sdkmanager 'emulator' 'platform-tools' "$image"
-          echo no | avdmanager create avd --name autocare_qa --package "$image"
-          "$ANDROID_HOME/emulator/emulator" -avd autocare_qa -no-window -no-audio -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" 'emulator' 'platform-tools' "$image"
+          "$avdmanager" create avd --name autocare_qa --package "$image" <<< no
+          acceleration=off
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then acceleration=on; fi
+          "$ANDROID_HOME/emulator/emulator" -avd autocare_qa -accel "$acceleration" -no-window -no-audio -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           trap 'adb emu kill || true; tail -50 "$RUNNER_TEMP/emulator.log"' EXIT
-          timeout 240 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          timeout 420 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
           adb install "$RUNNER_TEMP/autocare-qa/AutoCare-Signature-25-1-Test.apk"
           adb shell am start -W -n ro.autocare.garage.preview/ro.autocare.garage.MainActivity
           adb shell pidof ro.autocare.garage.preview
