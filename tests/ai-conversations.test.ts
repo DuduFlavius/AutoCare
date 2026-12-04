@@ -204,10 +204,10 @@ test('a continued conversation deleted while a reply is generating stays deleted
 
 test('history sections use local calendar boundaries and the last seven days include today', () => {
  const date = (day: number) => new Date(2026,10,day,0,5).toISOString();
- const grouped = conversationGroups([18,19,23,24,25].map(day=>({id:String(day),question:String(day),answer:'',createdAt:date(day)})));
+ const grouped = conversationGroups([1,18,19,23,24,25].map(day=>({id:String(day),question:String(day),answer:'',createdAt:date(day)})));
  assert.deepEqual(
   conversationSections(grouped, new Date(2026,10,25,23,59)).map(section=>[section.key,section.groups.map(group=>group.title)]),
-  [['today',['25']],['yesterday',['24']],['week',['23','19']],['older',['18']]],
+  [['today',['25']],['yesterday',['24']],['week',['23','19']],['month',['18','1']]],
  );
 });
 

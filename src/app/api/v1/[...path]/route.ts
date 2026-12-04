@@ -252,8 +252,8 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       if (route === 'auto-assistant/history/preferences' && method === 'PATCH') {
         await rate(uid, 'auto-assistant-history-title', 30);
         const { vehicleId, conversationId, ...flags } = z.object({
-          vehicleId:uuid, conversationId:historyId, favorite:z.boolean().optional(), archived:z.boolean().optional(),
-        }).strict().refine(value => value.favorite !== undefined || value.archived !== undefined).parse(await body(req));
+          vehicleId:uuid, conversationId:historyId, favorite:z.boolean().optional(), archived:z.boolean().optional(), pinned:z.boolean().optional(),
+        }).strict().refine(value => value.favorite !== undefined || value.archived !== undefined || value.pinned !== undefined).parse(await body(req));
         return json(await updateAiConversationFlags(uid, vehicleId, conversationId, flags));
       }
       if (route === 'auto-assistant/history' && method === 'DELETE') {
@@ -1209,6 +1209,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
           throw new svc.AppError(400, 'Atașament invalid. Maximum 2 MB.');
         return json(
           await supportChat.attachSupportFile(uid, path[2], {
+            clientId:uuid.optional().parse(data.get('clientId')??undefined),
             name: file.name,
             bytes: Buffer.from(await file.arrayBuffer()),
           }),

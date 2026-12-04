@@ -64,7 +64,7 @@ body :is(.sc-signature, .founder-shell) .support-messages { overscroll-behavior:
 .sc-camera { display:none !important; }
 @media (pointer:coarse) { .sc-camera { display:grid !important; place-items:center; min-width:40px; min-height:40px; } }
 html body :is(.app-shell.ac-workspace.ac-studio,.founder-shell) .sc-signature .support-workspace#autocare-support#autocare-support.ac-support-center .support-messages .support-message.is-own,
-html body .founder-signature .support-workspace#autocare-support#autocare-support.ac-support-center .support-messages .support-message.is-own { background: var(--color-primary-soft) !important; color: var(--color-text) !important; }
+html body .founder-signature .support-workspace#autocare-support#autocare-support.ac-support-center .support-messages .support-message.is-own { background:#1d4e62!important; color: var(--color-text) !important; }
 html body :is(.app-shell.ac-workspace.ac-studio,.founder-shell) .sc-signature .support-workspace#autocare-support#autocare-support.ac-support-center .support-message.is-own :is(p,strong,time) { color: var(--color-text) !important; }
 @media (max-width: 700px) {
  .sc-signature:has(.support-client .support-messages .support-message) .sc-hero { padding: 10px; }

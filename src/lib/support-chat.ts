@@ -129,7 +129,7 @@ export async function readSupportThread(uid: string, id: string, cursor?: string
     .orderBy(desc(s.supportChatMessages.createdAt), desc(s.supportChatMessages.id))
     .limit(101);
   const hasMore = messages.length > 100;
-  const [attachments, receipts, operations, typing] = await Promise.all([
+  const [attachments, receipts, operations, typing, ratingComments] = await Promise.all([
     db()
       .select({
         id: s.supportChatFiles.id,
@@ -150,6 +150,7 @@ export async function readSupportThread(uid: string, id: string, cursor?: string
       .where(and(eq(s.supportTyping.threadId, id), ne(s.supportTyping.userId, uid),
         eq(s.supportTyping.userId, who.staff ? thread.userId : (thread.assignedTo ?? '')),
         gte(s.supportTyping.updatedAt, new Date(Date.now() - 45000)))) : [],
+    who.staff ? [] : db().select({value:s.settings.value}).from(s.settings).where(eq(s.settings.key,ratingCommentKey(uid,id)),),
   ]);
   return {
     thread,
@@ -161,6 +162,7 @@ export async function readSupportThread(uid: string, id: string, cursor?: string
     typing: !!typing[0]?.typingAt && Date.now() - typing[0].typingAt.getTime() < 8500,
     operatorOnline: !who.staff && !!typing.length,
     rating: operations[0]?.rating ?? null,
+    ratingComment: typeof ratingComments[0]?.value==='string'?ratingComments[0].value:null,
   };
 }
 export async function joinSupportThread(uid: string, id: string) {
@@ -278,7 +280,7 @@ export async function sendSupportMessage(uid: string, input: unknown) {
           authorName: 'AutoCare',
           createdAt: new Date(sentAt.getTime() - 1),
           authorRole: 'system',
-          body: (language === 'en' ? 'Hello, ' + who.name + '! ' : 'Bine ai venit, ' + who.name + ', la AutoCare! ') + welcome,
+          body: welcome,
         });
       }
     }
@@ -358,11 +360,11 @@ export async function changeSupportThread(uid: string, id: string, input: unknow
       authorRole: 'system',
       body:
         {
-          complete: 'Conversația a fost finalizată',
+          complete: thread.language==='en'?'Your request has been closed. Thank you for choosing AutoCare!':'Solicitarea ta a fost finalizată. Îți mulțumim că ai ales AutoCare!',
           trash: 'Conversația a fost mutată în coșul de gunoi',
           restore: 'Conversația a fost restaurată',
           reopen: 'Conversația a fost redeschisă',
-        }[action] + ` de ${roleLabel(who.role).toLowerCase()} ${who.name}.`,
+        }[action] + (action==='complete'?'':` de ${roleLabel(who.role).toLowerCase()} ${who.name}.`),
     });
     await tx
       .update(s.support)
@@ -479,7 +481,7 @@ export async function supportUnread(uid: string) {
 export async function attachSupportFile(
   uid: string,
   id: string,
-  file: { name: string; bytes: Buffer },
+  file: { name: string; bytes: Buffer; clientId?:string },
 ) {
   const { who } = await threadFor(uid, id);
   if (file.bytes.length < 1 || file.bytes.length > 2097152)
@@ -492,6 +494,15 @@ export async function attachSupportFile(
     )[0];
     if (!thread || thread.status !== 'open') throw new AppError(409, 'Conversația nu este activă.');
     if (who.staff && thread.assignedTo !== uid) throw new AppError(403, 'Conversația a fost transferată.');
+    if(file.clientId){
+      const [existing]=await tx.select().from(s.supportChatFiles).where(eq(s.supportChatFiles.id,file.clientId));
+      if(existing){
+        if(existing.threadId!==id||existing.authorId!==uid||existing.data!==file.bytes.toString('base64'))
+          throw new AppError(409,'Identificator de atașament deja folosit.');
+        const {data:_bytes,...metadata}=existing;
+        return metadata;
+      }
+    }
     const count = (
       await tx
         .select({ n: sql<number>`count(*)::int` })
@@ -513,7 +524,7 @@ export async function attachSupportFile(
       await tx
         .insert(s.supportChatFiles)
         .values({
-          id: crypto.randomUUID(),
+          id: file.clientId??crypto.randomUUID(),
           threadId: id,
           messageId,
           authorId: uid,
@@ -590,15 +601,22 @@ export async function updateSupportOperations(uid: string, id: string, input: un
   });
 }
 
+const ratingCommentKey=(uid:string,id:string)=>'support-rating:'+uid+':'+id;
+
 export async function rateSupportThread(uid: string, id: string, input: unknown) {
-  const { rating } = z.object({ rating: z.number().int().min(1).max(5) }).strict().parse(input);
+  const { rating,comment } = z.object({ rating: z.number().int().min(1).max(5),comment:z.string().trim().max(500).optional() }).strict().parse(input);
   return db().transaction(async tx => {
     const [thread] = await tx.select().from(s.supportThreads).where(and(eq(s.supportThreads.id, id), eq(s.supportThreads.userId, uid))).for('update');
     if (!thread) throw new AppError(404, 'Conversație inexistentă.');
     if (thread.status !== 'completed') throw new AppError(409, 'Poți evalua conversația după finalizare.');
     await tx.insert(s.supportOperations).values({ threadId: id, rating })
       .onConflictDoUpdate({ target: s.supportOperations.threadId, set: { rating } });
-    return { rating };
+    if(comment!==undefined){
+      const key=ratingCommentKey(uid,id);
+      if(comment) await tx.insert(s.settings).values({key,value:comment}).onConflictDoUpdate({target:s.settings.key,set:{value:comment}});
+      else await tx.delete(s.settings).where(eq(s.settings.key,key));
+    }
+    return { rating,comment };
   });
 }
 
