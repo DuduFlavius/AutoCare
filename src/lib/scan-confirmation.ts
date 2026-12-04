@@ -27,12 +27,20 @@ export async function validateScanFile(bytes: Buffer) {
 }
 
 /** Persist the reviewed fields and original bytes together. A failed attachment cannot leave an orphan record. */
-export async function confirmAutoDocument(uid: string, input: unknown, original: {name: string; bytes: Buffer}, proof?:unknown, confirmed?:{kind?: 'document'|'fuel'|'service'|'odometer'; liters?:number; odometer?:number}) {
+export async function confirmAutoDocument(uid: string, input: unknown, original: {name: string; bytes: Buffer}, proof?:unknown, confirmed?:{kind?: 'document'|'fuel'|'service'|'odometer'; liters?:number; odometer?:number; vatRon?:number}) {
   if (!await premium(uid)) throw new AppError(403, 'Premium necesar.');
   const record = recordInput.parse(input);
   const kind = confirmed?.kind ?? 'document';
   const odometer = confirmed?.odometer;
   const liters = confirmed?.liters;
+  const vat = confirmed?.vatRon;
+  const vatBani = vat === undefined ? undefined : Math.round(vat*100);
+  if (vatBani !== undefined && (!Number.isSafeInteger(vatBani) || vatBani<0 || !record.amountKnown || vatBani>record.amountBani))
+    throw new AppError(400, 'Confirmă TVA-ul în RON, fără să depășească totalul.');
+  const appendVat=(parts:string|null|undefined)=>{
+    const original=(parts??'').split('\n').filter(line=>!line.startsWith('AutoCareScannedVat:')).join('\n').trim();
+    return vatBani===undefined ? original || null : [original,'AutoCareScannedVat:'+vatBani].filter(Boolean).join('\n');
+  };
   if (kind === 'fuel' && (record.category !== 'Bon combustibil' || !record.date || !record.amountKnown ||
       liters === undefined || !Number.isFinite(liters) || liters <= 0 || liters > 2500))
     throw new AppError(400, 'Confirmă data, costul și litrii alimentării.');
@@ -86,9 +94,9 @@ export async function confirmAutoDocument(uid: string, input: unknown, original:
       }
       await tx.update(schema.vehicles).set({odometer:currentKm}).where(and(eq(schema.vehicles.id,vehicle.id),eq(schema.vehicles.userId,uid)));
     }
-    await tx.insert(schema.records).values({...record,id,userId:uid,amountBani:record.amountKnown ? record.amountBani : 0,
+    await tx.insert(schema.records).values({...record,id,userId:uid,parts:appendVat(record.parts),amountBani:record.amountKnown ? record.amountBani : 0,
       ...(kind === 'fuel' ? {kind:'expense',category:'Combustibil',odometer:odometer??null,
-        parts:writeFuelFill('',{liters:liters!,full:false})} : kind === 'service' ? {kind:'service',category:'Service'} : kind === 'odometer' ? {odometer:odometer!,date:record.date||today} : {}),
+        parts:appendVat(writeFuelFill('',{liters:liters!,full:false}))} : kind === 'service' ? {kind:'service',category:'Service'} : kind === 'odometer' ? {odometer:odometer!,date:record.date||today} : {}),
     });
     await tx.insert(schema.files).values({id:crypto.randomUUID(),userId:uid,recordId:id,name,mime,data,size:original.bytes.length});
     if (fields.length) await tx.insert(schema.settings).values({key:scanProvenanceKey(uid,id),value:fields});

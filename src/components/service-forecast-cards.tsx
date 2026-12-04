@@ -13,6 +13,7 @@ type Due = {
   lastDate?: string | null;
   expiresAt?: string | Date | null;
   budgetBani?:number|null;
+  historyIntervals?:number;
 };
 export default function ServiceForecastCards({
   vehicleId,
@@ -84,6 +85,7 @@ export default function ServiceForecastCards({
         {upcoming.length ? <ol>{upcoming.map(({service,date})=><li key={service.id}>
           <time dateTime={date}>{new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'))}</time>
           {' · '}<span data-user-content>{service.title}</span>
+          {service.historyIntervals && <small>{en?' · Estimate from your service history':' · Estimare din istoricul tău'}</small>}
           {service.budgetBani!=null&&<> · {formatMoney.format(service.budgetBani/100)}</>}
         </li>)}</ol> : <p>{en?'No dated estimates yet.':'Nu sunt încă termene estimabile.'}</p>}
         {datedBudget.length>0&&<small>{en?'Total of saved estimates for dated items: ':'Totalul estimărilor salvate pentru lucrările cu termen: '}
@@ -196,6 +198,9 @@ export default function ServiceForecastCards({
                   })}
                 </p>
               )}
+              {service.historyIntervals ? <p className="micro">{en
+                ? `Estimate from ${service.historyIntervals} comparable intervals in your service history. Confirm the interval with the manufacturer's maintenance schedule.`
+                : `Estimare din ${service.historyIntervals} intervale comparabile din istoricul tău. Confirmă intervalul în planul de întreținere al producătorului.`}</p> : null}
               <small>
                 {estimate.days === null
                   ? en

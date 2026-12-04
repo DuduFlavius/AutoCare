@@ -76,10 +76,27 @@ export async function localDocumentOcr(bytes: Buffer, mime: string) {
       await worker.setParameters({tessedit_pageseg_mode:PSM.SPARSE_TEXT});
       return (await worker.recognize(input)).data.text;
     };
-    return scanFieldsFromText(mime === 'application/pdf' ? await readPdf(bytes,recognize) :
-      await recognize(await sharp(bytes,{limitInputPixels:24_000_000}).rotate().resize({
+    if (mime!=='application/pdf') {
+      const prepared=await sharp(bytes,{limitInputPixels:24_000_000}).rotate().resize({
         width:1800,height:1800,fit:'inside',withoutEnlargement:true,
-      }).flatten({background:'white'}).grayscale().normalize().png().toBuffer()));
+      }).flatten({background:'white'}).grayscale().normalize().png().toBuffer();
+      const parse=async(image:Buffer)=>scanFieldsFromText(await recognize(image));
+      const first=await parse(prepared);
+      const signal=(fields:ReturnType<typeof scanFieldsFromText>)=>
+        Number(fields.category!=='Alt document')+Number(fields.number!==null)+Number(fields.date!==null)+
+        Number(fields.expiresAt!==null)+Number(fields.amountRon!==null)+Number(fields.odometer!==undefined);
+      if (signal(first)>=2 || first.odometer!==undefined) return first;
+      const candidates=[first];
+      for(const rotation of [90,270,180]) {
+        const image=await sharp(prepared).rotate(rotation).png().toBuffer();
+        candidates.push(await parse(image));
+      }
+      const strongest=Math.max(...candidates.map(signal));
+      const winners=candidates.filter(fields=>signal(fields)===strongest);
+      return strongest>=2 && new Set(winners.map(fields=>JSON.stringify(fields))).size===1
+        ? winners[0] : first;
+    }
+    return scanFieldsFromText(await readPdf(bytes,recognize));
   };
   const processing = operation().finally(async ()=>{
     try { await worker?.terminate(); } finally { if (active === request) active = undefined; }

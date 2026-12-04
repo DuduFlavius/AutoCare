@@ -7,6 +7,7 @@ import {currentHomeMaintenance} from '@/lib/application-home';
 import {parseServiceDetails} from '@/lib/service-details';
 import {isPlannedService} from '@/lib/planned-service';
 import {localDate} from '@/lib/config';
+import {historicalOilForecast} from '@/lib/predict-history';
 import { maintenanceTargets } from '@/lib/maintenance-schedule';
 import { useApplicationLanguage } from './application-locale';
 import type { dashboard } from '@/lib/service';
@@ -60,6 +61,7 @@ export default function MaintenanceForecast({
     const cost=Number(parseServiceDetails(record.parts??'').budgetEstimat);
     return targets.map((target,index)=>({...target,budgetBani:predictive&&index===0&&Number.isFinite(cost)&&cost>=0 ? Math.round(cost*100):null}));
   });
+  const fromHistory=predictive ? historicalOilForecast(carRecords,car.id,today) : null;
   return (
     <section className="card ac-all-maintenance-forecast" data-workspace-ui>
       <header>
@@ -82,11 +84,11 @@ export default function MaintenanceForecast({
           </FilterSelect>
         </label>
       )}
-      {services.length ? (
+      {services.length || fromHistory ? (
         <ServiceForecastCards
           vehicleId={car.id}
           currentKm={car.odometer}
-          services={services}
+          services={fromHistory ? [...services,fromHistory] : services}
           preview={preview}
           timezone={data.profile.timezone}
           onUpdateMileage={onUpdateMileage}

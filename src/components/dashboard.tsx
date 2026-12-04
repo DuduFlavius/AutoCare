@@ -67,6 +67,7 @@ import {hasNativeTracking,nativeAutomation} from '@/lib/native-tracking';
 import NativeTripSync from './native-trip-sync';
 import MaintenanceForecast from './maintenance-forecast';
 import {maintenanceTargets} from '@/lib/maintenance-schedule';
+import {PremiumSmartAlerts} from './application/premium-smart-alerts';
 import ServiceForecastCards from './service-forecast-cards';
 import { SignatureDialog } from './signature-form';
 import RecordEditor from './record-editor';
@@ -1717,6 +1718,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                     setModal({ kind: record.kind as 'document' | 'service' | 'expense', record })
                   }
                 />
+                {data.premium && !previewData && process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1' && accountId && <PremiumSmartAlerts key={accountId} accountId={accountId} en={language==='en'} money={moneyDisplay}/> }
                 <section className="card autocare-notifications">
                   <div className="autocare-notifications-header">
                     <div><h3>{language === 'en' ? 'Your alerts' : 'Alertele tale'}</h3><p>{language === 'en' ? 'Review, mark as read or dismiss.' : 'Consultă, marchează ca citite sau elimină alertele.'}</p></div>

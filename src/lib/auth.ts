@@ -126,6 +126,7 @@ function makeAuth() {
           await db().delete(schema.settings).where(like(schema.settings.key,'security-email-change:'+user.id+':%'));
           await db().delete(schema.settings).where(like(schema.settings.key,'scan-provenance:'+user.id+':%'));
           await db().delete(schema.settings).where(like(schema.settings.key,'finance-savings:'+user.id+':%'));
+          await db().delete(schema.settings).where(eq(schema.settings.key,'premium-smart-alerts:'+user.id));
           await db().delete(schema.settings).where(like(schema.settings.key,'support-rating:'+user.id+':%'));
           await db().delete(schema.settings).where(inArray(schema.settings.key, [primaryVehicleKey(user.id), financeBudgetKey(user.id), languagePreferenceKey(user.id),currencyPreferenceKey(user.id),accountPreferencesKey(user.id),aiTitlesKey(user.id),aiFlagsKey(user.id),'security-email-change:'+user.id]));
           const language = languageCookie(request?.headers.get('cookie')) ?? 'ro';

@@ -13,12 +13,14 @@ import { migrate } from '../scripts/migrate';
 import { db, closeLocalDb } from '../src/lib/db';
 import * as schema from '../src/lib/schema';
 import { auth } from '../src/lib/auth';
-import { GET, POST, PUT, DELETE } from '../src/app/api/v1/[...path]/route';
+import { GET, POST, PUT, PATCH, DELETE } from '../src/app/api/v1/[...path]/route';
 import { GET as sharedPdf } from '../src/app/api/dosar/[token]/pdf/route';
 import { readMechanicShare } from '../src/lib/mechanic-shares';
 import { matchingMonthlyCostPerKm, monthlyVehicleReport, previousReportMonth } from '../src/lib/mail-monthly-report';
 import { scheduleReminders, deliverReminders } from '../src/lib/reminders';
 import { formatDisplayMoney } from '../src/lib/exchange-rate';
+import {calculatePremiumSmartAlerts} from '../src/lib/premium-smart-alerts';
+import {historicalOilForecast} from '../src/lib/predict-history';
 import { forecastService } from '../src/lib/service-forecast';
 
 delete process.env.DATABASE_URL;
@@ -52,8 +54,8 @@ before(async () => {
 });
 after(closeLocalDb);
 
-function api(actor:string, url:string, method:'GET'|'POST'|'PUT'|'DELETE'='GET', value?: FormData|object) {
-  const handlers={GET,POST,PUT,DELETE};
+function api(actor:string, url:string, method:'GET'|'POST'|'PUT'|'PATCH'|'DELETE'='GET', value?: FormData|object) {
+  const handlers={GET,POST,PUT,PATCH,DELETE};
   const form=value instanceof FormData;
   return handlers[method](new Request(origin+'/api/v1/'+url,{
     method,headers:{Origin:origin,Cookie:accounts.get(actor)?.cookie ?? '',
@@ -293,7 +295,8 @@ test('Signature 26 confirms fuel and odometer against the selected vehicle and k
     return api('owner','auto-assistant/scan/confirm','POST',form);
   }
   assert.equal((await send('Bon combustibil','fuel',{liters:'0'})).status,400);
-  const accepted=await send('Bon combustibil','fuel',{liters:'24.5'});
+  assert.equal((await send('Bon combustibil','fuel',{liters:'24.5',vatRon:'190'})).status,400);
+  const accepted=await send('Bon combustibil','fuel',{liters:'24.5',vatRon:'29.54'});
   assert.equal(accepted.status,201);
   const {id}=await accepted.json();
   const [expense]=await db().select().from(schema.records).where(eq(schema.records.id,id));
@@ -301,6 +304,7 @@ test('Signature 26 confirms fuel and odometer against the selected vehicle and k
   assert.equal(expense.category,'Combustibil');
   assert.equal(expense.amountBani,18500);
   assert.match(expense.parts??'',/24\.5/);
+  assert.match(expense.parts??'',/AutoCareScannedVat:2954/);
   assert.equal((await db().select().from(schema.files).where(eq(schema.files.recordId,id))).length,1);
   assert.equal((await send('Evidență kilometraj','odometer',{odometer:'16000'})).status,400);
   assert.equal((await send('Evidență kilometraj','odometer',{odometer:'17200'})).status,201);
@@ -316,4 +320,96 @@ test('Monthly Review matches recorded costs and SmartDrive distance by vehicle',
   assert.equal(matchingMonthlyCostPerKm(expenses,trips),100);
   assert.equal(matchingMonthlyCostPerKm([...expenses,{vehicleId:'c',amountBani:5000}],trips),null);
   assert.equal(matchingMonthlyCostPerKm(expenses,[]),null);
+});
+
+test('Premium Smart Alerts are scoped, deduplicated and re-evaluated after dates and records change',()=>{
+  const vehicle={id:'a',brand:'Dacia',model:'Logan',archived:false};
+  const prefs={seasonal:true,goals:true,unusual:true,budgets:true,springMonth:4,autumnMonth:10};
+  const rows=Array.from({length:5},(_,i)=>({id:'c'+i,vehicleId:'a',category:'Combustibil',kind:'expense',date:'2026-10-05',
+    title:'Combustibil',cancelled:false,amountBani:i===4?80000:10000,odometer:null,revision:1}));
+  const goals=new Map([['a',{goal:{title:'Rezervă',targetBani:60000,savedBani:60000},repair:{targetBani:0,savedBani:0}}]]);
+  const budget={a:95000};
+  const calculate=(input=rows, preferences=prefs, dismissed:string[]=[], day='2026-10-06')=>
+    calculatePremiumSmartAlerts([vehicle],input,day,{preferences,dismissed},goals,budget);
+  assert.deepEqual(calculate().map(a=>a.kind).sort(),['autumn','budget','goal','unusual']);
+  assert.equal(calculate([...rows,rows[4]]).length,4);
+  const hidden=calculate().find(a=>a.kind==='unusual')!.id;
+  assert.ok(!calculate(rows,prefs,[hidden]).some(a=>a.id===hidden));
+  assert.ok(!calculate(rows,{...prefs,autumnMonth:11}).some(a=>a.kind==='autumn'));
+  assert.ok(!calculate([...rows,{...rows[4],cancelled:true,revision:2}]).some(a=>a.kind==='unusual'||a.kind==='budget'));
+  const tire={...rows[0],id:'tyre',kind:'service',category:'Anvelope',title:'Schimb anvelope',amountBani:0};
+  assert.ok(!calculate([...rows,tire]).some(a=>a.kind==='autumn'));
+  assert.ok(!calculate(rows,prefs,[],'2026-11-06').some(a=>a.kind==='autumn'||a.kind==='unusual'));
+});
+
+test('Smart Alerts preferences are private to the paid account',async()=>{
+  const preferences={seasonal:false,budgets:false,goals:true,unusual:true,springMonth:3,autumnMonth:11};
+  const before=await api('owner','notifications/premium');
+  assert.equal(before.status,200);
+  assert.equal((await api('free','notifications/premium')).status,403);
+  const change=await api('owner','notifications/premium','PATCH',{preferences});
+  assert.equal(change.status,200);
+  assert.deepEqual((await change.json()).preferences,preferences);
+  assert.equal((await api('owner','notifications/premium','PATCH',{preferences:{...preferences,springMonth:11}})).status,400);
+  const other=await api('other','notifications/premium');
+  assert.equal(other.status,200);
+  assert.notDeepEqual((await other.json()).preferences,preferences);
+});
+
+test('Predict uses comparable oil history, defers to saved thresholds and rejects cross-vehicle or inconsistent readings',()=>{
+  const km=[10000,19600,29600];
+  const oil=km.map((odometer,i)=>({id:'oil'+i,vehicleId:'car',kind:'service',cancelled:false,title:'Schimb ulei',category:'Schimb ulei',
+    odometer,date:'2026-0'+(i+1)+'-08',nextKm:null,expiresAt:null,parts:null}));
+  assert.equal(historicalOilForecast(oil,'car','2026-12-01')?.nextKm,39400);
+  assert.equal(historicalOilForecast(oil.slice(1),'car','2026-12-01'),null);
+  assert.equal(historicalOilForecast(oil,'foreign','2026-12-01'),null);
+  assert.equal(historicalOilForecast([...oil.slice(0,2),{...oil[2],nextKm:39000}],'car','2026-12-01'),null);
+  assert.equal(historicalOilForecast([...oil.slice(0,2),{...oil[2],odometer:20000}],'car','2026-12-01'),null);
+});
+
+test('SmartDrive trip payload updates mileage once and reaches the Predict/reminder threshold',async()=>{
+  const actor=accounts.get('other')!, vehicleId=crypto.randomUUID(), id=crypto.randomUUID();
+  await db().insert(schema.vehicles).values({id:vehicleId,userId:actor.id,brand:'Dacia',model:'Logan',
+    plate:'TRIP-261',year:2022,fuel:'Benzină',odometer:19999});
+  const now=new Date();
+  const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Bucharest'}).format(now);
+  await db().insert(schema.profiles).values({userId:actor.id,pushEnabled:true,hour:0}).onConflictDoUpdate({target:schema.profiles.userId,set:{pushEnabled:true,hour:0}});
+  await db().insert(schema.records).values({id,userId:actor.id,vehicleId,kind:'service',category:'Revizie',
+    title:'Recorded service',nextKm:20000,date:day,parts:'AutoCare · alertKm: 500'});
+  const trip={id:crypto.randomUUID(),syncMileage:true,expectedOdometer:19999,distanceMeters:1400,durationSeconds:120,
+    startedAt:new Date(now.getTime()-120000).toISOString(),endedAt:now.toISOString()};
+  const path='smartdrive/vehicles/'+vehicleId+'/trips';
+  const synced=await api('other',path,'POST',trip);
+  assert.equal(synced.status,201);
+  assert.equal((await synced.json()).odometer,20000);
+  assert.equal((await (await api('other',path,'POST',trip)).json()).odometer,20000);
+  assert.equal((await api('owner',path,'POST',trip)).status,404);
+  assert.equal(forecastService({currentKm:20000,nextKm:20000})?.remainingKm,0);
+  await scheduleReminders(now);
+  await scheduleReminders(now);
+  const notices=()=>db().select().from(schema.notifications).where(eq(schema.notifications.recordId,id));
+  assert.equal((await notices()).filter(row=>row.channel==='app'&&row.offset==='km').length,1);
+  assert.equal((await notices()).filter(row=>row.channel==='push'&&row.offset==='km').length,1);
+  await db().update(schema.records).set({nextKm:23000,revision:2}).where(eq(schema.records.id,id));
+  const attempts:string[]=[];
+  await deliverReminders(now,async row=>{attempts.push(row.recordId);return 'test';});
+  assert.ok(!attempts.includes(id));
+  assert.equal((await notices()).find(row=>row.channel==='push')?.status,'cancelled');
+});
+
+test('AI in QA without a configured provider reports unavailable and clearly labels an opt-in local calculation',async()=>{
+  const keys=['GEMINI_API_KEY','OPENAI_API_KEY','AUTOCARE_AI_MODEL'];
+  const environment=keys.map(key=>process.env[key]);
+  for(const key of keys) delete process.env[key];
+  try {
+    const input={vehicleId:accounts.get('owner')!.vehicleId,question:'Cât mă costă mașina lunar?',mode:'finance'};
+    assert.equal((await api('owner','auto-assistant','POST',input)).status,503);
+    assert.equal((await api('other','auto-assistant','POST',{...input,localFallback:true})).status,404);
+    assert.equal((await api('free','auto-assistant','POST',{...input,vehicleId:accounts.get('free')!.vehicleId,localFallback:true})).status,403);
+    const calculated=await api('owner','auto-assistant','POST',{...input,localFallback:true});
+    assert.equal(calculated.status,200);
+    const result=await calculated.json();
+    assert.equal(result.source,'local');
+    assert.match(result.answer,/^Analiză locală/);
+  } finally {keys.forEach((key,index)=>{const value=environment[index];if(value!==undefined)process.env[key]=value;});}
 });

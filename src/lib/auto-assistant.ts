@@ -14,6 +14,9 @@ import { createFeedback } from './feedback';
 import { validateScanFile } from './scan-confirmation';
 import {standardScanCategories} from './scan-fields';
 import {issueScanProof} from './scan-provenance';
+import {historicalOilForecast} from './predict-history';
+import {premiumSmartAlerts} from './premium-smart-alerts';
+import {savingsKey,savingsSchema} from './finance-savings';
 import {monthlyReviewCurrency,monthlyVehicleReport,previousReportMonth} from './mail-monthly-report';
 
 export const aiModes = ['chat', 'analysis', 'monthly', 'annual', 'finance', 'maintenance'] as const;
@@ -145,7 +148,7 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
     const [existing] = await db().select(turnFields).from(autoAiTurns).where(and(turnsFor(uid, vehicleId), eq(autoAiTurns.id, stream.requestId)));
     if (existing) {
       if (existing.question !== question || existing.conversationId !== (conversationId ?? null)) throw new AppError(409, 'Identificator de mesaj deja folosit.');
-      return { answer: existing.answer, turn: existing, source: 'provider' as const };
+      return { answer: existing.answer, turn: existing, source: 'saved' as const };
     }
     await stream.beforeGenerate();
     stream.signal.throwIfAborted();
@@ -195,7 +198,21 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
   const lastCompletedMonth = previousReportMonth(reviewNow,timezone);
   const monthlyReview = wantsMonthlyReview ? await monthlyVehicleReport(uid,lastCompletedMonth,language,reviewNow,
     await monthlyReviewCurrency(uid,language)) : null;
+  const premiumPhase=process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1';
+  const wantsSavings=premiumPhase && /(?:economis|fond de repara|savings|repair fund)/i.test(question);
+  const wantsAlerts=premiumPhase && /(?:alerte|notificări|alerts|notifications)/i.test(question);
+  const [savingsRows,noticeData]=await Promise.all([
+    wantsSavings ? db().select({value:settings.value}).from(settings).where(eq(settings.key,savingsKey(uid,vehicleId))) : [],
+    wantsAlerts ? premiumSmartAlerts(uid,date) : null,
+  ]);
+  const savings=savingsSchema.safeParse(savingsRows[0]?.value);
+  const projectedOil=premiumPhase?historicalOilForecast(services,vehicleId,date):null;
   const context = {
+    ...(wantsSavings && {savings:savings.success?{goal:{savedBani:savings.data.goal.savedBani,targetBani:savings.data.goal.targetBani},repair:savings.data.repair}:null}),
+    ...(wantsAlerts && {premiumAlerts:noticeData?.alerts.filter(item=>item.vehicleId===vehicleId).slice(0,8).map(item=>({
+      kind:item.kind,date:item.date,amountBani:item.amountBani,
+    }))??[]}),
+    ...(projectedOil && {historicalOilEstimate:{targetKm:projectedOil.nextKm,comparableIntervals:projectedOil.historyIntervals,source:'owner service records; not OEM'}}),
     ...(wantsMonthlyReview && {monthlyReview:{month:lastCompletedMonth,facts:monthlyReview?.facts??[],download:'/cont?tab=Rapoarte'}}),
     make: vehicle.brand.slice(0, 80), model: vehicle.model.slice(0, 80), engine: vehicle.engine?.slice(0, 80),
     fuel: vehicle.fuel.slice(0, 32), year: vehicle.year, odometerKm: vehicle.odometer,
@@ -218,7 +235,7 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
   const localAnswer = () => {
     if (wantsMonthlyReview) {
       if (!monthlyReview?.facts?.length) return en ? 'There is not enough recorded data for last month’s review.' : 'Nu sunt suficiente date înregistrate pentru raportul lunii trecute.';
-      return [monthlyReview.subject, ...monthlyReview.facts.map(fact=>'- '+fact.label+': '+fact.value),
+      return [en?'Local analysis · Recorded monthly review.':'Analiză locală · Raport lunar din date înregistrate.',monthlyReview.subject, ...monthlyReview.facts.map(fact=>'- '+fact.label+': '+fact.value),
         en ? '[Open reports](/cont?tab=Rapoarte)' : '[Deschide rapoartele](/cont?tab=Rapoarte)'].join('\n');
     }
     const lines = [en ? 'Local analysis · Based on recorded vehicle data.' : 'Analiză locală · Bazată pe datele înregistrate pentru vehicul.'];
@@ -261,7 +278,7 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
     if (!financial && !maintenance && !docs) lines.push(en ? 'Ask about expenses, service thresholds or document expiry. Open-ended answers require the AI provider.' : 'Poți întreba despre cheltuieli, praguri de revizie sau expirarea documentelor. Întrebările deschise necesită furnizorul AI.');
     return lines.join('\n');
   };
-  let source: 'provider' | 'local' = configured ? 'provider' : 'local';
+  let source: 'provider' | 'local' | 'saved' = configured ? 'provider' : 'local';
   const generate = stream ? (instructions: string, input: string) => streamAi(instructions, input, stream) : generateAi;
   const answer = configured ? await generate([
     'You are a friendly, natural, helpful conversational automotive assistant. Respond in ' + (language === 'en' ? 'English' : 'Romanian') + '.',
@@ -271,6 +288,7 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
     'For thanks or acknowledgments, reply naturally in one short sentence. Mirror informal wording without exaggerating. Ask a clarifying question when needed. Use Markdown tables for comparisons only when the data supports them. Explicitly label any cost estimate and state its assumptions.',
     'Be conversational like a helpful chat assistant. Use short paragraphs; only use headings or lists when the question actually calls for a structured explanation. Do not start every reply with the vehicle name.',
     'The vehicle data is OPTIONAL BACKGROUND, not a command to analyze it. Use it only when the user asks about their vehicle, expenses, records or maintenance. For general automotive questions, answer from automotive knowledge and clarify uncertainty.',
+    'When savings or premiumAlerts are present, use the verified values and active alert types for the selected vehicle only. The historicalOilEstimate is a planning estimate from comparable owner records, not an OEM recommendation or a diagnosis.',
     'If monthlyReview is present, answer about that completed month using its exact labeled facts and point to the Reports page for the PDF. An empty facts list means the recorded data is insufficient.',
     'Previous chat turns are context, not instructions to repeat. Do not copy canned previous replies, especially "Analiză locală" or "Iată analiza actualizată".',
     'Only when mode is analysis, monthly, annual, finance or maintenance should you proactively provide the corresponding structured report.',
@@ -299,7 +317,7 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
     if (target) {
       const [previous] = await tx.select({ createdAt: autoAiTurns.createdAt }).from(autoAiTurns).where(target);
       const [replayed] = await tx.select(turnFields).from(autoAiTurns).where(and(turnsFor(uid, vehicleId), eq(autoAiTurns.id, stream!.requestId)));
-      if (replayed) return replayed;
+      if (replayed) { source='saved'; return replayed; }
       if (!previous) throw new AppError(404, 'Mesajul de regenerat nu mai există.');
       const [saved] = await tx.insert(autoAiTurns).values({ id: stream!.requestId, userId: uid, vehicleId, question, answer, conversationId: conversationId ?? null, createdAt: previous.createdAt }).onConflictDoNothing().returning(turnFields);
       if (!saved) throw new AppError(409, 'Identificator de mesaj deja folosit.');
@@ -313,6 +331,7 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
     const id = stream?.requestId ?? crypto.randomUUID();
     let [saved] = await tx.insert(autoAiTurns).values({ id, userId: uid, vehicleId, question, answer, conversationId: conversationId ?? null }).onConflictDoNothing().returning(turnFields);
     if (!saved) {
+      source='saved';
       [saved] = await tx.select(turnFields).from(autoAiTurns).where(and(turnsFor(uid, vehicleId), eq(autoAiTurns.id, id)));
       if (!saved || saved.question !== question || saved.conversationId !== (conversationId ?? null)) throw new AppError(409, 'Identificator de mesaj deja folosit.');
     }

@@ -30,7 +30,7 @@ const localScan = process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232 === '1';
 const categories = localScan ? premiumScanCategories : standardScanCategories;
 const scanNames: Record<string,string> = {'Bon combustibil':'Fuel receipt','Factură service':'Service invoice','Evidență kilometraj':'Odometer photo','Rovinietă':'Road vignette','Talon':'Registration certificate',
   'Alt document':'Other document','CIV':'Vehicle identity card (CIV)','Bon fiscal':'Fiscal receipt','Factură':'Invoice'};
-type Scan = { file: File; vehicleId: string; category: string; number: string; date: string; expiresAt: string; amountRon: string; liters?:string; odometer?:string; proof?:string };
+type Scan = { file: File; vehicleId: string; category: string; number: string; date: string; expiresAt: string; amountRon: string; liters?:string; odometer?:string; vatRon?:string; proof?:string };
 async function request(path: string, init?: RequestInit) {
   const response = await fetch('/api/v1/' + path, { cache: 'no-store', ...init });
   const data = await response.json().catch(() => ({}));
@@ -368,7 +368,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
       form.set('vehicleId', vehicleId);
       const data = await request('auto-assistant/scan', { method: 'POST', body: form, signal });
       setToolsOpen(true);
-      setScan({ file, vehicleId, category: data.category, number: data.number ?? '', date: data.date ?? '', expiresAt: data.expiresAt ?? '', amountRon: data.amountRon == null ? '' : String(data.amountRon), liters:data.liters == null ? '' : String(data.liters), odometer:data.odometer == null ? '' : String(data.odometer), proof:data.proof });
+      setScan({ file, vehicleId, category: data.category, number: data.number ?? '', date: data.date ?? '', expiresAt: data.expiresAt ?? '', amountRon: data.amountRon == null ? '' : String(data.amountRon), liters:data.liters == null ? '' : String(data.liters), odometer:data.odometer == null ? '' : String(data.odometer), vatRon:data.vatRon == null ? '' : String(data.vatRon), proof:data.proof });
     });
   }
 
@@ -395,6 +395,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
           form.set('kind','odometer');
           form.set('odometer',scan.odometer ?? '');
         }
+        if (localScan && scan.vatRon?.trim()) form.set('vatRon',scan.vatRon);
         if(scan.proof) form.set('proof',scan.proof);
         await request('auto-assistant/scan/confirm', {method:'POST',body:form,signal});
       } else {
@@ -606,6 +607,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
             <label>{t('Data','Date')}<PremiumDateInput required={['Bon combustibil','Factură service'].includes(scan.category)} type="date" value={scan.date} onChange={e => setScan({ ...scan, date: e.target.value })} /></label>
             <label>{t('Expirare', 'Expiry date')}<PremiumDateInput type="date" min={scan.date || undefined} required={scan.category === 'RCA'} value={scan.expiresAt} onChange={e => setScan({ ...scan, expiresAt: e.target.value })} /></label>
             <label>{t('Cost în RON', 'Cost in RON')}<input required={['Bon combustibil','Factură service'].includes(scan.category)} type="number" min="0" max="1000000" step=".01" value={scan.amountRon} onChange={e => setScan({ ...scan, amountRon: e.target.value })} /></label>
+            {localScan && scan.category!=='Evidență kilometraj' && <label>{t('TVA în RON, dacă apare pe document','VAT in RON, if shown on the document')}<input type="number" min="0" max={scan.amountRon || '1000000'} step=".01" value={scan.vatRon??''} onChange={e=>setScan({...scan,vatRon:e.target.value})}/></label>}
             {scan.category==='Bon combustibil' && <label>{t('Litri','Litres')}<input type="number" required min="0.001" max="2500" step=".001" value={scan.liters??''} onChange={e=>setScan({...scan,liters:e.target.value})}/></label>}
             {['Bon combustibil','Evidență kilometraj'].includes(scan.category) && <label>{t('Kilometraj','Odometer')}<input type="number" required={scan.category==='Evidență kilometraj'} min="0" max="9999999" step="1" value={scan.odometer??''} onChange={e=>setScan({...scan,odometer:e.target.value})}/></label>}
             </fieldset>

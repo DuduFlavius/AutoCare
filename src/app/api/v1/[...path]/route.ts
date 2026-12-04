@@ -1,3 +1,4 @@
+import {premiumSmartAlerts, smartAlertPreferencesSchema, updatePremiumSmartAlerts} from '@/lib/premium-smart-alerts';
 import {supportAppDestination} from '@/lib/app-links';
 import {automationSettings,saveAutomationSettings} from '@/lib/mail-lifecycle';
 import { recipientAllowed } from '@/lib/mail-policy';
@@ -306,7 +307,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
                       await rate('all', 'ai-provider-success-day-v3', 3000, 86400000);
                     },
                   });
-                  send({ type: 'done', turn: result.turn });
+                  send({ type: 'done', turn: result.turn, source:result.source });
                 } catch (error) {
                   send({ type: 'error', message: error instanceof svc.AppError ? error.message : 'Răspunsul AI a fost întrerupt. Poți reîncerca.' });
                 } finally {
@@ -318,10 +319,10 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
           });
           return new Response(stream, { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'private, no-store, no-transform', 'X-Robots-Tag': 'noindex, nofollow', 'X-Accel-Buffering': 'no' } });
         }
-        const answer = await askAutoAssistant(uid, vehicleId, question, language, mode, localFallback, contextTurns, conversationId, excludeTurnId, contextIds);
+        await svc.ownedVehicle(uid,vehicleId);
         await rate(uid, 'auto-assistant-success-day-v3', 120, 86400000);
         await rate('all', 'ai-provider-success-day-v3', 3000, 86400000);
-        return json(answer);
+        return json(await askAutoAssistant(uid, vehicleId, question, language, mode, localFallback, contextTurns, conversationId, excludeTurnId, contextIds));
       }
       if (route === 'auto-assistant/scan/confirm' && method === 'POST') {
         if (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 !== '1') throw new svc.AppError(404, 'Funcție indisponibilă.');
@@ -340,7 +341,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
         };
         const confirmed=process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1' ? {
           kind:z.enum(['document','fuel','service','odometer']).parse(data.get('kind') ?? 'document'),
-          liters:numberField('liters'),odometer:numberField('odometer'),
+          liters:numberField('liters'),odometer:numberField('odometer'),vatRon:numberField('vatRon'),
         } : undefined;
         return json(await confirmAutoDocument(uid, reviewed, {name:file.name,bytes:Buffer.from(await file.arrayBuffer())},data.get('proof'),confirmed),201);
       }
@@ -519,6 +520,17 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       const latest=(await db().select().from(s.mileageReadings).where(and(eq(s.mileageReadings.userId,uid),eq(s.mileageReadings.vehicleId,vehicleId))).orderBy(desc(s.mileageReadings.recordedAt)).limit(1))[0];
       const anchor=[value.anchorDay||today,latest?localDate(latest.recordedAt,timezone):''].sort().at(-1)!;
       return json({...value,projection:dailyMileageProjection(car.odometer,value.dailyKm,anchor,today)});
+    }
+    if (route === 'notifications/premium' && (method === 'GET' || method === 'PATCH')) {
+      if (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232 !== '1') throw new svc.AppError(404, 'Funcție indisponibilă.');
+      if (!await svc.premium(uid)) throw new svc.AppError(403, 'Premium necesar.');
+      const today=localDate(new Date(),(await svc.profile(uid)).timezone);
+      if (method==='GET') return json(await premiumSmartAlerts(uid,today));
+      const action=z.union([
+        z.object({preferences:smartAlertPreferencesSchema}).strict(),
+        z.object({dismiss:z.string().min(1).max(180)}).strict(),
+      ]).parse(await body(req));
+      return json(await updatePremiumSmartAlerts(uid,today,action));
     }
     if (route === 'finance/savings' && (method === 'GET' || method === 'PUT')) {
       if (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232 !== '1') throw new svc.AppError(404, 'Funcție indisponibilă.');
