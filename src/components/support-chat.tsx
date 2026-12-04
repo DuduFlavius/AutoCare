@@ -649,22 +649,12 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
     >
       {staff && (
         <aside className="support-sidebar">
-          <div className="support-brandline">
-            <span className="list-icon">
-              <Headset size={21} />
-            </span>
-            <span>AUTOCARE · ECHIPA</span>
-          </div>
-          <h2>{t('Centru de suport','Support center')}</h2>
-          <p className="support-sync">
-            <span />
-            {loading ? 'Se conectează…' : 'Mesaje private'}
-          </p>
+          <h2 className="sc-inbox-heading"><Headset size={18} aria-hidden="true" />{t('Centru de suport', 'Support center')}</h2>
           <div className="support-filters">
             {[
-              ['open', 'Active'],
-              ['completed', 'Finalizate'],
-              ['trashed', 'Coș de gunoi'],
+              ['open', t('Active', 'Active')],
+              ['completed', t('Finalizate', 'Completed')],
+              ['trashed', t('Coș', 'Trash')],
             ].map(([key, label]) => (
               <button
                 key={key}
@@ -683,8 +673,9 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
           <label className="support-search">
             <Search size={16} />
             <input
-              aria-label="Caută conversații"
-              placeholder="Nume, e-mail sau mesaj…"
+              type="search"
+              aria-label={t('Caută conversații', 'Search conversations')}
+              placeholder={t('Nume, e-mail sau mesaj…', 'Name, email or message…')}
               value={query}
               maxLength={120}
               onChange={(e) => setQuery(e.target.value)}
@@ -698,10 +689,10 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
             <summary><SlidersHorizontal size={16}/>{t('Filtre inbox','Inbox filters')}{filterCount>0&&<span>{filterCount}</span>}</summary>
             <div className="sc-filter-fields">
               <label>{t('Prioritate','Priority')}<FilterSelect value={priorityFilter} onChange={event => setPriorityFilter(event.target.value)}>
-                <option value="">Toate</option><option value="normal">Normală</option><option value="high">Ridicată</option><option value="urgent">Urgentă</option>
+                <option value="">{t('Toate', 'All')}</option><option value="normal">{t('Normală', 'Normal')}</option><option value="high">{t('Ridicată', 'High')}</option><option value="urgent">{t('Urgentă', 'Urgent')}</option>
               </FilterSelect></label>
               <label>{t('Responsabil','Assignee')}<FilterSelect value={assigneeFilter} onChange={event => setAssigneeFilter(event.target.value)}>
-                <option value="">Toți</option><option value="mine">Atribuite mie</option><option value="unassigned">Neatribuite</option>
+                <option value="">{t('Toți', 'All')}</option><option value="mine">{t('Atribuite mie', 'Assigned to me')}</option><option value="unassigned">{t('Neatribuite', 'Unassigned')}</option>
               </FilterSelect></label>
             <label>{t('Categorie','Category')}<FilterSelect value={categoryFilter} onChange={event=>setCategoryFilter(event.target.value)}>
               <option value="">{t('Toate','All')}</option>
@@ -718,9 +709,9 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
           </details>
           <div className="support-thread-list">
             {loading ? (
-              <p className="support-placeholder">Se încarcă conversațiile…</p>
+              <p className="support-placeholder" role="status">{t('Se încarcă conversațiile…', 'Loading conversations…')}</p>
             ) : !visible.length ? (
-              <p className="support-placeholder">Nicio conversație găsită.</p>
+              <p className="support-placeholder">{t('Nicio conversație găsită.', 'No conversations found.')}</p>
             ) : (
               visible.map((thread) => (
                 <article
@@ -792,7 +783,7 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
             : t('Nu există conversații aici. Poți trimite o solicitare din Centrul de suport.', 'There are no conversations here. You can send a request from the Support Center.')}</p>}
         </section>}
 
-        <header className="support-chat-header">
+        {(!staff || current) && <header className="support-chat-header">
           {!staff && onList && <button className="sc-client-back" type="button" aria-label={t('Înapoi la conversații','Back to conversations')} onClick={onList}><ChevronLeft size={22}/></button>}
           {staff && (
             <button
@@ -911,7 +902,7 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
           </div>
         }
 </div></details>
-        </header>
+        </header>}
         {staff && current?.assignedTo && current.assignedTo !== selfId && (
           <div className="support-notice" role="status">Conversația este preluată de {team.find((person) => person.id === current.assignedTo)?.name || 'alt membru al echipei'}. O poți consulta, dar nu poți răspunde.</div>
         )}
@@ -975,6 +966,7 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
                     (message.authorId && message.authorId === selfId ? 'is-own' : 'is-received')
                   }
                   key={message.id}
+                  data-message-party={message.authorRole === 'user' ? 'customer' : 'team'}
                 >
                   {!group && (!message.authorId || message.authorId !== selfId) && <span className="support-message-avatar" aria-hidden="true"><Headset size={15}/></span>}
                   {!group && (!message.authorId || message.authorId!==selfId || staff) && <div className="support-message-meta">
@@ -1020,13 +1012,15 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
           ) : (
             <div className={"support-empty" + (!staff ? " support-welcome-bubble" : "")}>
               <div>
-                <CarFront size={25} strokeWidth={1.6} />
+                <MessageSquare size={25} strokeWidth={1.6} aria-hidden="true" />
               </div>
-              <h3>{staff ? 'Nu există mesaje de afișat' : 'AutoCare Suport'}</h3>
+              <h3>{staff ? current ? t('Încă nu sunt mesaje', 'No messages yet') : t('Inbox de suport', 'Support inbox') : t('Cu ce te putem ajuta?', 'How can we help?')}</h3>
               <p>
                 {staff
-                  ? 'Când un client scrie, conversația apare aici.'
-                  : 'Salut! Cu ce te putem ajuta? Scrie-ne aici, iar răspunsurile echipei vor apărea în conversație.'}
+                  ? current ? t('Mesajele acestei conversații vor apărea aici.', 'Messages in this conversation will appear here.')
+                    : visible.length ? t('Alege o conversație din listă pentru a vedea mesajele.', 'Select a conversation to view its messages.')
+                    : t('Solicitările care corespund filtrelor selectate vor apărea aici.', 'Requests matching your filters will appear here.')
+                  : t('Scrie echipei AutoCare și vei vedea răspunsurile în această conversație.', 'Message the AutoCare team to get help in this conversation.')}
               </p>
             </div>
           )}
@@ -1038,7 +1032,7 @@ const staff = ['assistant', 'admin', 'superadmin', 'founder'].includes(role);
         )}
         {!staff && !historyView && status!=='trashed' && detail?.thread.status!=='open' &&
           <section className="sc-topic-strip"><ConciergeCategory value={category} onChange={setCategory} en={en} disabled={busy||preview}/></section>}
-        {(staff && !canWrite) || (!staff && status === 'trashed') ? (
+        {staff && !current ? null : (staff && !canWrite) || (!staff && status === 'trashed') ? (
           <footer className="support-readonly">
             <ShieldCheck size={16} />
             <span>

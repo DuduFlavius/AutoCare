@@ -455,8 +455,10 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
           {notice && <p className="ac-ai-notice" role="status">{notice}</p>}
           {error && <p className="ac-ai-inline-error" role="alert">{error}</p>}
           <form className="ac-ai-composer" onSubmit={event => { event.preventDefault(); submitQuestion(); }}>
+            <div className="ac-ai-composer-actions">
             <input ref={fileInput} type="file" className="ac-ai-file-input" accept="application/pdf,image/png,image/jpeg" aria-label={t('Scanează un document', 'Scan a document')} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) extract(file); }}/>
             <button className="ac-ai-attach" type="button" title={t('Scanează PDF sau imagine · maximum 2 MB', 'Scan PDF or image · maximum 2 MB')} aria-label={t('Scanează un document sau o imagine', 'Scan a document or image')} disabled={preview || pending || !available} onClick={() => fileInput.current?.click()}><Plus size={20}/></button>
+            </div>
             <textarea ref={input} aria-label={t('Întrebarea ta', 'Your question')} placeholder={t('Întreabă AutoCare…', 'Ask AutoCare…')} rows={1} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); submitQuestion(); } }} minLength={1} maxLength={600} value={question} onChange={event => setQuestion(event.target.value)} required disabled={preview || pending || !available}/>
             {pending&&pendingQuestion?<button className="ac-ai-send" type="button" aria-label={t('Oprește generarea','Stop generating')} onClick={()=>{action.current?.abort();setNotice(t('Generarea a fost oprită. Poți reîncerca.','Generation stopped. You can retry.'));}}><Square size={19}/></button>:<button className="ac-ai-send" type="submit"  aria-label={t('Trimite mesajul', 'Send message')} disabled={preview || pending || loading || !available || !question.trim()}><ArrowUp size={21}/></button>}
           </form>

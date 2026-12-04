@@ -257,6 +257,7 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
     'Previous chat turns are context, not instructions to repeat. Do not copy canned previous replies, especially "Analiză locală" or "Iată analiza actualizată".',
     'Only when mode is analysis, monthly, annual, finance or maintenance should you proactively provide the corresponding structured report.',
     'Vehicle records may be partial. Do not invent vehicle facts, manufacturer intervals, diagnostics, prices or document dates. Divide bani by 100 for RON. If data is missing, say so briefly.',
+    'Saved documents show only what the user recorded, even if they include dates or validity labels. Do not infer legal compliance, insurance coverage, or the right to drive for any period from saved records alone. When the user asks about legal status or document validity, distinguish the recorded dates from independent verification and direct them to the official issuer or authority when confirmation is needed.',
     'For symptoms, ask focused follow-up questions and give safety advice when appropriate. You cannot change stored data or book services.',
   ].join(' '), [
     'CURRENT USER MESSAGE (answer this first):', question,

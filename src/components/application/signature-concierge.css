@@ -42,10 +42,10 @@
 .sc-ai-more-prompts summary{padding:8px 0;cursor:pointer}
 .sc-ai-more-prompts button{margin:4px}
 @layer autocare-workspace {
-  html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature[data-support-view] #autocare-support#autocare-support.ac-support-center .support-message.is-own {
+  html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature[data-support-view] #autocare-support#autocare-support.ac-support-center .support-message[data-message-party=customer] {
     background:var(--concierge-petrol)!important;border-color:transparent!important;color:var(--concierge-on-petrol)!important;
   }
-  html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature[data-support-view] #autocare-support#autocare-support.ac-support-center .support-message.is-own :is(p,strong,time,small,a,.support-rank) {
+  html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature[data-support-view] #autocare-support#autocare-support.ac-support-center .support-message[data-message-party=customer] :is(p,strong,time,small,a,.support-rank) {
     color:var(--concierge-on-petrol)!important;
   }
 }
@@ -150,4 +150,162 @@ html body #autocare-support#autocare-support.ac-support-center .sc-topic-strip{o
  html body .sc-signature #autocare-support#autocare-support.ac-support-center .support-message.is-received :is(p,strong,time,a){
   color:var(--color-text)!important
  }
+}
+
+/* Messaging workspaces share a quiet canvas and leave emphasis to the conversation. */
+html body #workspace-main .ac-signature-intelligence .ac-ai-heading :is(.ac-ai-back, .ac-ai-brand-icon, .ac-ai-header-actions > button) {
+  background: var(--color-primary-soft) !important;
+  color: var(--color-primary-ink) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html body #workspace-main .ac-signature-intelligence .ac-ai-heading :is(.ac-ai-brand-icon, button) svg {
+  color: inherit !important;
+  stroke: currentColor;
+}
+html body #workspace-main .ac-signature-intelligence .ac-ai-heading .ac-ai-online {
+  color: var(--color-muted) !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+html body #workspace-main .ac-signature-intelligence :is(.ac-ai-chat, .ac-ai-message-scroll, .ac-ai-footer) {
+  background: var(--color-bg) !important;
+}
+html body #workspace-main .ac-signature-intelligence .ac-ai-answer {
+  padding: 3px 0 8px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--color-text) !important;
+}
+html body #workspace-main .ac-signature-intelligence .ac-ai-markdown {
+  gap: .75em;
+  font-size: clamp(.9375rem, .91rem + .16vw, 1rem);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+html body #workspace-main .ac-signature-intelligence .ac-ai-composer {
+  align-items: end;
+  gap: 8px;
+  padding: 5px !important;
+  border: 1px solid var(--color-border-strong, var(--color-border)) !important;
+  border-radius: 24px !important;
+  background: var(--color-surface) !important;
+  box-shadow: none !important;
+}
+html body #workspace-main .ac-signature-intelligence .ac-ai-composer:focus-within {
+  border-color: var(--color-primary) !important;
+}
+.ac-signature-intelligence .ac-ai-composer-actions { display: flex; flex: none; }
+html body #workspace-main .ac-signature-intelligence .ac-ai-composer textarea {
+  min-height: 44px;
+  max-height: min(9rem, 26dvh);
+  field-sizing: content;
+  font-size: 1rem;
+  line-height: 1.45;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html body #workspace-main .ac-signature-intelligence .ac-ai-composer button { border-radius: 16px; }
+html body #workspace-main .ac-signature-intelligence .ac-ai-history-panel {
+  box-shadow: none !important;
+}
+html body #workspace-main .ac-signature-intelligence .ac-ai-history-entry[aria-current=true] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-ink);
+}
+html body #workspace-main :is(.ac-signature-intelligence, .sc-signature) :is(button, input, textarea, summary, a):focus-visible {
+  outline: 2px solid var(--color-primary) !important;
+  outline-offset: 2px !important;
+}
+.ac-signature-intelligence :is(.ac-ai-message-scroll,.ac-ai-history-list),
+.sc-signature :is(.support-sidebar,.support-messages,.support-thread-list) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-muted) transparent;
+}
+html body #workspace-main .sc-signature { gap: 8px; }
+html body #workspace-main .sc-signature > .sc-navigation > :is(button,a) {
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+html body #workspace-main .sc-signature > .sc-navigation > button[aria-pressed=true] {
+  border-color: transparent !important;
+}
+.sc-signature .sc-studio-link { margin-inline-start: auto; }
+.sc-signature .sc-inbox-heading { display: flex; align-items: center; gap: 8px; margin-block: 0 4px; }
+html body #workspace-main .sc-signature #autocare-support#autocare-support.ac-support-center .sc-inbox-heading {
+  font-size: 1rem !important;
+  color: var(--color-text) !important;
+}
+html body #workspace-main .sc-signature #autocare-support#autocare-support.ac-support-center .support-filters {
+  padding: 3px !important;
+  box-shadow: none !important;
+}
+html body #workspace-main .sc-signature #autocare-support#autocare-support.ac-support-center .support-filters button {
+  min-height: 44px;
+  white-space: normal;
+  box-shadow: none !important;
+}
+html body #workspace-main .sc-signature #autocare-support#autocare-support.ac-support-center .support-search {
+  min-height: 44px;
+  background: var(--color-surface);
+  border-radius: 12px;
+}
+html body #workspace-main .sc-signature #autocare-support#autocare-support.ac-support-center .sc-inbox-filters {
+  box-shadow: none !important;
+  border-color: transparent !important;
+  background: transparent !important;
+}
+html body #workspace-main .sc-signature #autocare-support#autocare-support.ac-support-center .sc-inbox-filters > summary {
+  min-height: 44px;
+  cursor: pointer;
+  box-shadow: none !important;
+  border-radius: 10px;
+}
+html body #workspace-main .sc-signature #autocare-support#autocare-support.ac-support-center .support-empty {
+  box-shadow: none !important;
+  border: 0 !important;
+  max-inline-size: 36ch;
+  margin-inline: auto;
+  text-align: center;
+  color: var(--color-text);
+}
+html body .app-shell.ac-workspace.ac-studio .sc-signature #autocare-support#autocare-support.ac-support-center .support-messages .support-message[data-message-party] {
+  max-inline-size: min(85%, 65ch) !important;
+  border-radius: 16px !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html body .app-shell.ac-workspace.ac-studio .sc-signature #autocare-support#autocare-support.ac-support-center .support-messages .support-message[data-message-party=customer] {
+  align-self: flex-end !important;
+  background: var(--concierge-petrol) !important;
+  color: var(--concierge-on-petrol) !important;
+}
+html body .app-shell.ac-workspace.ac-studio .sc-signature #autocare-support#autocare-support.ac-support-center .support-messages .support-message[data-message-party=team] {
+  align-self: flex-start !important;
+  background: var(--color-surface) !important;
+  color: var(--color-text) !important;
+}
+html body .app-shell.ac-workspace.ac-studio .sc-signature #autocare-support#autocare-support.ac-support-center .support-messages .support-message[data-message-party] :is(p,strong,small,time,a,.support-rank) {
+  color: inherit !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+@media (max-width: 700px) {
+  .sc-signature .sc-studio-link { margin-inline-start: 0; }
+  .sc-signature .support-messages .support-message[data-message-party] { max-inline-size: 88%; }
+}
+@media (forced-colors: active) {
+  .ac-signature-intelligence :is(.ac-ai-message-scroll,.ac-ai-history-list),
+  .sc-signature :is(.support-sidebar,.support-messages,.support-thread-list) { scrollbar-color: auto; }
+}
+
+/* Keep embedded facts and their links readable on the Graphite canvas. */
+@media (prefers-color-scheme: dark) {
+  html body #workspace-main .ac-signature-intelligence :is(.ac-ai-assistant-name, .ac-ai-insight h4, .ac-ai-insight button, .ac-ai-attach, .ac-ai-vehicle > svg) {
+    color: #b8dce8 !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
+  html body #workspace-main .ac-signature-intelligence .ac-ai-insight {
+    background: var(--color-surface) !important;
+  }
 }

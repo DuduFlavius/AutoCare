@@ -1117,7 +1117,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
           </div>
         ) : (
           <>
-            {!['Feedback','Feedback utilizatori','Dashboard','Cont','AutoCare AI','Centru de ajutor'].includes(tab) && <WorkspaceModuleHeader tab={tab} language={language}>
+            {!['Feedback','Feedback utilizatori','Dashboard','Cont','AutoCare AI','Centru de ajutor','Centru de suport'].includes(tab) && <WorkspaceModuleHeader tab={tab} language={language}>
               {emptyModule ? null : ['Cheltuieli'].includes(tab) ? (
                 <button
                   className="primary"
