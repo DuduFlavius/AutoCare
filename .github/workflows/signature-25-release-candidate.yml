@@ -1,0 +1,57 @@
+name: Signature 25 release candidate
+on:
+  push:
+    branches: [release/signature-25-candidate]
+permissions:
+  contents: read
+jobs:
+  unsigned-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: npm ci --prefix mobile
+      - name: Configure the release build
+        run: |
+          cd mobile
+          npx cap sync android
+          cp firebase/google-services.production.json android/app/google-services.json
+          cd ..
+          node scripts/verify-android-firebase.mjs
+      - name: Build and lint the unsigned release APK
+        working-directory: mobile/android
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          for attempt in 1 2 3; do
+            if ./gradlew --version; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep "$((attempt * 5))"
+          done
+          ./gradlew :app:assembleRelease :app:lintRelease
+      - name: Verify the release artifact
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/autocare-rc"
+          mkdir -p "$output"
+          apk=mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$output/manifest.txt"
+          grep -F "package: name='ro.autocare.garage' versionCode='27' versionName='1.7.6'" "$output/manifest.txt"
+          grep -F "targetSdkVersion:'36'" "$output/manifest.txt"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$apk"
+          python3 scripts/check-android-page-size.py "$apk"
+          unzip -p "$apk" assets/capacitor.config.json > "$output/capacitor-config.json"
+          node -e 'const fs=require("node:fs");const c=JSON.parse(fs.readFileSync(process.argv[1]));if(c.server.url!=="https://www.autocareapp.ro/cont"||c.server.cleartext!==false)process.exit(1)' "$output/capacitor-config.json"
+          cp "$apk" "$output/AutoCare-1.7.6-RC-unsigned.apk"
+          printf '%s\n' "$GITHUB_SHA" > "$output/commit.txt"
+          cd "$output"
+          sha256sum AutoCare-1.7.6-RC-unsigned.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: AutoCare-1.7.6-RC-unsigned
+          path: ${{ runner.temp }}/autocare-rc/
+          if-no-files-found: error
+          retention-days: 7
