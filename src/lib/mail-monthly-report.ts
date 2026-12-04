@@ -29,6 +29,15 @@ export function monthlyOutlook(rows:Parameters<typeof measuredFinanceCosts>[0],m
   return {months:measured.length, amount:measured.length>=3 ? Math.round(measured.reduce((sum,row)=>sum+row.bani,0)/measured.length) : null};
 }
 
+export function matchingMonthlyCostPerKm(costs: { vehicleId: string; amountBani: number }[],
+  trips: { vehicleId: string; distance: number }[]) {
+  const cars = new Set(costs.map(row=>row.vehicleId));
+  const measured = new Map(trips.filter(row=>row.distance>0).map(row=>[row.vehicleId,row.distance]));
+  if (!cars.size || [...cars].some(id=>!measured.has(id))) return null;
+  const km = [...cars].reduce((sum,id)=>sum+measured.get(id)!/1000,0);
+  return Math.round(costs.reduce((sum,row)=>sum+row.amountBani,0)/km);
+}
+
 export async function monthlyVehicleReport(uid: string, month: string, language: 'ro'|'en', now: Date, options?: {currency: DisplayCurrency; rate: ExchangeRate|null}): Promise<TemplateInput|null> {
   const [profile] = await db().select({ timezone:s.profiles.timezone }).from(s.profiles).where(eq(s.profiles.userId,uid));
   const zone = profile?.timezone ?? 'Europe/Bucharest';
@@ -49,12 +58,12 @@ export async function monthlyVehicleReport(uid: string, month: string, language:
       .where(and(eq(s.records.userId,uid),eq(s.records.cancelled,false),sql`
         (${s.records.date} >= ${historyStart+'-01'} AND ${s.records.date} < ${next+'-01'})
         OR ${s.records.kind} IN ('service','document')`)),
-    db().select({ distance:sql<number>`coalesce(sum(${s.gpsTrips.distanceMeters}),0)::float8`, count:sql<number>`count(*)::int` })
+    db().select({ vehicleId:s.gpsTrips.vehicleId, distance:sql<number>`coalesce(sum(${s.gpsTrips.distanceMeters}),0)::float8`, count:sql<number>`count(*)::int` })
       .from(s.gpsTrips)
       .innerJoin(s.vehicles,and(eq(s.vehicles.id,s.gpsTrips.vehicleId),eq(s.vehicles.userId,uid),eq(s.vehicles.archived,false)))
       .where(and(eq(s.gpsTrips.userId,uid),
         gte(sql`(${s.gpsTrips.startedAt} at time zone ${zone})::date`,month+'-01'),
-        lt(sql`(${s.gpsTrips.startedAt} at time zone ${zone})::date`,next+'-01'))),
+        lt(sql`(${s.gpsTrips.startedAt} at time zone ${zone})::date`,next+'-01'))).groupBy(s.gpsTrips.vehicleId),
     db().select({value:s.settings.value}).from(s.settings).where(eq(s.settings.key,financeBudgetKey(uid))),
   ]);
   const financial = records.map(x=>x.record).filter(r=>r.amountKnown && isFinancialEntry(r,today));
@@ -92,13 +101,15 @@ export async function monthlyVehicleReport(uid: string, month: string, language:
     label:t('Consum pe intervalele de alimentare încheiate','Consumption over closed fuel intervals'),
     value:new Intl.NumberFormat(locale,{maximumFractionDigits:1}).format(liters/km*100)+' L/100 km',
   });
-  if (trips[0]?.count) {
-    facts.push({label:t('Călătorii SmartDrive','SmartDrive trips'),value:String(trips[0].count)});
-    const recordedKm=trips[0].distance/1000;
+  const tripCount=trips.reduce((sum,row)=>sum+row.count,0);
+  if (tripCount) {
+    facts.push({label:t('Călătorii SmartDrive','SmartDrive trips'),value:String(tripCount)});
+    const recordedKm=trips.reduce((sum,row)=>sum+row.distance,0)/1000;
     facts.push({label:t('Distanță înregistrată','Recorded distance'),value:new Intl.NumberFormat(locale,{maximumFractionDigits:1}).format(recordedKm)+' km'});
-    if (extended && current.length && recordedKm>0) facts.push({
+    const costPerKm = extended ? matchingMonthlyCostPerKm(current,trips) : null;
+    if (costPerKm!==null) facts.push({
       label:t('Costuri înregistrate / km SmartDrive','Recorded costs / SmartDrive km'),
-      value:money(Math.round(total(current)/recordedKm))+' / km',
+      value:money(costPerKm)+' / km',
     });
   }
   for (const [kind,label] of [['document',t('Documente care expiră în 30 de zile','Documents expiring in 30 days')],['service',t('Intervenții apropiate','Upcoming maintenance')]]) {

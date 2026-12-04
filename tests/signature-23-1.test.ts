@@ -16,7 +16,7 @@ import { auth } from '../src/lib/auth';
 import { GET, POST, PUT, DELETE } from '../src/app/api/v1/[...path]/route';
 import { GET as sharedPdf } from '../src/app/api/dosar/[token]/pdf/route';
 import { readMechanicShare } from '../src/lib/mechanic-shares';
-import { monthlyVehicleReport, previousReportMonth } from '../src/lib/mail-monthly-report';
+import { matchingMonthlyCostPerKm, monthlyVehicleReport, previousReportMonth } from '../src/lib/mail-monthly-report';
 import { scheduleReminders, deliverReminders } from '../src/lib/reminders';
 import { formatDisplayMoney } from '../src/lib/exchange-rate';
 import { forecastService } from '../src/lib/service-forecast';
@@ -308,4 +308,12 @@ test('Signature 26 confirms fuel and odometer against the selected vehicle and k
   assert.equal(reading.odometer,17200);
   const [vehicle]=await db().select().from(schema.vehicles).where(eq(schema.vehicles.id,vehicleId));
   assert.equal(vehicle.odometer,17200);
+});
+
+test('Monthly Review matches recorded costs and SmartDrive distance by vehicle', () => {
+  const expenses=[{vehicleId:'a',amountBani:5000},{vehicleId:'a',amountBani:5000}];
+  const trips=[{vehicleId:'a',distance:100000},{vehicleId:'b',distance:150000}];
+  assert.equal(matchingMonthlyCostPerKm(expenses,trips),100);
+  assert.equal(matchingMonthlyCostPerKm([...expenses,{vehicleId:'c',amountBani:5000}],trips),null);
+  assert.equal(matchingMonthlyCostPerKm(expenses,[]),null);
 });
