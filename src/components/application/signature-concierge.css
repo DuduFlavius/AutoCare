@@ -270,25 +270,33 @@ html body #workspace-main .sc-signature #autocare-support#autocare-support.ac-su
   text-align: center;
   color: var(--color-text);
 }
-html body .app-shell.ac-workspace.ac-studio .sc-signature #autocare-support#autocare-support.ac-support-center .support-messages .support-message[data-message-party] {
+@layer autocare-workspace {
+html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature .support-workspace#autocare-support#autocare-support.ac-support-center .support-messages .support-message[data-message-party] {
   max-inline-size: min(85%, 65ch) !important;
+  padding: 9px 12px !important;
   border-radius: 16px !important;
   border: 0 !important;
   box-shadow: none !important;
 }
-html body .app-shell.ac-workspace.ac-studio .sc-signature #autocare-support#autocare-support.ac-support-center .support-messages .support-message[data-message-party=customer] {
+html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature .support-workspace#autocare-support#autocare-support.ac-support-center .support-messages .support-message[data-message-party=customer] {
   align-self: flex-end !important;
+  margin-inline: 0 !important;
   background: var(--concierge-petrol) !important;
   color: var(--concierge-on-petrol) !important;
 }
-html body .app-shell.ac-workspace.ac-studio .sc-signature #autocare-support#autocare-support.ac-support-center .support-messages .support-message[data-message-party=team] {
+html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature .support-workspace#autocare-support#autocare-support.ac-support-center .support-messages .support-message[data-message-party=team] {
   align-self: flex-start !important;
+  margin-inline: 0 !important;
   background: var(--color-surface) !important;
   color: var(--color-text) !important;
 }
-html body .app-shell.ac-workspace.ac-studio .sc-signature #autocare-support#autocare-support.ac-support-center .support-messages .support-message[data-message-party] :is(p,strong,small,time,a,.support-rank) {
+html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature .support-workspace#autocare-support#autocare-support.ac-support-center .support-messages .support-message[data-message-party] :is(p,strong,small,time,a,.support-rank) {
   color: inherit !important;
   -webkit-text-fill-color: currentColor !important;
+}
+html body .app-shell.ac-workspace.ac-studio .ac-reference-support.sc-signature .support-workspace#autocare-support#autocare-support.ac-support-center .support-message[data-message-party=team]:has(.support-message-avatar) {
+  margin-inline-start: 42px !important;
+}
 }
 @media (max-width: 700px) {
   .sc-signature .sc-studio-link { margin-inline-start: 0; }
