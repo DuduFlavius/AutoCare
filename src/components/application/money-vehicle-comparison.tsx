@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useState} from 'react';
-import { financeOverview, type FinanceEntry } from '@/lib/finance-overview';
+import { financeComparisonPeriod, financeVehicleComparison, type FinanceEntry } from '@/lib/finance-overview';
 import { useApplicationLanguage } from '../application-locale';
 
 export default function MoneyVehicleComparison({cars, rows, today, accountId, preview, money}: {
@@ -15,9 +15,8 @@ export default function MoneyVehicleComparison({cars, rows, today, accountId, pr
   const en = useApplicationLanguage() === 'en';
   const t = (ro:string, english:string) => en ? english : ro;
   const [results,setResults] = useState<{key:string; distances:Record<string,number>|null}>();
-  const [year,month] = today.slice(0,7).split('-').map(Number);
-  const from = new Date(Date.UTC(year,month-2,1)).toISOString().slice(0,10);
-  const to = new Date(Date.UTC(year,month-1,0)).toISOString().slice(0,10);
+  const [months, setMonths] = useState<1|3|6>(1);
+  const { from, to } = financeComparisonPeriod(today, months);
   const key = accountId + ':' + from + ':' + to;
   useEffect(()=>{
     if (preview || cars.length < 2) return;
@@ -35,20 +34,30 @@ export default function MoneyVehicleComparison({cars, rows, today, accountId, pr
   const number = new Intl.NumberFormat(en ? 'en-GB' : 'ro-RO',{maximumFractionDigits:1});
   return <section className="ac-finance-card rg-money-projection">
     <h3>{t('Comparație între vehicule','Vehicle comparison')}</h3>
-    <p>{t('Ultima lună încheiată','Last completed month')} · {from} – {to}</p>
+    <label>
+      {t('Perioada comparației', 'Comparison period')}{' '}
+      <select value={months} onChange={event => {
+        const value = Number(event.target.value);
+        if (value === 1 || value === 3 || value === 6) setMonths(value);
+      }}>
+        <option value={1}>{t('Ultima lună încheiată','Last completed month')}</option>
+        <option value={3}>{t('Ultimele 3 luni încheiate','Last 3 completed months')}</option>
+        <option value={6}>{t('Ultimele 6 luni încheiate','Last 6 completed months')}</option>
+      </select>
+    </label>
+    <p>{from} – {to}</p>
     <dl>{cars.map(car=>{
-      const report = financeOverview(rows,today,car.id);
       const distance = distances?.[car.id];
-      const cost = report.previousMonthKnown ? report.previousMonthBani : null;
-      const perKm = cost !== null && distance != null && distance > 0 ? Math.round(cost/distance) : null;
+      const { cost, perKm, measuredMonths } = financeVehicleComparison(rows, today, car.id, months, distance);
       return <div key={car.id}>
         <dt data-user-content>{car.brand} {car.model} · {car.plate}</dt>
         <dd>{cost === null ? '—' : money(cost)}</dd>
         <small>{distance == null ? t('Citiri insuficiente','Insufficient readings') : number.format(distance) + ' km'}
           {perKm !== null && ' · ' + money(perKm) + '/km'}</small>
+        {measuredMonths < months && <small>{t('Luni cu costuri complete', 'Months with complete costs')} · {measuredMonths}/{months}</small>}
       </div>;
     })}</dl>
-    <p>{t('Costul pe km folosește distanța dintre citirile confirmate din lună. Citirile pot acoperi doar o parte din lună.',
-      'Cost per km uses the distance between confirmed readings within the month. Readings may cover only part of the month.')}</p>
+    <p>{t('Suma include lunile cu costuri complete. Costul pe km apare când toate lunile au costuri complete și există distanță confirmată. Citirile pot acoperi doar o parte din perioadă.',
+      'The total includes months with complete costs. Cost per km is shown when all months have complete costs and a confirmed distance is available. Readings may cover only part of the period.')}</p>
   </section>;
 }

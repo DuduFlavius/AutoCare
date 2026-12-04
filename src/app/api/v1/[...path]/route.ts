@@ -308,7 +308,9 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
                   });
                   send({ type: 'done', turn: result.turn });
                 } catch (error) {
-                  send({ type: 'error', message: error instanceof svc.AppError ? error.message : 'Răspunsul AI a fost întrerupt. Poți reîncerca.' });
+                  const fallback = language === 'en' ? 'The AI response was interrupted. Try again.'
+                    : 'Răspunsul AI a fost întrerupt. Poți reîncerca.';
+                  send({ type: 'error', message: error instanceof svc.AppError ? error.message : fallback });
                 } finally {
                   if (!controller.signal.aborted) output.close();
                 }
@@ -1332,7 +1334,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
                 ? (en ? 'A new message arrived in the support inbox.' : 'A sosit un mesaj nou în Centrul de suport.')
                 : (en ? 'The AutoCare team has replied in your support conversation.' : 'Echipa AutoCare ți-a răspuns în Centrul de suport.');
               if (user.pushEnabled) tasks.push(sendPushNotification(user.id, {
-                id: 'support-' + messageResult.message.id, title, body: bodyText,
+                id: 'support-' + messageResult.message.id, title, body: bodyText, supportThreadId:messageResult.threadId,
               }));
               if ((incoming || (await automationSettings()).support) && user.emailEnabled && user.verified && !('routesThroughMailStudio' in result && result.routesThroughMailStudio) &&
                 await recipientAllowed(user.id, 'transactional', false, 'support_reply')) {

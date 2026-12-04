@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
 import { db } from './db';
@@ -48,6 +48,25 @@ export async function confirmAutoDocument(uid: string, input: unknown, original:
       .where(and(eq(schema.files.userId,uid),eq(schema.files.size,original.bytes.length),eq(schema.files.data,data)))
       .limit(1);
     if (duplicate) throw new AppError(409, 'Acest fișier este deja în dosarul mașinii.');
+    // Numbered documents with confirmed validity can also match across different photos.
+    // Receipt and invoice numbers can repeat across vendors, so retain byte matching for those.
+    if (category && ['RCA', 'CASCO', 'ITP', 'Rovinietă'].includes(category) &&
+        record.number && record.date && record.expiresAt &&
+        (['category', 'number', 'date', 'expiresAt'] as const).every(field => fields.includes(field))) {
+      const candidates = await tx.select({id:schema.records.id}).from(schema.records).where(and(
+        eq(schema.records.userId,uid),eq(schema.records.vehicleId,vehicle.id),eq(schema.records.kind,'document'),
+        eq(schema.records.revision,1),eq(schema.records.cancelled,false),eq(schema.records.category,category),
+        eq(schema.records.number,record.number),eq(schema.records.date,record.date),eq(schema.records.expiresAt,record.expiresAt),
+      ));
+      if (candidates.length) {
+        const provenance = await tx.select({value:schema.settings.value}).from(schema.settings)
+          .where(inArray(schema.settings.key,candidates.map(candidate => scanProvenanceKey(uid,candidate.id))));
+        if (provenance.some(({value}) => Array.isArray(value) &&
+            ['category', 'number', 'date', 'expiresAt'].every(field => value.includes(field)))) {
+          throw new AppError(409, 'Acest document scanat este deja în dosarul mașinii.');
+        }
+      }
+    }
     const [{count}] = await tx.select({count:sql<number>`count(*)::int`}).from(schema.files).where(eq(schema.files.userId,uid));
     if (count >= max) throw new AppError(403, `Limita este ${max} atașamente.`);
     const id = crypto.randomUUID();

@@ -181,6 +181,22 @@ export function measuredFinanceCosts(rows: FinanceEntry[], today: string, vehicl
   return financeClosedMonths(rows,today,vehicleId).flatMap(period=>period.bani===null ? [] : [{bani:period.bani}]);
 }
 
+export function financeComparisonPeriod(today: string, count: 1 | 3 | 6) {
+  const [year, month] = today.slice(0, 7).split('-').map(Number);
+  const from = new Date(Date.UTC(year, month - 1 - count, 1)).toISOString().slice(0, 10);
+  const to = new Date(Date.UTC(year, month - 1, 0)).toISOString().slice(0, 10);
+  return { from, to };
+}
+
+export function financeVehicleComparison(rows: FinanceEntry[], today: string, vehicleId: string, count: 1 | 3 | 6, distance?: number) {
+  const periods = financeClosedMonths(rows, today, vehicleId).slice(-count);
+  const known = periods.filter(period => period.bani !== null);
+  const cost = known.length ? known.reduce((sum, period) => sum + (period.bani ?? 0), 0) : null;
+  const perKm = cost !== null && known.length === count && distance !== undefined && Number.isFinite(distance) && distance > 0
+    ? Math.round(cost / distance) : null;
+  return { cost, perKm, measuredMonths: known.length };
+}
+
 export function financeCostProjection(rows:FinanceEntry[],today:string,vehicleId='') {
   const measured = measuredFinanceCosts(rows,today,vehicleId);
   const total = measured.reduce((sum, period) => sum + period.bani, 0);

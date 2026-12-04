@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { getApps, initializeApp, cert } from 'firebase-admin/app';
 import { getMessaging } from 'firebase-admin/messaging';
 import { db } from './db';
+import { supportAppDestination } from './app-links';
 import type {ReleaseDraft} from './update-center';
 import { nativePushTokens } from './schema';
 
@@ -14,7 +15,7 @@ function messaging() {
   return getMessaging(app);
 }
 /** Notification payloads are displayed by Android while the WebView is suspended. */
-export async function sendNativePush(uid: string, payload: {id:string;title:string;body:string}, send = (message: Parameters<ReturnType<typeof getMessaging>['send']>[0]) => messaging().send(message)) {
+export async function sendNativePush(uid: string, payload: {id:string;title:string;body:string;supportThreadId?:string}, send = (message: Parameters<ReturnType<typeof getMessaging>['send']>[0]) => messaging().send(message)) {
   const tokens = await db().select().from(nativePushTokens).where(eq(nativePushTokens.userId, uid));
   if (!tokens.length) return 0;
   if (!nativePushConfigured()) throw new Error('NATIVE_PUSH_NOT_CONFIGURED');
@@ -23,7 +24,9 @@ export async function sendNativePush(uid: string, payload: {id:string;title:stri
   for (const row of tokens) {
     try {
       await send({token:row.token,notification:{title:payload.title,body:payload.body},
-        data:{notificationId:payload.id,url:payload.id.startsWith('support-')?'/cont?tab=Centru%20de%20suport':payload.id.startsWith('feedback-team-')?'/cont?tab=Feedback%20utilizatori':payload.id.startsWith('feedback-')?'/cont?tab=Feedback':'/cont?tab=Notific%C4%83ri'},
+        data:{notificationId:payload.id,url:payload.id.startsWith('support-')
+          ? (payload.supportThreadId ? supportAppDestination(payload.supportThreadId) : '/cont?tab=Centru%20de%20suport')
+          : payload.id.startsWith('feedback-team-')?'/cont?tab=Feedback%20utilizatori':payload.id.startsWith('feedback-')?'/cont?tab=Feedback':'/cont?tab=Notific%C4%83ri'},
         android:{priority:'high',ttl:3600000,notification:{channelId:'autocare-updates',tag:payload.id}}});
       accepted++;
     } catch (error) {

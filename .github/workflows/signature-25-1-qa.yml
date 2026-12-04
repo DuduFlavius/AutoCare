@@ -1,0 +1,79 @@
+name: Signature 25.1 Android QA
+on:
+  push:
+    branches: [feature/signature-25-1]
+permissions:
+  contents: read
+jobs:
+  preview-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: npm ci --prefix mobile
+      - name: Configure the isolated Preview host
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const path='mobile/capacitor.config.json';
+          const config=JSON.parse(fs.readFileSync(path,'utf8'));
+          config.server.url='https://auto-care-git-feature-signature-25-1-auto-care4.vercel.app/cont';
+          fs.writeFileSync(path,JSON.stringify(config,null,2));
+          JS
+          cd mobile
+          npx cap sync android
+      - name: Compile the debug APK and run native tests
+        working-directory: mobile/android
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          for attempt in 1 2 3; do
+            if ./gradlew --version; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep "$((attempt * 5))"
+          done
+          ./gradlew :app:assembleDebug :app:lintDebug :app:testDebugUnitTest :autocare-native-tracking:testDebugUnitTest
+      - name: Verify the test package identity
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/autocare-qa"
+          apk=mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/autocare-qa/manifest.txt"
+          grep -F "package: name='ro.autocare.garage.preview'" "$RUNNER_TEMP/autocare-qa/manifest.txt"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$apk"
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/autocare-qa/commit.txt"
+          cp "$apk" "$RUNNER_TEMP/autocare-qa/AutoCare-Signature-25-1-Test.apk"
+          cd "$RUNNER_TEMP/autocare-qa"
+          sha256sum AutoCare-Signature-25-1-Test.apk > SHA256SUMS.txt
+      - name: Archive the test APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: AutoCare-Signature-25-1-Android-test
+          path: ${{ runner.temp }}/autocare-qa/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Archive native checks
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: AutoCare-Signature-25-1-Android-checks
+          path: |
+            mobile/android/app/build/reports/
+            mobile/android/autocare-native-tracking/build/reports/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Install and open the APK in an Android emulator
+        run: |
+          set -euo pipefail
+          image='system-images;android-35;google_apis;x86_64'
+          sdkmanager 'emulator' 'platform-tools' "$image"
+          echo no | avdmanager create avd --name autocare_qa --package "$image"
+          "$ANDROID_HOME/emulator/emulator" -avd autocare_qa -no-window -no-audio -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'adb emu kill || true; tail -50 "$RUNNER_TEMP/emulator.log"' EXIT
+          timeout 240 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          adb install "$RUNNER_TEMP/autocare-qa/AutoCare-Signature-25-1-Test.apk"
+          adb shell am start -W -n ro.autocare.garage.preview/ro.autocare.garage.MainActivity
+          adb shell pidof ro.autocare.garage.preview

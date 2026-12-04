@@ -150,7 +150,8 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
     stream.signal.throwIfAborted();
   }
   const configured = autoAssistantConfigured();
-  if (!configured && !localFallback) throw new AppError(503, 'Asistentul AI nu este configurat.');
+  if (!configured && !localFallback) throw new AppError(503, language === 'en'
+    ? 'The AI assistant is not configured.' : 'Asistentul AI nu este configurat.');
   const { timezone } = await profile(uid);
   const date = localDate(new Date(), timezone);
   const monthStart = date.slice(0, 7) + '-01';

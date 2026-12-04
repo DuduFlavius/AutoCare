@@ -145,7 +145,7 @@ export const realTransport: Transport = async (n, email) => {
 
 export async function sendPushNotification(
   uid: string,
-  payload: { id: string; title: string; body: string },
+  payload: { id: string; title: string; body: string; supportThreadId?: string },
   nativeTransport = sendNativePush,
 ) {
   // Prefer native delivery so Android users do not also get the alert from Chrome.

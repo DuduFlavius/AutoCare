@@ -2,7 +2,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { renderStudioEmail } from '../src/lib/mail-delivery-language';
-import { financeClosedMonths,type FinanceEntry } from '../src/lib/finance-overview';
+import { financeClosedMonths,financeComparisonPeriod,financeVehicleComparison,type FinanceEntry } from '../src/lib/finance-overview';
 import { savingsProgress } from '../src/lib/finance-savings';
 import {issueScanProof} from '../src/lib/scan-provenance';
 import {alertStillRelevant} from '../src/lib/smart-alert-state';
@@ -98,6 +98,45 @@ test('Money category budgets are owner and category scoped without changing the 
   assert.equal((await (await api('owner','dashboard')).json()).financeBudgets[owner.vehicleId],20000);
   assert.equal((await api('owner',fuel,'PUT',{amountBani:null})).status,200);
   assert.equal((await (await api('owner',fuel)).json()).amountBani,null);
+});
+
+test('Money comparison uses completed calendar months and refuses a partial cost-per-distance ratio',()=>{
+  const today='2028-03-20';
+  assert.deepEqual(financeComparisonPeriod(today,3),{from:'2027-12-01',to:'2028-02-29'});
+  const entry=(id:string,date:string,amountBani:number,extra:Partial<FinanceEntry>={}):FinanceEntry=>
+    ({id,date,amountBani,vehicleId:'car',kind:'expense',title:'Fuel',category:'Combustibil',cancelled:false,odometer:null,...extra});
+  const rows=[
+    entry('a','2027-12-01',0),
+    entry('b','2028-01-08',1000,{revision:2}),
+    entry('b','2028-01-08',5000,{revision:1}),
+    entry('c','2028-02-29',2000),
+    entry('d','2028-03-01',4000),
+    entry('e','2028-02-04',9000,{vehicleId:'other'}),
+  ];
+  assert.deepEqual(financeVehicleComparison(rows,today,'car',3,90),{cost:3000,perKm:33,measuredMonths:3});
+  const partial=[...rows,entry('f','2028-02-16',0,{amountKnown:false})];
+  assert.deepEqual(financeVehicleComparison(partial,today,'car',3,90),{cost:1000,perKm:null,measuredMonths:2});
+  assert.deepEqual(financeVehicleComparison(rows,today,'missing',3,90),{cost:null,perKm:null,measuredMonths:0});
+  assert.equal(financeVehicleComparison(rows,today,'car',3,0).perKm,null);
+});
+
+test('Scan detects a second capture of the same numbered policy but accepts a renewal and an independently owned copy',async()=>{
+  async function submit(actor:string, label:string, expiresAt:string) {
+    const account=accounts.get(actor)!;
+    const pdf=await PDFDocument.create();
+    pdf.addPage().drawText('Synthetic policy '+label);
+    const bytes=Buffer.from(await pdf.save());
+    const fields={category:'RCA' as const,number:'TEST-251',date:'2026-01-01',expiresAt,amountRon:null};
+    const form=new FormData();
+    form.set('record',JSON.stringify({...fields,vehicleId:account.vehicleId,kind:'document',title:label,amountKnown:false}));
+    form.set('file',new Blob([Uint8Array.from(bytes)],{type:'application/pdf'}),label+'.pdf');
+    form.set('proof',issueScanProof(account.id,account.vehicleId,bytes,fields)!);
+    return api(actor,'auto-assistant/scan/confirm','POST',form);
+  }
+  assert.equal((await submit('owner','policy','2027-01-01')).status,201);
+  assert.equal((await submit('owner','second-capture','2027-01-01')).status,409);
+  assert.equal((await submit('other','other-owner','2027-01-01')).status,201);
+  assert.equal((await submit('owner','renewal','2028-01-01')).status,201);
 });
 
 test('Passport PDF reflects only the selected share and loses access on expiry or revocation',async()=>{

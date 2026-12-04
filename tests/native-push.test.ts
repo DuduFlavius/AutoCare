@@ -43,3 +43,18 @@ test('feedback pushes open the private feedback inbox and the administrator queu
   assert.equal(count,1);
  }
 });
+
+test('support notification targets its conversation without leaking the message or changing recipients',async()=>{
+  process.env.AUTOCARE_FIREBASE_SERVICE_ACCOUNT='test-only-injected-sender';
+  const count=await sendNativePush(other,{id:'support-message-25',title:'AutoCare',body:'New support reply',supportThreadId:'thread-25'},async message=>{
+    assert.ok('token' in message);
+    assert.equal(message.token,'other-device');
+    const url=new URL(message.data!.url,'https://autocare.example');
+    assert.equal(url.pathname,'/cont');
+    assert.equal(url.searchParams.get('tab'),'Centru de suport');
+    assert.equal(url.searchParams.get('thread'),'thread-25');
+    assert.deepEqual(Object.keys(message.data!).sort(),['notificationId','url']);
+    return 'accepted';
+  });
+  assert.equal(count,1);
+});
