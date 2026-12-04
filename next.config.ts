@@ -1,9 +1,22 @@
 import type { NextConfig } from 'next';
 const config: NextConfig = {
   poweredByHeader: false,
-  outputFileTracingIncludes: { '/api/android-update': ['./public/downloads/**/*'] },
+  outputFileTracingIncludes: {
+    '/api/android-update': ['./public/downloads/**/*'],
+    '/api/v1/**': [
+      './node_modules/@tesseract.js-data/*/4.0.0_best_int/*.traineddata.gz',
+      './node_modules/@tesseract.js-data/*/index.js',
+      './node_modules/@tesseract.js-data/*/package.json',
+      './node_modules/tesseract.js/src/worker-script/**/*',
+      './node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js',
+      './node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs',
+      './node_modules/pdfjs-dist/standard_fonts/**/*',
+      './node_modules/@napi-rs/canvas/**/*',
+      './node_modules/@napi-rs/canvas-linux-x64-gnu/**/*',
+    ],
+  },
   env: { NEXT_PUBLIC_AUTOCARE_BUILD: process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || process.env.RENDER_GIT_COMMIT || "development" },
-  serverExternalPackages: ['@electric-sql/pglite'],
+  serverExternalPackages: ['@electric-sql/pglite', 'tesseract.js', 'tesseract.js-core', 'pdfjs-dist', '@napi-rs/canvas'],
   async redirects() {
     return [
       ['/smartdrive', '/smartdrive-gps'], ['/auto-care-ai', '/autocare-ai'], ['/despre', '/despre-noi'],

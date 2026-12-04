@@ -1453,7 +1453,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                     </div>
                   </div>
                 )}
-                {tab === 'Întreținere' && <details open className="app-maintenance-plan" data-workspace-ui><summary><CalendarDays size={18}/>{language==='en'?'Maintenance plan · days & mileage':'Planul de întreținere · zile și kilometri'}<ChevronRight size={16}/></summary><MaintenanceForecast data={data} records={visible.filter(row => !isPlannedService(row, nowDate))} vehicleId={filter || primaryVehicleId} preview={!!previewData} onUpdateMileage={()=>navigate('Kilometraj')} onUpgrade={()=>navigate('Abonament')}/></details>}
+                {tab === 'Întreținere' && <details open className="app-maintenance-plan" data-workspace-ui><summary><CalendarDays size={18}/>{language==='en'?'Maintenance plan · days & mileage':'Planul de întreținere · zile și kilometri'}<ChevronRight size={16}/></summary><MaintenanceForecast data={data} records={process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1' ? visible : visible.filter(row => !isPlannedService(row, nowDate))} vehicleId={filter || primaryVehicleId} preview={!!previewData} onUpdateMileage={()=>navigate('Kilometraj')} onUpgrade={()=>navigate('Abonament')}/></details>}
                 {!rows.length &&
                   (query ||
                     filter ||

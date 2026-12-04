@@ -57,7 +57,7 @@ export type FinanceGroup = typeof financeGroups[number];
 export type FinanceEntry = {
   id: string; vehicleId: string; kind: string; date: string | null; title: string; category: string;
   cancelled: boolean; amountBani: number; amountKnown?: boolean; odometer: number | null;
-  provider?: string | null; parts?: string | null; createdAt?: string | Date;
+  provider?: string | null; parts?: string | null; createdAt?: string | Date; revision?: number;
 };
 
 export function financeGroup(row: Pick<FinanceEntry, 'category' | 'kind'>): FinanceGroup {
@@ -132,6 +132,7 @@ export function budgetState(limitBani: number, usedBani: number) {
 }
 
 export const financeBudgetKey = (userId: string) => 'finance-budgets:' + userId;
+export const financeCategoryBudgetKey = (userId: string, category: FinanceGroup) => financeBudgetKey(userId) + ':' + category;
 
 /** Conservative signals from completed months with recorded costs; missing months are not assumed free. */
 export function financeSignals(rows: FinanceEntry[], today: string, vehicleId = '') {
@@ -146,6 +147,50 @@ export function financeSignals(rows: FinanceEntry[], today: string, vehicleId = 
   const median=amounts.length ? (amounts[Math.floor((amounts.length-1)/2)]+amounts[Math.floor(amounts.length/2)])/2 : 0;
   const unusual=amounts.length>=5&&median>0 ? entries.filter(row=>row.date!.startsWith(today.slice(0,4))&&row.amountBani>=3*median) : [];
   return {forecastBani, measuredMonths:recent.length, unusual};
+}
+
+const projectionHorizons = [3, 6, 12] as const;
+
+/** Project recorded spend from at most six completed months. Missing and incomplete months are omitted. */
+export function financeClosedMonths(rows: FinanceEntry[], today: string, vehicleId = '') {
+  const end = today.slice(0, 7);
+  const [year, month] = end.split('-').map(Number);
+  const start = new Date(Date.UTC(year, month - 7, 1)).toISOString().slice(0, 7);
+  const monthly = new Map<string, { bani: number; incomplete: boolean }>();
+  const entries = new Map<string, FinanceEntry>();
+  for (const row of rows) {
+    const current = entries.get(row.id);
+    if (!current || (row.revision ?? 0) >= (current.revision ?? 0)) entries.set(row.id, row);
+  }
+  for (const row of entries.values()) {
+    if (!row.date || row.cancelled || (vehicleId && row.vehicleId !== vehicleId) || !isFinancialEntry(row, today)) continue;
+    const period = row.date.slice(0, 7);
+    if (period < start || period >= end) continue;
+    const value = monthly.get(period) ?? { bani: 0, incomplete: false };
+    if (row.amountKnown === false) value.incomplete = true;
+    else value.bani += row.amountBani;
+    monthly.set(period, value);
+  }
+  const periods = Array.from({length:6},(_,index)=>new Date(Date.UTC(year,month-7+index,1)).toISOString().slice(0,7));
+  return periods.map(period=>{
+    const value=monthly.get(period);
+    return {period,bani:value&&!value.incomplete ? value.bani : null,incomplete:value?.incomplete??false};
+  });
+}
+export function measuredFinanceCosts(rows: FinanceEntry[], today: string, vehicleId = '') {
+  return financeClosedMonths(rows,today,vehicleId).flatMap(period=>period.bani===null ? [] : [{bani:period.bani}]);
+}
+
+export function financeCostProjection(rows:FinanceEntry[],today:string,vehicleId='') {
+  const measured = measuredFinanceCosts(rows,today,vehicleId);
+  const total = measured.reduce((sum, period) => sum + period.bani, 0);
+  return {
+    measuredMonths: measured.length,
+    horizons: projectionHorizons.map(months => ({
+      months,
+      bani: measured.length < 3 ? null : Math.round(total * months / measured.length),
+    })),
+  };
 }
 
 /** A sparse timeline preserves missing months as gaps, rather than inventing recorded zero costs. */

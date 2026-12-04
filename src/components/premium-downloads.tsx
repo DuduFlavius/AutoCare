@@ -9,6 +9,7 @@ import { FilterSelect } from './filter-select';
 import { DocumentPreview, type PreviewSource } from './document-preview';
 import { documentDownloadError, downloadDocument } from '@/lib/document-download-client';
 import { currencyRateLabel, formatDisplayMoney, validExchangeRate, type DisplayCurrency, type ExchangeRate } from '@/lib/exchange-rate';
+import MonthlyReviewSummary from './application/monthly-review-summary';
 import { ReportOverview } from './application/report-overview';
 import { AndroidHomeBreakdown, AndroidHomeChart } from './application/android-home-chart';
 import { fuelIntervals } from '@/lib/fuel-log';
@@ -154,6 +155,8 @@ export default function PremiumDownloads({data,language,currency,rate,preview,na
   }
   if(!data.premium)return null;
   const disabled=invalid||preview;
+  const monthlyTitle=t('Raportul lunii trecute','Last month’s review');
+  const monthlyUrl='/api/v1/reports/monthly-review?'+new URLSearchParams({language:docLanguage,currency:selectedCurrency});
   const periodLabel=(period.from?period.from+' – ':'')+(period.to||today);
   const items = view==='overview' ? catalog.filter(item=>['finance','service','documents'].includes(item.id))
     : view==='library' ? relevantResults(catalog,query,item=>[item[language],item.ro,item.en,item.roDesc,item.enDesc])
@@ -169,6 +172,17 @@ export default function PremiumDownloads({data,language,currency,rate,preview,na
       <h2>{t('Rapoartele garajului','Garage reports')}</h2>
       {cars.length>0&&<button className="ed-report-secondary" type="button" aria-pressed={view==='library'} onClick={()=>setView(view==='library'?'overview':'library')}><Library size={17}/>{t('Bibliotecă','Library')}</button>}
     </header>
+    {process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1' && view==='overview' && cars.length>0 &&
+      <section className="ed-report-card" aria-label={monthlyTitle}>
+        <h3>{monthlyTitle}</h3>
+        {process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1'&&<MonthlyReviewSummary key={data.profile.userId+monthlyUrl}
+          url={monthlyUrl} en={docLanguage==='en'} preview={preview}/>}
+        <p>{t('Costurile, distanțele GPS și termenele din toate vehiculele active.', 'Recorded expenses, GPS distances and deadlines across all active vehicles.')}</p>
+        <div className="ed-report-actions">
+          <button type="button" disabled={preview||!!pending} onClick={()=>open(monthlyUrl,monthlyTitle)}><Eye size={16}/>{t('Previzualizează','Preview')}</button>
+          <button type="button" disabled={disabled||!!pending} onClick={()=>void save('monthly-review',monthlyUrl,'pdf')}><Download size={16}/>{t('Descarcă raportul lunar','Download monthly review')}</button>
+        </div>
+      </section>}
     {cars.length===0 ? <aside className="ed-report-card ed-report-empty">
       <CarFront size={26}/><h3>{t('Dosarul începe cu primul vehicul','Your dossier starts with a vehicle')}</h3>
       <p>{t('Adaugă un vehicul pentru a genera rapoarte.','Add a vehicle to generate reports.')}</p>

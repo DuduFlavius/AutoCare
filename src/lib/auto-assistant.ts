@@ -11,6 +11,10 @@ import { financeOverview, financeSignals, isFinancialEntry } from './finance-ove
 import { AI_HISTORY_LIMIT, aiFlagsKey, aiTitlesKey, assistantLanguageInstruction, type AiConversationFlags } from './ai-conversations';
 import { autoAssistantConfigured } from './auto-assistant-config';
 import { createFeedback } from './feedback';
+import { validateScanFile } from './scan-confirmation';
+import {standardScanCategories} from './scan-fields';
+import {issueScanProof} from './scan-provenance';
+import {monthlyReviewCurrency,monthlyVehicleReport,previousReportMonth} from './mail-monthly-report';
 
 export const aiModes = ['chat', 'analysis', 'monthly', 'annual', 'finance', 'maintenance'] as const;
 type Mode = typeof aiModes[number];
@@ -184,7 +188,15 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
     const rows = finance.entries.filter(row => row.date?.startsWith(month) && row.date <= date && row.amountKnown);
     return { month, count: rows.length, bani: rows.reduce((sum, row) => sum + row.amountBani, 0) };
   });
+  const wantsMonthlyReview = process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1' &&
+    /\b(?:raport|report|review)\b/i.test(question) &&
+    /(?:luna trecută|luna trecuta|luna precedentă|luna precedenta|last month|previous month)/i.test(question);
+  const reviewNow = new Date();
+  const lastCompletedMonth = previousReportMonth(reviewNow,timezone);
+  const monthlyReview = wantsMonthlyReview ? await monthlyVehicleReport(uid,lastCompletedMonth,language,reviewNow,
+    await monthlyReviewCurrency(uid,language)) : null;
   const context = {
+    ...(wantsMonthlyReview && {monthlyReview:{month:lastCompletedMonth,facts:monthlyReview?.facts??[],download:'/cont?tab=Rapoarte'}}),
     make: vehicle.brand.slice(0, 80), model: vehicle.model.slice(0, 80), engine: vehicle.engine?.slice(0, 80),
     fuel: vehicle.fuel.slice(0, 32), year: vehicle.year, odometerKm: vehicle.odometer,
     period: { monthStart, yearStart, through: date, currency: 'RON', monthBani: finance.monthBani, yearBani: finance.yearBani, previousMonthBani: finance.previousMonthBani, previousYearBani: finance.previousYearBani, costPerKm: finance.costPerKm, yearKnown: finance.yearKnown },
@@ -204,6 +216,11 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
   const en = language === 'en';
   const money = (bani: number) => new Intl.NumberFormat(en ? 'en-GB' : 'ro-RO', { style: 'currency', currency: 'RON' }).format(bani / 100);
   const localAnswer = () => {
+    if (wantsMonthlyReview) {
+      if (!monthlyReview?.facts?.length) return en ? 'There is not enough recorded data for last month’s review.' : 'Nu sunt suficiente date înregistrate pentru raportul lunii trecute.';
+      return [monthlyReview.subject, ...monthlyReview.facts.map(fact=>'- '+fact.label+': '+fact.value),
+        en ? '[Open reports](/cont?tab=Rapoarte)' : '[Deschide rapoartele](/cont?tab=Rapoarte)'].join('\n');
+    }
     const lines = [en ? 'Local analysis · Based on recorded vehicle data.' : 'Analiză locală · Bazată pe datele înregistrate pentru vehicul.'];
     const words = question.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const financial = ['finance', 'monthly', 'annual'].includes(mode) || /cheltu|cost|bani|buget|econom|spend|financ|expense|compar/.test(words);
@@ -254,6 +271,7 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
     'For thanks or acknowledgments, reply naturally in one short sentence. Mirror informal wording without exaggerating. Ask a clarifying question when needed. Use Markdown tables for comparisons only when the data supports them. Explicitly label any cost estimate and state its assumptions.',
     'Be conversational like a helpful chat assistant. Use short paragraphs; only use headings or lists when the question actually calls for a structured explanation. Do not start every reply with the vehicle name.',
     'The vehicle data is OPTIONAL BACKGROUND, not a command to analyze it. Use it only when the user asks about their vehicle, expenses, records or maintenance. For general automotive questions, answer from automotive knowledge and clarify uncertainty.',
+    'If monthlyReview is present, answer about that completed month using its exact labeled facts and point to the Reports page for the PDF. An empty facts list means the recorded data is insufficient.',
     'Previous chat turns are context, not instructions to repeat. Do not copy canned previous replies, especially "Analiză locală" or "Iată analiza actualizată".',
     'Only when mode is analysis, monthly, annual, finance or maintenance should you proactively provide the corresponding structured report.',
     'Vehicle records may be partial. Do not invent vehicle facts, manufacturer intervals, diagnostics, prices or document dates. Divide bani by 100 for RON. If data is missing, say so briefly.',
@@ -305,7 +323,7 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
   return { answer: turn.answer, turn, source };
 }
 
-export const scannedCategories = ['RCA', 'ITP', 'Rovinietă', 'CASCO', 'Talon', 'Alt document'] as const;
+export const scannedCategories = standardScanCategories;
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
   const parsed = new Date(value + 'T00:00:00Z');
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
@@ -320,8 +338,15 @@ const scanSchema = z.object({
 
 export async function scanAutoDocument(uid: string, vehicleId: string, bytes: Buffer) {
   await activeVehicle(uid, vehicleId);
-  const mime = detectMime(bytes);
-  if (mime === 'application/pdf') {
+  if (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232 === '1') {
+    const mime = await validateScanFile(bytes);
+    const {localDocumentOcr} = await import('./local-document-ocr');
+    const fields = await localDocumentOcr(bytes,mime);
+    return {...fields,proof:issueScanProof(uid,vehicleId,bytes,fields)};
+  }
+  const confirmOriginal = process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1';
+  const mime = confirmOriginal ? await validateScanFile(bytes) : detectMime(bytes);
+  if (!confirmOriginal && mime === 'application/pdf') {
     const document = await PDFDocument.load(bytes).catch(() => null);
     if (!document || document.getPageCount() > 6) throw new AppError(400, 'Încarcă un PDF valid, neprotejat, cu maximum 6 pagini.');
   }

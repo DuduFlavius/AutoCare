@@ -94,3 +94,5 @@ Object.assign(dashboardCopy, {
  'Copiază adresa OAuth':'Copy OAuth redirect URI',
 });
 Object.assign(dashboardCopy, {'Adaugă întâi o mașină':'Add a vehicle first'});
+
+Object.assign(dashboardCopy,{'Descarcă dosarul PDF':'Download PDF dossier'});

@@ -3,6 +3,7 @@ import { and, eq, desc, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from './db';
 import * as s from './schema';
+import {scanProvenanceKey,type ScannedFieldName} from './scan-provenance';
 import { AppError, premium, ownedVehicle, assertActiveAccount } from './service';
 export type ShareSnapshot = {
   vehicle: string;
@@ -13,6 +14,8 @@ export type ShareSnapshot = {
     date: string | null;
     odometer: number | null;
     amountBani?: number;
+    ocrFields?: ScannedFieldName[];
+    hasAttachment?: boolean;
   }>;
   files: Array<{ id: string; name: string }>;
 };
@@ -26,6 +29,9 @@ export async function createMechanicShare(uid: string, input: unknown) {
       days: z.union([z.literal(1), z.literal(3), z.literal(7)]),
       includeFiles: z.boolean(),
       includeCosts: z.boolean(),
+      includePlate: z.boolean().optional(),
+      includeDate: z.boolean().optional(),
+      includeMileage: z.boolean().optional(),
     })
     .parse(input);
   const car = await ownedVehicle(uid, value.vehicleId);
@@ -45,7 +51,7 @@ export async function createMechanicShare(uid: string, input: unknown) {
     throw new AppError(400, 'Verifică înregistrările selectate.');
   const files = value.includeFiles
     ? await db()
-        .select({ id: s.files.id, name: s.files.name })
+        .select({ id: s.files.id, name: s.files.name, recordId: s.files.recordId })
         .from(s.files)
         .where(
           and(
@@ -57,17 +63,24 @@ export async function createMechanicShare(uid: string, input: unknown) {
           ),
         )
     : [];
+  const showSource=process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1';
+  const provenance = showSource ? new Map((await db().select().from(s.settings)
+    .where(inArray(s.settings.key,rows.map(row=>scanProvenanceKey(uid,row.id))))).map(row=>[row.key,row.value as ScannedFieldName[]])) : null;
+  const attached = new Set(files.map(file=>file.recordId));
   const snapshot: ShareSnapshot = {
-    vehicle: [car.brand, car.model, car.plate].join(' · '),
+    vehicle: [car.brand, car.model, ...(value.includePlate === false ? [] : [car.plate])].join(' · '),
     records: rows.map((r) => ({
       id: r.id,
       title: r.title,
       category: r.category,
-      date: r.date,
-      odometer: r.odometer,
+      date: showSource && value.includeDate === false ? null : r.date,
+      odometer: showSource && value.includeMileage === false ? null : r.odometer,
+      ...(showSource && {ocrFields:(r.revision === 1 ? provenance?.get(scanProvenanceKey(uid,r.id)) ?? [] : []).filter(field=>
+          field==='category' || field==='date' && value.includeDate !== false || field==='amountRon' && value.includeCosts),
+        hasAttachment:attached.has(r.id)}),
       ...(value.includeCosts && r.amountKnown ? { amountBani: r.amountBani } : {}),
     })),
-    files,
+    files:files.map(({id,name})=>({id,name})),
   };
   const token = randomBytes(32).toString('base64url'),
     id = crypto.randomUUID(),

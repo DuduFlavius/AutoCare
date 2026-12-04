@@ -7,7 +7,7 @@ import {userLanguage} from './user-language';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { emailCategorySchema, emailCategories, emailCategory } from './mail-preference-categories';
 import { emailAddressHash, unsubscribeLink } from './mail-consent';
-import { monthlyVehicleReport } from './mail-monthly-report';
+import { monthlyVehicleReport, monthlyReviewCurrency } from './mail-monthly-report';
 import { releaseProofSchema, verifyPublishedRelease } from './mail-release-proof';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -510,7 +510,8 @@ export async function deliverCampaign(
         const language=deliveryLanguage==='en' ? 'en' : deliveryLanguage==='ro'||deliveryLanguage==='both' ? 'ro' : await userLanguage(candidate.userId);
 
         const report = campaign.template === 'monthly_report' && candidate.context.month
-          ? await monthlyVehicleReport(candidate.userId, candidate.context.month, language, now) : null;
+          ? await monthlyVehicleReport(candidate.userId, candidate.context.month, language, now,
+              process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1' ? await monthlyReviewCurrency(candidate.userId,language) : undefined) : null;
         if (campaign.template === 'monthly_report' && !report) {
           await db().update(s.mailDeliveries).set({ status:'suppressed', error:'NO_CURRENT_VEHICLE_DATA' })
             .where(eq(s.mailDeliveries.id,candidate.id));

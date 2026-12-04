@@ -1,10 +1,12 @@
 import { queueAutomatedMail } from './mail-automation';
 import {activePlaySubscriptions} from './play-billing';
-import { financeBudgetKey, summarize } from './finance-overview';
+import { financeBudgetKey, financeCategoryBudgetKey, summarize, type FinanceGroup } from './finance-overview';
 import { isPlannedService } from './planned-service';
 export { summarize } from './finance-overview';
 import { primaryVehicleKey } from './garage-overview';
 import { autoAssistantConfigured } from './auto-assistant-config';
+import {alertStillRelevant} from './smart-alert-state';
+import {accountPreferences,reminderPreference} from './account-preferences';
 import {groupedNotifications} from './notification-groups';
 import {paidExtensions} from './paid-coverage';
 import {parseServiceDetails} from './service-details';
@@ -146,13 +148,13 @@ export async function editVehicle(uid: string, id: string, input: unknown) {
   });
 }
 
-export async function saveFinanceBudget(uid: string, vehicleId: string, amountBani: number | null) {
+export async function saveFinanceBudget(uid: string, vehicleId: string, amountBani: number | null, category?: FinanceGroup) {
   return db().transaction(async tx => {
     await tx.select({ id: s.user.id }).from(s.user).where(eq(s.user.id, uid)).for('update');
     const [vehicle] = await tx.select({ archived: s.vehicles.archived }).from(s.vehicles)
       .where(and(eq(s.vehicles.id, vehicleId), eq(s.vehicles.userId, uid))).for('update');
     if (!vehicle || vehicle.archived) throw new AppError(404, 'Mașina nu este activă.');
-    const key = financeBudgetKey(uid);
+    const key = category ? financeCategoryBudgetKey(uid,category) : financeBudgetKey(uid);
     const [previous] = await tx.select({ value: s.settings.value }).from(s.settings).where(eq(s.settings.key, key));
     const budgets = { ...(previous?.value as Record<string, number> | undefined) };
     if (amountBani === null) delete budgets[vehicleId];
@@ -368,6 +370,19 @@ export async function dashboard(uid: string) {
     Number(date.slice(0, 4)),
     date.slice(0, 7),
   );
+  const currentAlerts=alerts.filter(n=>n.status!=='cancelled');
+  let visibleAlerts=currentAlerts;
+  if(process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1' && currentAlerts.length) {
+    const preferences=await accountPreferences(uid);
+    const byId=new Map(rows.map(row=>[row.id,row]));
+    const vehiclesById=new Map(cars.map(car=>[car.id,car]));
+    visibleAlerts=currentAlerts.filter(alert=>{
+      const record=byId.get(alert.recordId);
+      const car=record && vehiclesById.get(record.vehicleId);
+      return record && car && preferences.alerts[reminderPreference(record.category||record.title,record.kind)]
+        && alertStillRelevant(alert,record,car,p,paid,now);
+    });
+  }
   return {
     profile: p,
     vehicles: cars,
@@ -397,7 +412,7 @@ export async function dashboard(uid: string) {
       ...savings(price.monthlyBani, price.annualBani),
     },
     subscription: sub[0] || null,
-    notifications: groupedNotifications(alerts.filter(n=>n.status!=='cancelled')),
+    notifications: groupedNotifications(visibleAlerts),
     attachments,
     photos,
     summary: paid ? summary : { ...summary, monthly: [], categories: {}, costPerKm: null, km: 0 },

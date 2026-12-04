@@ -3,6 +3,10 @@ import {FilterSelect} from '@/components/filter-select';
 
 import { useState } from 'react';
 import ServiceForecastCards from './service-forecast-cards';
+import {currentHomeMaintenance} from '@/lib/application-home';
+import {parseServiceDetails} from '@/lib/service-details';
+import {isPlannedService} from '@/lib/planned-service';
+import {localDate} from '@/lib/config';
 import { maintenanceTargets } from '@/lib/maintenance-schedule';
 import { useApplicationLanguage } from './application-locale';
 import type { dashboard } from '@/lib/service';
@@ -45,9 +49,17 @@ export default function MaintenanceForecast({
       </section>
     );
   if (!car) return null;
-  const services = records
-    .filter((r) => r.kind === 'service' && !r.cancelled && r.vehicleId === car.id)
-    .flatMap(maintenanceTargets);
+  const predictive=process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1';
+  const carRecords=records.filter((r)=>r.kind==='service'&&!r.cancelled&&r.vehicleId===car.id);
+  const today=localDate(new Date(),data.profile.timezone);
+  const source=predictive ? [...currentHomeMaintenance(carRecords.filter(record=>!isPlannedService(record,today))),
+    ...carRecords.filter(record=>isPlannedService(record,today))] : carRecords;
+  const services=source.flatMap(record=>{
+    const planned=predictive && isPlannedService(record,today);
+    const targets=maintenanceTargets(planned?{...record,expiresAt:record.date,nextKm:null}:record);
+    const cost=Number(parseServiceDetails(record.parts??'').budgetEstimat);
+    return targets.map((target,index)=>({...target,budgetBani:predictive&&index===0&&Number.isFinite(cost)&&cost>=0 ? Math.round(cost*100):null}));
+  });
   return (
     <section className="card ac-all-maintenance-forecast" data-workspace-ui>
       <header>

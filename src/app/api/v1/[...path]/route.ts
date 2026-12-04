@@ -22,7 +22,7 @@ import {languageCookie} from '@/lib/language-preference';
 import {after} from 'next/server';
 import {dispatchMailSafely} from '@/lib/mail-dispatch';
 import {languagePreferenceKey, userLanguage} from '@/lib/user-language';
-import { financeGroup, financeGroups, isFinancialEntry } from '@/lib/finance-overview';
+import { financeCategoryBudgetKey, financeGroup, financeGroups, isFinancialEntry } from '@/lib/finance-overview';
 import { isPlannedService } from '@/lib/planned-service';
 import { localDate } from '@/lib/config';
 import { aiModes, askAutoAssistant, autoAssistantHistory, clearAutoAssistantHistory, feedbackAutoAssistant, reportAutoAssistant, renameAiConversation, scanAutoDocument, updateAiConversationFlags } from '@/lib/auto-assistant';
@@ -53,10 +53,13 @@ import {resolveBillingPrice} from '@/lib/stripe-catalog';
 import { stripe, checkout, billingPortal, billingInvoice, processStripeEvent } from '@/lib/billing';
 import {createMechanicShare,listMechanicShares,revokeMechanicShare} from '@/lib/mechanic-shares';
 import {syncPaidExtensions} from '@/lib/subscription-extensions';
+import {confirmAutoDocument} from '@/lib/scan-confirmation';
+import {monthlyReviewCurrency, monthlyReviewPdf, monthlyVehicleReport, previousReportMonth} from '@/lib/mail-monthly-report';
 import {vehicleReport} from '@/lib/vehicle-report';
 import {reportKinds} from '@/lib/report-analysis';
 import {latestExchangeRate} from '@/lib/exchange-rate-server';
 import {accountDisplayCurrency} from '@/lib/display-currency';
+import {emptySavings,savingsKey,savingsSchema} from '@/lib/finance-savings';
 import {currencyPreference,currencyPreferenceKey} from '@/lib/exchange-rate';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -320,6 +323,27 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
         await rate('all', 'ai-provider-success-day-v3', 3000, 86400000);
         return json(answer);
       }
+      if (route === 'auto-assistant/scan/confirm' && method === 'POST') {
+        if (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 !== '1') throw new svc.AppError(404, 'Funcție indisponibilă.');
+        await rate(uid, 'scan-confirmation', 12);
+        const data = await form(req);
+        const file = data.get('file');
+        const fields = data.get('record');
+        if (!(file instanceof File) || typeof fields !== 'string' || fields.length > 10000)
+          throw new svc.AppError(400, 'Atașează fișierul și confirmă datele.');
+        let reviewed: unknown;
+        try { reviewed = JSON.parse(fields); }
+        catch { throw new svc.AppError(400, 'Datele confirmate nu sunt valide.'); }
+        const numberField=(name:string)=> {
+          const value=data.get(name);
+          return typeof value==='string' && value.trim() ? Number(value) : undefined;
+        };
+        const confirmed=process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1' ? {
+          kind:z.enum(['document','fuel','service','odometer']).parse(data.get('kind') ?? 'document'),
+          liters:numberField('liters'),odometer:numberField('odometer'),
+        } : undefined;
+        return json(await confirmAutoDocument(uid, reviewed, {name:file.name,bytes:Buffer.from(await file.arrayBuffer())},data.get('proof'),confirmed),201);
+      }
       if (route === 'auto-assistant/scan' && method === 'POST') {
         await rate(uid, 'auto-assistant-scan-day', 6, 86400000);
         await rate('all', 'ai-provider-scan-day', 100, 86400000);
@@ -496,6 +520,36 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       const anchor=[value.anchorDay||today,latest?localDate(latest.recordedAt,timezone):''].sort().at(-1)!;
       return json({...value,projection:dailyMileageProjection(car.odometer,value.dailyKm,anchor,today)});
     }
+    if (route === 'finance/savings' && (method === 'GET' || method === 'PUT')) {
+      if (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232 !== '1') throw new svc.AppError(404, 'Funcție indisponibilă.');
+      if (!await svc.premium(uid)) throw new svc.AppError(403, 'Premium necesar.');
+      const vehicleId=uuid.parse(new URL(req.url).searchParams.get('vehicleId'));
+      const vehicle=await svc.ownedVehicle(uid,vehicleId);
+      if (vehicle.archived) throw new svc.AppError(404, 'Mașina nu este activă.');
+      const key=savingsKey(uid,vehicleId);
+      if (method==='PUT') {
+        await rate(uid,'finance-savings',20);
+        const value=savingsSchema.parse(await body(req));
+        await db().insert(s.settings).values({key,value}).onConflictDoUpdate({target:s.settings.key,set:{value}});
+        return json(value);
+      }
+      const [row]=await db().select({value:s.settings.value}).from(s.settings).where(eq(s.settings.key,key));
+      return json(row ? savingsSchema.parse(row.value) : emptySavings);
+    }
+    if (route === 'finance/category-budget' && (method === 'GET' || method === 'PUT')) {
+      if (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 !== '1') throw new svc.AppError(404, 'Funcție indisponibilă.');
+      if (!await svc.premium(uid)) throw new svc.AppError(403, 'Premium necesar.');
+      const args = z.object({vehicleId:uuid,category:z.enum(financeGroups)}).parse(Object.fromEntries(new URL(req.url).searchParams));
+      if (method === 'PUT') {
+        const { amountBani } = z.object({amountBani:z.number().int().min(1).max(100000000).nullable()}).parse(await body(req));
+        const result = await svc.saveFinanceBudget(uid,args.vehicleId,amountBani,args.category);
+        return json({amountBani:result.budgets[args.vehicleId] ?? null});
+      }
+      const car = await svc.ownedVehicle(uid,args.vehicleId);
+      if (car.archived) throw new svc.AppError(404, 'Mașina nu este activă.');
+      const [row] = await db().select({value:s.settings.value}).from(s.settings).where(eq(s.settings.key,financeCategoryBudgetKey(uid,args.category)));
+      return json({amountBani:(row?.value as Record<string,number>|undefined)?.[args.vehicleId] ?? null});
+    }
     if (route === 'finance/budget' && method === 'PUT') {
       if (!await svc.premium(uid)) throw new svc.AppError(403, 'Bugetele pe vehicul sunt disponibile în Premium.');
       const { vehicleId, amountBani } = z.object({ vehicleId: uuid, amountBani: z.number().int().min(1).max(100000000).nullable() }).parse(await body(req));
@@ -538,6 +592,30 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
         .returning({ id: s.notifications.id });
       if (!updated.length) throw new svc.AppError(404, 'Notificare inexistentă.');
       return json({ ok: true });
+    }
+
+    if (route === 'reports/monthly-review' && method === 'GET') {
+      if (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 !== '1') throw new svc.AppError(404, 'Raport indisponibil.');
+      if (!await svc.premium(uid)) throw new svc.AppError(403, 'Premium necesar.');
+      await rate(uid, 'monthly-review-pdf', 15);
+      const params = new URL(req.url).searchParams;
+      const language = z.enum(['ro','en']).optional().parse(params.get('language') ?? undefined)
+        ?? languageCookie(req.headers.get('cookie')) ?? await userLanguage(uid);
+      const options = await monthlyReviewCurrency(uid,language,z.enum(['RON','EUR']).optional().parse(params.get('currency') ?? undefined));
+      const now = new Date();
+      const timezone = (await svc.profile(uid)).timezone;
+      const month = previousReportMonth(now, timezone);
+      const report = await monthlyVehicleReport(uid, month, language, now, options);
+      if (!report) throw new svc.AppError(404, 'Nu sunt date pentru raportul lunii trecute.');
+      if(process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1' && params.get('format')==='json') return json({month,report});
+      const pdf = await monthlyReviewPdf(report, month, localDate(now, timezone), language);
+      return new Response(pdf, { headers:{
+        'Content-Type':'application/pdf',
+        'Content-Disposition': (params.get('view') === '1' ? 'inline' : 'attachment') + '; filename="autocare-' +
+          (language === 'en' ? 'monthly-review-' : 'raport-lunar-') + month + '.pdf"',
+        'Cache-Control':'private, no-store',
+        'X-Content-Type-Options':'nosniff',
+      }});
     }
 
     if (route==='reports/distances' && method==='GET') {

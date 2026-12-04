@@ -5,6 +5,7 @@ import {EmptyState} from './empty-state';
 import {requestConfirmation} from '@/components/premium-dialogs';
 
 import {FilterSelect} from '../filter-select';
+import {DocumentPreview} from '../document-preview';
 import {ActionMenu} from '../action-menu';
 import {PremiumDateInput} from '@/components/premium-date-input';
 
@@ -24,8 +25,12 @@ type DashboardData = Awaited<ReturnType<typeof dashboard>>;
 type Vehicle = Awaited<ReturnType<typeof dashboard>>['vehicles'][number];
 type Turn = AiTurn;
 type Mode = 'chat' | 'analysis' | 'monthly' | 'annual' | 'finance' | 'maintenance';
-const categories = ['RCA', 'ITP', 'Rovinietă', 'CASCO', 'Talon', 'Alt document'];
-type Scan = { category: string; number: string; date: string; expiresAt: string; amountRon: string };
+import {standardScanCategories,premiumScanCategories} from '@/lib/scan-fields';
+const localScan = process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232 === '1';
+const categories = localScan ? premiumScanCategories : standardScanCategories;
+const scanNames: Record<string,string> = {'Bon combustibil':'Fuel receipt','Factură service':'Service invoice','Evidență kilometraj':'Odometer photo','Rovinietă':'Road vignette','Talon':'Registration certificate',
+  'Alt document':'Other document','CIV':'Vehicle identity card (CIV)','Bon fiscal':'Fiscal receipt','Factură':'Invoice'};
+type Scan = { file: File; vehicleId: string; category: string; number: string; date: string; expiresAt: string; amountRon: string; liters?:string; odometer?:string; proof?:string };
 async function request(path: string, init?: RequestInit) {
   const response = await fetch('/api/v1/' + path, { cache: 'no-store', ...init });
   const data = await response.json().catch(() => ({}));
@@ -33,6 +38,7 @@ async function request(path: string, init?: RequestInit) {
   return data;
 }
 function requestErrorEnglish(message: string) {
+  if (/deja în dosarul/.test(message)) return 'This file is already saved in the vehicle folder.';
   if (/limit|429/i.test(message)) return 'The request limit has been reached. Please try again later.';
   if (/Premium/i.test(message)) return 'An active Premium subscription is required.';
   if (/configurat|API|Gemini|furnizor/i.test(message)) return 'The AI service is temporarily unavailable. Please try again later.';
@@ -83,6 +89,10 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
   const historyClose = useRef<HTMLButtonElement>(null);
   const drawerOpen = historyOpen && !desktopHistory;
   const [toolsOpen, setToolsOpen] = useState(false);
+  useEffect(() => {
+    if (localScan && new URLSearchParams(location.search).get('scan') === '1') setToolsOpen(true);
+  }, []);
+
   const [activeConversation, setActiveConversation] = useState<string | null>(null);
   const [titles,setTitles]=useState<Record<string,string>>({});
   const [rename, setRename] = useState<{ id: string; title: string } | null>(null);
@@ -149,6 +159,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
     return () => window.removeEventListener('keydown', close);
   }, [drawerOpen, historyOpen, toolsOpen]);
   const [scan, setScan] = useState<Scan | null>(null);
+  const [scanPreview,setScanPreview] = useState(false);
   const action = useRef<AbortController | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(()=>{const field=input.current;if(!field)return;field.style.setProperty('height','auto','important');field.style.setProperty('height',Math.min(120,field.scrollHeight)+'px','important');field.style.setProperty('overflow-y',field.scrollHeight>120?'auto':'hidden','important');},[question]);
@@ -346,30 +357,57 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
   }
 
   function extract(file: File) {
-    if (!available || preview || action.current) return;
+    if ((!available && !localScan) || preview || action.current) return;
     if (!['application/pdf', 'image/png', 'image/jpeg'].includes(file.type)) { setError(t('Alege un PDF, JPEG sau PNG.', 'Choose a PDF, JPEG or PNG.')); return; }
     if (file.size > 2097152) { setError(t('Maximum 2 MB per fișier.', 'Maximum 2 MB per file.')); return; }
+    const draft:Scan={file,vehicleId,category:'Alt document',number:'',date:'',expiresAt:'',amountRon:''};
+    if (localScan) {setScan(draft);setToolsOpen(true);}
     void run(async signal => {
       const form = new FormData();
       form.set('file', file);
       form.set('vehicleId', vehicleId);
       const data = await request('auto-assistant/scan', { method: 'POST', body: form, signal });
       setToolsOpen(true);
-      setScan({ category: data.category, number: data.number ?? '', date: data.date ?? '', expiresAt: data.expiresAt ?? '', amountRon: data.amountRon == null ? '' : String(data.amountRon) });
+      setScan({ file, vehicleId, category: data.category, number: data.number ?? '', date: data.date ?? '', expiresAt: data.expiresAt ?? '', amountRon: data.amountRon == null ? '' : String(data.amountRon), liters:data.liters == null ? '' : String(data.liters), odometer:data.odometer == null ? '' : String(data.odometer), proof:data.proof });
     });
   }
 
   function saveScan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!scan) return;
+    if (!scan || scan.vehicleId !== vehicleId) return;
     void run(async signal => {
-      await request('records', { ...json('POST', {
+      const record = {
         kind: 'document', vehicleId, category: scan.category, title: scan.category, number: scan.number || null,
         date: scan.date || null, expiresAt: scan.expiresAt || null, amountKnown: scan.amountRon !== '',
         amountBani: scan.amountRon === '' ? 0 : Math.round(Number(scan.amountRon) * 100),
-      }), signal });
+      };
+      if (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1') {
+        const form = new FormData();
+        form.set('record', JSON.stringify(record));
+        form.set('file', scan.file);
+        if (localScan && scan.category === 'Bon combustibil') {
+          form.set('kind','fuel');
+          form.set('liters',scan.liters ?? '');
+          form.set('odometer',scan.odometer ?? '');
+        }
+        if (localScan && scan.category === 'Factură service') form.set('kind','service');
+        if (localScan && scan.category === 'Evidență kilometraj') {
+          form.set('kind','odometer');
+          form.set('odometer',scan.odometer ?? '');
+        }
+        if(scan.proof) form.set('proof',scan.proof);
+        await request('auto-assistant/scan/confirm', {method:'POST',body:form,signal});
+      } else {
+        await request('records', {...json('POST', record),signal});
+      }
       setScan(null);
-      setNotice(t('Documentul a fost salvat în dosarul mașinii.', 'The document was saved to your vehicle folder.'));
+      setNotice(scan.category==='Bon combustibil'
+        ? t('Alimentarea și bonul au fost salvate.', 'The fuel entry and receipt were saved.')
+        : scan.category==='Factură service'
+          ? t('Intervenția și factura au fost salvate.', 'The service entry and invoice were saved.')
+          : scan.category==='Evidență kilometraj'
+          ? t('Kilometrajul și fotografia au fost salvate.', 'The odometer reading and photo were saved.')
+          : t('Documentul a fost salvat în dosarul mașinii.', 'The document was saved to your vehicle folder.'));
       await onSaved();
     });
   }
@@ -456,8 +494,8 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
           {error && <p className="ac-ai-inline-error" role="alert">{error}</p>}
           <form className="ac-ai-composer" onSubmit={event => { event.preventDefault(); submitQuestion(); }}>
             <div className="ac-ai-composer-actions">
-            <input ref={fileInput} type="file" className="ac-ai-file-input" accept="application/pdf,image/png,image/jpeg" aria-label={t('Scanează un document', 'Scan a document')} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) extract(file); }}/>
-            <button className="ac-ai-attach" type="button" title={t('Scanează PDF sau imagine · maximum 2 MB', 'Scan PDF or image · maximum 2 MB')} aria-label={t('Scanează un document sau o imagine', 'Scan a document or image')} disabled={preview || pending || !available} onClick={() => fileInput.current?.click()}><Plus size={20}/></button>
+            <input ref={fileInput} type="file" className="ac-ai-file-input" accept="application/pdf,image/png,image/jpeg" aria-label={t('Scanează un document', 'Scan a document')} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) {setScanPreview(false);extract(file);} }}/>
+            <button className="ac-ai-attach" type="button" title={t('Scanează PDF sau imagine · maximum 2 MB', 'Scan PDF or image · maximum 2 MB')} aria-label={t('Scanează un document sau o imagine', 'Scan a document or image')} disabled={preview || pending || (!available && !localScan)} onClick={() => fileInput.current?.click()}><Plus size={20}/></button>
             </div>
             <textarea ref={input} aria-label={t('Întrebarea ta', 'Your question')} placeholder={t('Întreabă AutoCare…', 'Ask AutoCare…')} rows={1} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); submitQuestion(); } }} minLength={1} maxLength={600} value={question} onChange={event => setQuestion(event.target.value)} required disabled={preview || pending || !available}/>
             {pending&&pendingQuestion?<button className="ac-ai-send" type="button" aria-label={t('Oprește generarea','Stop generating')} onClick={()=>{action.current?.abort();setNotice(t('Generarea a fost oprită. Poți reîncerca.','Generation stopped. You can retry.'));}}><Square size={19}/></button>:<button className="ac-ai-send" type="submit"  aria-label={t('Trimite mesajul', 'Send message')} disabled={preview || pending || loading || !available || !question.trim()}><ArrowUp size={21}/></button>}
@@ -546,21 +584,38 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
           <a href="/cont?tab=Plan+%C3%AEntre%C8%9Binere&drive=points" className="button"><MapPin size={17} /> {t("Hartă și navigație","Map and navigation")}</a>
         </section>
         <section className="card"><h3><FileScan size={18} /> {t('Scanează un document', 'Scan a document')}</h3>
-          <p>{t('PDF, JPEG sau PNG, maximum 2 MB. Fișierul ales este trimis furnizorului AI pentru extragere.', 'PDF, JPEG or PNG, maximum 2 MB. The selected file is sent to the AI provider for extraction.')}</p>
-          <input type="file" aria-label={t('Alege documentul pentru scanare', 'Select a document to scan')} accept="application/pdf,image/png,image/jpeg" disabled={!available || pending} onChange={event => {
-            const file = event.target.files?.[0]; event.target.value = ''; if (file) extract(file);
+          <p>{localScan ? t('Acte, bonuri și facturi în format PDF, JPEG sau PNG, până la 2 MB. Extragerea rulează în AutoCare.', 'Documents, receipts and invoices in PDF, JPEG or PNG, up to 2 MB. Extraction runs in AutoCare.') : t('PDF, JPEG sau PNG, maximum 2 MB. Fișierul ales este trimis furnizorului AI pentru extragere.', 'PDF, JPEG or PNG, maximum 2 MB. The selected file is sent to the AI provider for extraction.')}</p>
+          <input type="file" aria-label={t('Alege documentul pentru scanare', 'Select a document to scan')} accept="application/pdf,image/png,image/jpeg" disabled={(!available && !localScan) || pending} onChange={event => {
+            const file = event.target.files?.[0]; event.target.value = ''; if (file) {setScanPreview(false);extract(file);}
           }} />
-          {scan && <form className="ac-ai-scan" onSubmit={saveScan}>
+          {process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1' && <label>
+            {t('Fotografiază actul','Photograph the document')}
+            <input type="file" accept="image/jpeg,image/png" capture="environment" disabled={(!available && !localScan) || pending || preview} onChange={event=>{
+              const file=event.target.files?.[0];event.target.value='';if(file){setScanPreview(false);extract(file);}
+            }}/>
+          </label>}
+          {scan && scan.vehicleId === vehicleId && <form className="ac-ai-scan" onSubmit={saveScan}>
             <p>{t('Verifică și corectează rezultatele înainte de salvare.', 'Review and correct the extracted fields before saving.')}</p>
-            <label>{t('Tip document', 'Document type')}<FilterSelect value={scan.category} onChange={e => setScan({ ...scan, category: e.target.value })}>{categories.map(category => <option key={category} value={category}>{en && category === 'Rovinietă' ? 'Road vignette' : en && category === 'Talon' ? 'Registration certificate' : en && category === 'Alt document' ? 'Other document' : category}</option>)}</FilterSelect></label>
+            {process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1' && <div>
+              <small data-user-content>{scan.file.name}</small>
+              <button type="button" onClick={()=>setScanPreview(true)}>{t('Vezi originalul','Preview the original')}</button>
+            </div>}
+            <fieldset disabled={localScan && pending} style={{display:'contents'}}>
+            <label>{t('Tip document', 'Document type')}<FilterSelect value={scan.category} onChange={e => setScan({ ...scan, category: e.target.value })}>{categories.map(category => <option key={category} value={category}>{en ? scanNames[category] ?? category : category}</option>)}</FilterSelect></label>
             <label>{t('Număr document', 'Document number')}<input maxLength={120} value={scan.number} onChange={e => setScan({ ...scan, number: e.target.value })} /></label>
-            <label>{t('Emitere', 'Issue date')}<PremiumDateInput type="date" value={scan.date} onChange={e => setScan({ ...scan, date: e.target.value })} /></label>
+            <label>{t('Data','Date')}<PremiumDateInput required={['Bon combustibil','Factură service'].includes(scan.category)} type="date" value={scan.date} onChange={e => setScan({ ...scan, date: e.target.value })} /></label>
             <label>{t('Expirare', 'Expiry date')}<PremiumDateInput type="date" min={scan.date || undefined} required={scan.category === 'RCA'} value={scan.expiresAt} onChange={e => setScan({ ...scan, expiresAt: e.target.value })} /></label>
-            <label>{t('Cost în RON', 'Cost in RON')}<input type="number" min="0" max="1000000" step=".01" value={scan.amountRon} onChange={e => setScan({ ...scan, amountRon: e.target.value })} /></label>
+            <label>{t('Cost în RON', 'Cost in RON')}<input required={['Bon combustibil','Factură service'].includes(scan.category)} type="number" min="0" max="1000000" step=".01" value={scan.amountRon} onChange={e => setScan({ ...scan, amountRon: e.target.value })} /></label>
+            {scan.category==='Bon combustibil' && <label>{t('Litri','Litres')}<input type="number" required min="0.001" max="2500" step=".001" value={scan.liters??''} onChange={e=>setScan({...scan,liters:e.target.value})}/></label>}
+            {['Bon combustibil','Evidență kilometraj'].includes(scan.category) && <label>{t('Kilometraj','Odometer')}<input type="number" required={scan.category==='Evidență kilometraj'} min="0" max="9999999" step="1" value={scan.odometer??''} onChange={e=>setScan({...scan,odometer:e.target.value})}/></label>}
+            </fieldset>
             <button className="primary" disabled={pending}>{t('Confirmă și salvează', 'Confirm and save')}</button>
             <button type="button" disabled={pending} onClick={() => setScan(null)}>{t('Renunță', 'Cancel')}</button>
           </form>}
         </section>
+        {scanPreview && scan && scan.vehicleId===vehicleId && <DocumentPreview
+          source={{file:scan.file,name:scan.file.name,mime:scan.file.type,kind:'original'}}
+          onClose={()=>setScanPreview(false)}/>}
         <div aria-live="polite" className="ac-ai-feedback">{pending && <p>{t('Se procesează…', 'Processing…')}</p>}{notice && <p>{notice}</p>}{error && <p role="alert">{error}</p>}</div>
       </aside>}
     </div>
