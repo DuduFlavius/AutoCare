@@ -92,3 +92,22 @@ export function Signature28Workspace(props:WorkspaceProps) {
     <ModulePanel {...props} key={props.accountId+':'+selected+':'+(car?.id ?? '')} current={data.premium?selected:'business'} car={car}/>
   </section>;
 }
+
+function ReleaseTyrePanel({data,accountId,language,t,onRecord,vehicleId}:
+  Pick<WorkspaceProps,'data'|'accountId'|'language'|'t'|'onRecord'> & {vehicleId:string}) {
+  const ledger = useSignatureLedger(accountId,vehicleId);
+  return <TyreMeasurements ledger={ledger} t={t}
+    history={<TireManagerQa data={data} onRecord={onRecord} language={language} vehicleId={vehicleId}/>}/>;
+}
+
+export function ReleaseTyreWorkspace({data,accountId,language,t,onRecord}: Pick<WorkspaceProps,'data'|'accountId'|'language'|'t'|'onRecord'>) {
+  const [vehicleId,setVehicleId] = useState(data.primaryVehicleId ?? '');
+  const active = data.vehicles.filter(car => !car.archived);
+  const car = active.find(vehicle => vehicle.id === vehicleId) ?? active[0];
+  return <section className="card stack ac-advanced" id="signature30-tyre" data-workspace-ui>
+    <h2>Tire Manager</h2>
+    <CarSelect cars={active} value={car?.id ?? ''} change={setVehicleId} t={t}/>
+    {car ? <ReleaseTyrePanel key={car.id} data={data} accountId={accountId} language={language} t={t} onRecord={onRecord} vehicleId={car.id}/>
+      : <p>{t('Adaugă un vehicul activ pentru a înregistra măsurători.','Add an active vehicle to record measurements.')}</p>}
+  </section>;
+}

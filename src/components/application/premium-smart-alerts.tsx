@@ -2,7 +2,7 @@
 
 import {useEffect,useState} from 'react';
 import {BellRing} from 'lucide-react';
-import {signature27Qa} from '@/lib/premium-release-flags';
+import {signature27Qa, signature30Enabled} from '@/lib/premium-release-flags';
 import type {premiumSmartAlerts} from '@/lib/premium-smart-alerts';
 
 type Result = Awaited<ReturnType<typeof premiumSmartAlerts>>;
@@ -87,8 +87,10 @@ export function PremiumSmartAlerts({accountId,en,money}:{
           ['budgets',t('Buget lunar atins','Monthly budget reached')],
           ...(signature27Qa() ? [
             ['recall',t('Campanii de rechemare confirmate','Confirmed recalls')],
-            ['tread',t('Profil măsurat la cel mult 3 mm','Measured tread at or below 3 mm')],
             ['battery',t('Tensiune neobișnuită a bateriei','Unusual battery voltage')],
+          ] as const : []),
+          ...(signature27Qa() || signature30Enabled('tyre') ? [
+            ['tread',t('Profil măsurat la cel mult 3 mm','Measured tread at or below 3 mm')],
           ] as const : []),
         ] as const).map(([key,label])=><label key={key} className="check"><input type="checkbox" checked={draft[key]??true} onChange={event=>setDraft({...draft,[key]:event.target.checked})}/>{label}</label>)}
         {draft.seasonal&&<>

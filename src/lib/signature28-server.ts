@@ -62,8 +62,9 @@ export async function addVehicleEntry(uid: string, vehicleId: string, entry: Sig
   return {id};
 }
 
-export async function deleteVehicleEntry(uid:string, id:string) {
-  const rows = await db().delete(settings).where(eq(settings.key,rowKey(uid,id))).returning({key:settings.key});
+export async function deleteVehicleEntry(uid:string, id:string, kind?:SignatureEntry['kind']) {
+  const rows = await db().delete(settings).where(and(eq(settings.key,rowKey(uid,id)),
+    kind ? sql`${settings.value}->>'kind' = ${kind}` : undefined)).returning({key:settings.key});
   if (!rows.length) throw new AppError(404,'ENTRY_UNAVAILABLE');
 }
 

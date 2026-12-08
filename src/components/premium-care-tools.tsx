@@ -21,18 +21,20 @@ export default function PremiumCareTools({
   money,
   preview,
   onRecord,
+  initialVehicleId,
 }: {
   data: Data;
   language: 'ro' | 'en';
   money: (bani: number) => string;
   preview: boolean;
+  initialVehicleId?:string;
   onRecord?: (record: Data['records'][number]) => void;
 }) {
   const shareFields = passportExtended();
   const passport = passportEnabled();
   const en = language === 'en',
     cars = data.vehicles.filter((v) => !v.archived),
-    [vehicle, setVehicle] = useState(cars[0]?.id || ''),
+    [vehicle, setVehicle] = useState(cars.find(car => car.id === initialVehicleId)?.id ?? cars[0]?.id ?? ''),
     [ids, setIds] = useState<string[]>([]),
     [days, setDays] = useState(1),
     [files, setFiles] = useState(false),

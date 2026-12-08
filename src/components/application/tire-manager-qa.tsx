@@ -15,7 +15,7 @@ export function TireManagerQa({data,language,onRecord,vehicleId}:{vehicleId?:str
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:data.profile?.timezone??'Europe/Bucharest'}).format(new Date());
   const history=vehicle?tireMaintenanceHistory(data.records,vehicle.id,today):[];
   return <section className="card stack" aria-labelledby="tire-manager-qa" data-workspace-ui>
-    <h3 id="tire-manager-qa"><CircleDot size={18} aria-hidden="true"/> Tire Manager · QA</h3>
+    <h3 id="tire-manager-qa"><CircleDot size={18} aria-hidden="true"/> {t('Istoricul anvelopelor','Tyre history')}</h3>
     {vehicle ? <>
       {!vehicleId && <label>{t('Vehicul','Vehicle')}<select value={vehicle.id} onChange={event=>setSelected(event.target.value)}>
         {cars.map(car=><option key={car.id} value={car.id}>{car.brand} {car.model}</option>)}

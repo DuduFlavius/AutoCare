@@ -74,7 +74,7 @@ export function SmartParkingQa({accountId,language}:{accountId:string; language:
     copy:t('Copierea nu este disponibilă. Selectează coordonatele afișate.','Copying is unavailable. Select the displayed coordinates.'),
   };
   return <section className="card stack" aria-labelledby="smart-parking-qa" data-workspace-ui>
-    <h3 id="smart-parking-qa"><MapPin size={18} aria-hidden="true"/> Smart Parking QA</h3>
+    <h3 id="smart-parking-qa"><MapPin size={18} aria-hidden="true"/> Smart Parking</h3>
     <p>{t('Locul salvat este disponibil pe acest dispozitiv timp de 7 zile.','Your saved spot is available on this device for 7 days.')}</p>
     {spot && <p><strong>{coordinates}</strong> · {t('Precizie','Accuracy')} ±{Math.ceil(spot.accuracy)} m
       {' · '}<time dateTime={new Date(spot.savedAt).toISOString()}>{new Date(spot.savedAt).toLocaleString(language === 'en' ? 'en-GB' : 'ro-RO')}</time>

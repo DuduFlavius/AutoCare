@@ -1,8 +1,10 @@
 'use client';
 
-import {Signature28Workspace} from './application/signature28-workspace';
+import {useState} from 'react';
+import {BusinessWorkspace} from './application/signature28-business';
+import {ReleaseTyreWorkspace, Signature28Workspace} from './application/signature28-workspace';
 
-import { premiumWebRelease, signature232, signature27Qa } from '@/lib/premium-release-flags';
+import { premiumWebRelease, signature232, signature27Qa, signature30Enabled, passportEnabled } from '@/lib/premium-release-flags';
 import {useBillingCurrency} from './use-billing-currency';
 import PublicPlanPrice from './public-plan-price';
 import PremiumSales from './premium-sales';
@@ -255,13 +257,15 @@ export default function Membership({
   onRecord,
   onAskVehicle,
   preview = false,
+  smartDriveAvailable = false,
 }: {
   language?: 'ro' | 'en';
   currency: 'RON' | 'EUR';
   money: (bani: number) => string;
   data: Data;
   preview?: boolean;
-  navigate: (tab: string) => void;
+  smartDriveAvailable?:boolean;
+  navigate: (tab: string) => boolean|void|Promise<boolean|void>;
   onAskVehicle: (vehicleId:string,question:string) => void;
   onRecord: (record: Data['records'][number]) => void;
   busy: boolean;
@@ -277,6 +281,16 @@ export default function Membership({
   }>;
 }) {
   const locale = useApplicationLocale();
+  const [passportVehicle, setPassportVehicle] = useState<{id:string; request:number}>();
+  const legacyQa = !preview && signature27Qa();
+  const accountId = data.profile?.userId;
+  const enabled = (module: Parameters<typeof signature30Enabled>[0]) => !preview && (legacyQa || signature30Enabled(module));
+  const driverTools = legacyQa || enabled('family') || enabled('business') ||
+    (data.premium && (enabled('travel') || enabled('parking') || enabled('tyre') || enabled('accident')));
+  function openIncidentPassport(vehicleId:string) {
+    setPassportVehicle(previous => ({id:vehicleId,request:(previous?.request ?? 0)+1}));
+    document.getElementById('premium-mechanic-folder')?.scrollIntoView();
+  }
   const t = (ro: string, en: string) => language === 'en' ? en : ro;
   const accessUntil=Math.max(new Date(data.premiumAccess.paidUntil||0).getTime(),...data.premiumAccess.manual.map(g=>g.expiresAt?new Date(g.expiresAt).getTime():0));
   return (
@@ -338,10 +352,10 @@ export default function Membership({
           </button>
         )}
       </section>
-      {data.premium && (premiumWebRelease() || signature232()) ? (!signature27Qa() || preview) && <PremiumIntelligenceHub language={language} navigate={navigate}/> : (
+      {data.premium && (premiumWebRelease() || signature232()) ? !legacyQa && <PremiumIntelligenceHub language={language} navigate={navigate} preview={preview}/> : (
       data.premium && <nav aria-label={language==='en'?'Premium shortcuts':'Acces rapid Premium'} data-workspace-ui className="card" style={{display:'flex',gap:12,flexWrap:'wrap',padding:16}}><a className="button" href="#premium-budgets">{language==='en'?'Maintenance budgets':'Bugetele lucrărilor'}</a><a className="button" href="#premium-mechanic-folder">{language==='en'?'Mechanic folder':'Dosar pentru mecanic'}</a><a className="button" href="#premium-reports">{language==='en'?'PDF and CSV reports':'Rapoarte PDF și CSV'}</a></nav>
       )}
-      {!preview && signature27Qa() && data.profile?.userId && <Signature28Workspace data={data}
+      {legacyQa && data.profile?.userId && <Signature28Workspace data={data}
         key={data.profile.userId} accountId={data.profile.userId} language={language ?? 'ro'} t={t} money={money}
         navigate={navigate} onRecord={onRecord} onAskVehicle={onAskVehicle}/>}
       {data.premium ? (
@@ -350,16 +364,19 @@ export default function Membership({
         <PremiumSales language={language} attachmentLimit={data.planLimits.attachments} onChoosePlan={() => navigate('Abonament')} />
       )}
       <PremiumWorkspace data={data} language={language} navigate={navigate} onRecord={onRecord} />
-      {data.premium && <PremiumCareTools money={money} data={data} language={language} preview={preview} onRecord={onRecord}/> }
+      {data.premium && <PremiumCareTools key={accountId + '/' + (passportVehicle?.request ?? 0)} initialVehicleId={passportVehicle?.id} money={money} data={data} language={language} preview={preview} onRecord={onRecord}/> }
       {data.premium && <div id="premium-reports" style={{scrollMarginTop:90}}><PremiumDownloads data={data} language={language} currency={currency} preview={preview} navigate={navigate} /></div>}
-      {!preview && signature27Qa() && data.profile?.userId && <div className="ac-driver-grid" key={data.profile.userId}>
-        <FamilyTool data={data} accountId={data.profile.userId} t={t}/>
+      {accountId && driverTools && <div className="ac-driver-grid" key={accountId}>
+        {enabled('family') && <FamilyTool data={data} accountId={accountId} t={t}/>}
         {data.premium && <>
-          <MechanicTool data={data} t={t} navigate={navigate} onAskVehicle={onAskVehicle}/>
-          <TravelTool key={data.profile.userId} data={data} accountId={data.profile.userId} t={t} money={money} navigate={navigate}/>
-          <SmartParkingQa accountId={data.profile.userId} language={language ?? 'ro'}/>
-          <IncidentTools data={data} accountId={data.profile.userId} t={t}/>
+          {legacyQa && <MechanicTool data={data} t={t} navigate={navigate} onAskVehicle={onAskVehicle}/>}
+          {enabled('travel') && <TravelTool data={data} accountId={accountId} t={t} money={money} navigate={navigate} smartDriveAvailable={smartDriveAvailable}/>}
+          {enabled('parking') && <SmartParkingQa accountId={accountId} language={language}/>}
+          {!legacyQa && enabled('tyre') && <ReleaseTyreWorkspace data={data} accountId={accountId} t={t} language={language} onRecord={onRecord}/>}
+          {enabled('accident') && <IncidentTools data={data} accountId={accountId} t={t} cloudEnabled={enabled('cloud')}
+            onPassport={passportEnabled() ? openIncidentPassport : undefined}/>}
         </>}
+        {!legacyQa && enabled('business') && <BusinessWorkspace data={data} accountId={accountId} t={t} money={money}/>}
       </div>}
       <section className="card" id="premium-plans" data-workspace-ui><h3>{language==='en'?'Subscription and renewal':'Abonament și prelungire'}</h3><p>{language==='en'?'Manage your paid period, plans and invoices on the dedicated subscription page.':'Gestionează perioada achitată, planurile și facturile pe pagina separată de abonament.'}</p><button type="button" onClick={()=>navigate('Abonament')}>{language==='en'?'Open subscription':'Deschide abonamentul'}</button></section>
     </div>

@@ -5,7 +5,7 @@ import {publishedFuelPrices} from '@/lib/fuel-price-source';
 import {encryptedVaultSchema, vaultKey} from '@/lib/signature27-vault';
 import * as family from '@/lib/signature27-family';
 import {scanFileLimit} from '@/lib/scan-fields';
-import { premiumWebRelease, scanEnabled, scanConfirmationEnabled, localScanEnabled, smartAlertsEnabled, monthlyReviewEnabled, monthlyReviewExtended, signature232, moneyEnabled, moneyExtended, signature27Qa } from '@/lib/premium-release-flags';
+import { premiumWebRelease, scanEnabled, scanConfirmationEnabled, localScanEnabled, smartAlertsEnabled, monthlyReviewEnabled, monthlyReviewExtended, signature30ServerEnabled, signature232, moneyEnabled, moneyExtended, signature27Qa } from '@/lib/premium-release-flags';
 import {premiumSmartAlerts, smartAlertPreferencesSchema, updatePremiumSmartAlerts} from '@/lib/premium-smart-alerts';
 import {supportAppDestination} from '@/lib/app-links';
 import {automationSettings,saveAutomationSettings} from '@/lib/mail-lifecycle';
@@ -196,8 +196,10 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       await rate(uid, background ? 'support-background' : 'support-write', background ? 160 : 40);
     } else await rate(uid);
     if (path[0] === 'signature28') {
-      if (process.env.VERCEL_ENV !== 'preview' || !signature27Qa()) return json({error:'NOT_FOUND'},404);
+      const legacyQa = process.env.VERCEL_ENV === 'preview' && signature27Qa();
+      const tyreEnabled = signature30ServerEnabled('tyre');
       if (path[1] === 'business') {
+        if (!signature30ServerEnabled('business')) return json({error:'NOT_FOUND'},404);
         if (path.length === 2 && method === 'GET') return json(await business.listFleets(uid));
         if (path.length === 3 && method === 'GET') return json(await business.fleetReport(uid,uuid.parse(path[2])));
         if (path.length === 4 && path[3] === 'csv' && method === 'GET') {
@@ -217,6 +219,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
         }
         return json({error:'NOT_FOUND'},404);
       }
+      if (!legacyQa && !(tyreEnabled && path[1] === 'entries')) return json({error:'NOT_FOUND'},404);
       if (!await svc.premium(uid)) return json({error:'PREMIUM_REQUIRED'},403);
       if (route === 'signature28/fuel' && method === 'POST') {
         await rate(uid,'signature28-fuel',12);
@@ -226,14 +229,16 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       }
       if (route === 'signature28/entries' && method === 'GET') {
         const id = uuid.parse(new URL(req.url).searchParams.get('vehicle'));
-        return json(await advanced.vehicleLedger(uid,id));
+        const entries = await advanced.vehicleLedger(uid,id);
+        return json(legacyQa ? entries : entries.filter(row => row.kind === 'tyre'));
       }
       if (route === 'signature28/entries' && method === 'POST') {
         const data = z.object({vehicleId:uuid,id:z.uuid(),entry:signatureEntry}).strict().parse(await body(req));
+        if (!legacyQa && data.entry.kind !== 'tyre') return json({error:'NOT_FOUND'},404);
         return json(await advanced.addVehicleEntry(uid,data.vehicleId,data.entry,data.id),201);
       }
       if (path[1] === 'entries' && path.length === 3 && method === 'DELETE') {
-        await advanced.deleteVehicleEntry(uid,uuid.parse(path[2]));
+        await advanced.deleteVehicleEntry(uid,uuid.parse(path[2]),legacyQa ? undefined : 'tyre');
         return json({ok:true});
       }
       if (path[1] === 'us-recalls' && path.length === 3 && method === 'GET') {
@@ -243,7 +248,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       return json({error:'NOT_FOUND'},404);
     }
     if (route === 'signature27/vault') {
-      if (process.env.VERCEL_ENV !== 'preview' || !signature27Qa())
+      if (!signature30ServerEnabled('cloud'))
         return json({error: 'NOT_FOUND'}, 404);
       const key = vaultKey(uid);
       if (method === 'GET') {
@@ -265,7 +270,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       return json({error: 'NOT_FOUND'}, 404);
     }
     if (path[0] === 'signature27' && path[1] === 'family') {
-      if (process.env.VERCEL_ENV !== 'preview' || !signature27Qa())
+      if (!signature30ServerEnabled('family'))
         return json({error: 'NOT_FOUND'}, 404);
       if (path.length === 2 && method === 'GET') return json(await family.listFamilyGrants(uid));
       if (path.length === 2 && method === 'POST') {

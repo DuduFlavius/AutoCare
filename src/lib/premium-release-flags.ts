@@ -34,3 +34,23 @@ export const monthlyReviewMailAllowed = () =>
 
 export const signature27Qa = () =>
   signature232() && process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_27_QA === '1';
+
+export type Signature30Module = 'family' | 'travel' | 'parking' | 'tyre' | 'business' | 'accident' | 'cloud';
+
+export function signature30Enabled(module: Signature30Module) {
+  if (!premiumWebRelease()) return false;
+  const flags = {
+    family: process.env.NEXT_PUBLIC_AUTOCARE_FAMILY,
+    travel: process.env.NEXT_PUBLIC_AUTOCARE_TRAVEL,
+    parking: process.env.NEXT_PUBLIC_AUTOCARE_SMART_PARKING,
+    tyre: process.env.NEXT_PUBLIC_AUTOCARE_TIRE_MANAGER,
+    business: process.env.NEXT_PUBLIC_AUTOCARE_BUSINESS,
+    accident: process.env.NEXT_PUBLIC_AUTOCARE_ACCIDENT_ASSIST,
+    cloud: process.env.NEXT_PUBLIC_AUTOCARE_CLOUD,
+  };
+  return flags[module] === '1' && (module !== 'cloud' || flags.accident === '1');
+}
+
+export function signature30ServerEnabled(module: Signature30Module) {
+  return signature30Enabled(module) || (process.env.VERCEL_ENV === 'preview' && signature27Qa());
+}

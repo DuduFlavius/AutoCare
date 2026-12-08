@@ -1,4 +1,4 @@
-import {signature27Qa} from './premium-release-flags';
+import {signature27Qa, signature30ServerEnabled} from './premium-release-flags';
 import {readSignatureLedger} from './signature28-server';
 import {batteryAnomaly,type StoredSignatureEntry} from './signature28';
 import {and, eq, inArray} from 'drizzle-orm';
@@ -133,7 +133,7 @@ async function currentAlerts(uid:string,today:string,storage:Pick<ReturnType<typ
   const [records,settings,advanced]=await Promise.all([
     storage.select().from(schema.records).where(eq(schema.records.userId,uid)),
     storage.select().from(schema.settings).where(inArray(schema.settings.key,keys)),
-    process.env.VERCEL_ENV==='preview' && signature27Qa() ? readSignatureLedger(uid,undefined,storage) : [],
+    signature30ServerEnabled('tyre') ? readSignatureLedger(uid,undefined,storage) : [],
   ]);
   const values=new Map(settings.map(row=>[row.key,row.value]));
   const parsed=savedSchema.safeParse(values.get(stateKey));
@@ -144,7 +144,8 @@ async function currentAlerts(uid:string,today:string,storage:Pick<ReturnType<typ
     const result=savingsSchema.safeParse(values.get(savingsKey(uid,car.id)));
     if(result.success)savings.set(car.id,result.data);
   }
-  return {saved,alerts:calculatePremiumSmartAlerts(cars,records,today,saved,savings,budget.success?budget.data:{},advanced)};
+  const ledger = process.env.VERCEL_ENV === 'preview' && signature27Qa() ? advanced : advanced.filter(row => row.kind === 'tyre');
+  return {saved,alerts:calculatePremiumSmartAlerts(cars,records,today,saved,savings,budget.success?budget.data:{},ledger)};
 }
 
 export async function premiumSmartAlerts(uid:string,today:string) {

@@ -17,7 +17,7 @@ function downloadFile(file: File) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-export function IncidentTools({data, accountId, t}: {data: SignatureData; accountId: string; t: Translate}) {
+export function IncidentTools({data, accountId, t, cloudEnabled = true, onPassport}: {data: SignatureData; accountId: string; t: Translate; cloudEnabled?:boolean; onPassport?:(vehicleId:string)=>void}) {
   const key = 'autocare:qa-incident:' + accountId;
   const [incident, setIncident] = useState(blank);
   const [password, setPassword] = useState('');
@@ -25,6 +25,7 @@ export function IncidentTools({data, accountId, t}: {data: SignatureData; accoun
   const [status, setStatus] = useState('');
   const [localStatus, setLocalStatus] = useState('');
   const parsed = incidentSchema.safeParse(incident);
+  const ownActiveVehicle = data.vehicles.some(car => car.id === incident.vehicleId && !car.archived);
   const endpoint = 'signature27/vault';
 
   useEffect(() => {
@@ -83,7 +84,8 @@ export function IncidentTools({data, accountId, t}: {data: SignatureData; accoun
         const envelope = await signatureRequest<unknown>(accountId, endpoint);
         if (!envelope) {setStatus('empty'); return;}
         const draft = await decryptIncident(envelope, password, accountId);
-        setIncident(draft);
+        setIncident(data.vehicles.some(car => car.id === draft.vehicleId && !car.archived)
+          ? draft : {...draft,vehicleId:''});
         setLocalStatus('');
       }
       if (action === 'delete') await signatureRequest(accountId, endpoint, {method: 'DELETE'});
@@ -117,19 +119,22 @@ export function IncidentTools({data, accountId, t}: {data: SignatureData; accoun
       <div className="row">
         <button type="button" className="button primary" disabled={!parsed.success} onClick={save}>{t('Salvează pe dispozitiv', 'Save on this device')}</button>
         <button type="button" className="button" disabled={!parsed.success} onClick={share}>{t('Distribuie dosarul', 'Share incident file')}</button>
+        {onPassport && <button type="button" className="button" disabled={!ownActiveVehicle} onClick={() => onPassport(incident.vehicleId)}>
+          {t('Deschide pașaportul vehiculului','Open vehicle passport')}
+        </button>}
         <button type="button" className="button" onClick={() => {
           try {localStorage.removeItem(key); setIncident(blank()); setLocalStatus('');} catch {setLocalStatus('storage');}
         }}>{t('Șterge dosarul local', 'Delete local draft')}</button>
       </div>
       {localStatus && <p role="status">{localMessage[localStatus as keyof typeof localMessage]}</p>}
     </ToolPanel>
-    <ToolPanel id="signature27-cloud" icon={<LockKeyhole size={20}/>} title="AutoCare Cloud">
+    {cloudEnabled && <ToolPanel id="signature27-cloud" icon={<LockKeyhole size={20}/>} title="AutoCare Cloud">
       <p>{t('Dosarul Accident Assist, inclusiv pozele, se criptează în browser. Păstrează parola. Ai nevoie de ea pentru restaurare.', 'The Accident Assist file and its photos are encrypted in your browser. Keep the passphrase for recovery.')}</p>
       <label>{t('Parolă de criptare (minimum 12 caractere)', 'Encryption passphrase (at least 12 characters)')}
         <input type="password" autoComplete="new-password" value={password} maxLength={200} onChange={event => setPassword(event.target.value)}/>
       </label>
       <div className="row">
-        <button className="button primary" type="button" disabled={busy || password.length < 12 || !parsed.success} onClick={() => {
+        <button className="button primary" type="button" disabled={busy || password.length < 12 || !parsed.success || !ownActiveVehicle} onClick={() => {
           if (window.confirm(t('Înlocuiești copia online a dosarului?', 'Replace the online copy of the incident file?'))) void cloud('backup');
         }}>{t('Salvează copia criptată', 'Save encrypted copy')}</button>
         <button className="button" type="button" disabled={busy || password.length < 12} onClick={() => {
@@ -146,6 +151,6 @@ export function IncidentTools({data, accountId, t}: {data: SignatureData; accoun
         empty: t('Nu există o copie online.', 'No online copy exists.'),
         error: t('Operațiunea nu a reușit. Verifică parola și conexiunea.', 'The action failed. Check your passphrase and connection.'),
       })[status]}</p>}
-    </ToolPanel>
+    </ToolPanel>}
   </>;
 }

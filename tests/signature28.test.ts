@@ -173,3 +173,58 @@ test('Smart Alerts reflects the latest tread measurement and isolates accounts',
   assert.equal((await request(0,path+'entries','POST',{vehicleId,id:randomUUID(),entry:{...entry,depth:7.5,mileage:80011}})).status,201);
   assert.ok(!(await alerts(0)).some(row=>row.kind==='tread'));
 });
+
+test('Signature 30 limits rollout to individually enabled production modules', async () => {
+  const keys = ['VERCEL_ENV','NEXT_PUBLIC_AUTOCARE_PREMIUM_WEB_RELEASE',
+    'NEXT_PUBLIC_AUTOCARE_FAMILY','NEXT_PUBLIC_AUTOCARE_TIRE_MANAGER','NEXT_PUBLIC_AUTOCARE_BUSINESS',
+    'NEXT_PUBLIC_AUTOCARE_ACCIDENT_ASSIST','NEXT_PUBLIC_AUTOCARE_CLOUD','NEXT_PUBLIC_AUTOCARE_SMART_ALERTS'] as const;
+  const previous = keys.map(key => process.env[key]);
+  try {
+    const owner=accounts[0], guest=accounts[1];
+    const measurement={kind:'tyre',date:today,position:'front-right',depth:2.8,mileage:2500} satisfies SignatureEntry;
+    const diagnostic={kind:'obd', date:today, codes:['P0133'], voltage:null, rpm:null, coolant:null, source:'adapter-export'} satisfies SignatureEntry;
+    const oldMeasurement={vehicleId:owner.vehicle,id:randomUUID(),entry:measurement};
+    const oldDiagnostic={vehicleId:owner.vehicle,id:randomUUID(),entry:diagnostic};
+    assert.equal((await request(0,path+'entries','POST',oldMeasurement)).status,201);
+    assert.equal((await request(0,path+'entries','POST',oldDiagnostic)).status,201);
+    process.env.VERCEL_ENV='production';
+    process.env.NEXT_PUBLIC_AUTOCARE_PREMIUM_WEB_RELEASE='1';
+    process.env.NEXT_PUBLIC_AUTOCARE_SMART_ALERTS='1';
+    for (const key of keys.slice(2,-1)) delete process.env[key];
+
+    assert.equal((await request(0,path+'entries?vehicle='+owner.vehicle)).status,404);
+    assert.equal((await request(0,'signature27/family')).status,404);
+    assert.equal((await request(0,path+'business')).status,404);
+    assert.equal((await request(0,'signature27/vault')).status,404);
+    process.env.NEXT_PUBLIC_AUTOCARE_TIRE_MANAGER='1';
+    const list=await request(0,path+'entries?vehicle='+owner.vehicle);
+    assert.equal(list.status,200);
+    const entries=await list.json();
+    assert.ok(entries.some((row:{id:string})=>row.id === oldMeasurement.id));
+    assert.ok(entries.every((row:{kind:string})=>row.kind === 'tyre'));
+    assert.equal((await request(0,path+'entries','POST',oldDiagnostic)).status,404);
+    assert.equal((await request(0,path+'entries/'+oldDiagnostic.id,'DELETE')).status,404);
+    const alerts=await (await request(0,'notifications/premium')).json();
+    assert.ok(alerts.alerts.some((alert:{id:string})=>alert.id === 'tread:'+oldMeasurement.id));
+
+    process.env.NEXT_PUBLIC_AUTOCARE_CLOUD='1';
+    assert.equal((await request(0,'signature27/vault')).status,404);
+    process.env.NEXT_PUBLIC_AUTOCARE_ACCIDENT_ASSIST='1';
+    assert.equal((await request(0,'signature27/vault')).status,200);
+
+    process.env.NEXT_PUBLIC_AUTOCARE_FAMILY='1';
+    assert.equal((await request(0,'signature27/family','POST',{vehicleId:owner.vehicle,email:guest.email})).status,201);
+    const [invitation]=await (await request(1,'signature27/family')).json();
+    assert.equal(invitation.brand,null);
+    assert.equal((await request(1,'signature27/family/'+invitation.id,'POST')).status,200);
+    assert.equal((await (await request(1,'signature27/family')).json())[0].brand,'Dacia');
+    assert.equal((await request(0,'signature27/family/'+invitation.id,'DELETE')).status,200);
+    assert.deepEqual(await (await request(1,'signature27/family')).json(),[]);
+
+    process.env.NEXT_PUBLIC_AUTOCARE_BUSINESS='1';
+    assert.equal((await request(1,path+'business')).status,200);
+    assert.equal((await request(1,path+'business','POST',{name:'Free portfolio',vehicleIds:[guest.vehicle],drivers:[]})).status,403);
+  } finally {
+    keys.forEach((key,index)=>{const value=previous[index];if(value===undefined)delete process.env[key];else process.env[key]=value;});
+  }
+});

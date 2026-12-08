@@ -1,7 +1,7 @@
 'use client';
 
 import {FamilyGarage} from './application/signature27-tools';
-import { premiumWebRelease, smartAlertsEnabled, signature27Qa, predictEnabled, moneyEnabled } from '@/lib/premium-release-flags';
+import { premiumWebRelease, smartAlertsEnabled, signature27Qa, signature30Enabled, predictEnabled, moneyEnabled } from '@/lib/premium-release-flags';
 import MileageDashboard from './mileage-dashboard';
 import {EmptyState} from './application/empty-state';
 import {isFinancialEntry} from '@/lib/finance-overview';
@@ -1207,7 +1207,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
             />) : <p role="status">{language === 'en' ? 'This vehicle is unavailable in your garage.' : 'Mașina nu este disponibilă în garajul tău.'}</p>}
           </section>
         )}
-            {tab === 'Garaj' && !vehicleDetail && !previewData && signature27Qa() && accountId &&
+            {tab === 'Garaj' && !vehicleDetail && !previewData && (signature27Qa() || signature30Enabled('family')) && accountId &&
               <FamilyGarage key={accountId} accountId={accountId} t={(ro,en)=>language==='en'?en:ro}/>}
             {tab === 'Garaj' && !vehicleDetail && (
               emptyModule ? <EmptyState module="garage" onAction={openVehicleForm}/> : <ApplicationGarage
@@ -1772,6 +1772,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
             {tab==='Rapoarte'&&(data.premium?<PremiumDownloads android={androidApk} data={data} language={language} currency={currency} rate={currentRate} preview={!!previewData} navigate={navigate}/>:<section className="card studio-report-intro"><Download size={32}/><h2>{language==='en'?'Reports, ready when you need them.':'Rapoartele tale, gata când ai nevoie.'}</h2><p>{language==='en'?'PDF and CSV reports are included with Premium. Your personal data export remains free in account settings.':'Rapoartele PDF și CSV sunt incluse cu Premium. Exportul datelor personale rămâne gratuit în setările contului.'}</p><button className="primary" onClick={()=>navigate('Premium')}>{language==='en'?'Compare plans':'Compară planurile'}</button></section>)}
             {tab === 'Premium' && (
               <Membership
+                smartDriveAvailable={(androidApk || webSmartDriveQa) && smartDriveEnabled}
                 language={language}
                 currency={currency}
                 money={moneyDisplay}

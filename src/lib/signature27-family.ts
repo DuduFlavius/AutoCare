@@ -2,7 +2,7 @@ import {and, eq, or, sql} from 'drizzle-orm';
 import {createHash} from 'node:crypto';
 import {db} from './db';
 import {accountRestrictions, settings, user, vehicles} from './schema';
-import {AppError, ownedVehicle} from './service';
+import {AppError, ownedVehicle, premium} from './service';
 
 const prefix = 'signature27-family:';
 const grants = sql`${settings.key} LIKE 'signature27-family:%'`;
@@ -12,6 +12,7 @@ const parties = (uid: string) => or(eq(field('owner'), uid), eq(field('guest'), 
 export async function listFamilyGrants(uid: string) {
   const rows = await db().select({
     id: settings.key,
+    owner: field('owner'),
     role: sql<string>`CASE WHEN ${field('owner')} = ${uid} THEN 'owner' ELSE 'guest' END`,
     guestEmail: user.email,
     brand: vehicles.brand,
@@ -22,7 +23,10 @@ export async function listFamilyGrants(uid: string) {
     .innerJoin(user, and(eq(user.id, field('guest')), eq(user.emailVerified, true)))
     .leftJoin(accountRestrictions, eq(accountRestrictions.userId, field('owner')))
     .where(and(grants, parties(uid), sql`${accountRestrictions.suspendedAt} IS NULL`));
-  return rows.map(({id, guestEmail, brand, model, ...row}) => {
+  const owners = [...new Set(rows.filter(row => row.role === 'guest').map(row => row.owner))];
+  const entitled = new Set((await Promise.all(owners.map(async owner => await premium(owner) ? owner : null)))
+    .filter(owner => owner !== null));
+  return rows.filter(row => row.role === 'owner' || entitled.has(row.owner)).map(({id, owner: _owner, guestEmail, brand, model, ...row}) => {
     const canSeeVehicle = row.role === 'owner' || row.state === 'active';
     return {...row, id: id.slice(prefix.length), guestEmail: row.role === 'owner' ? guestEmail : null,
       brand: canSeeVehicle ? brand : null, model: canSeeVehicle ? model : null};
@@ -41,6 +45,10 @@ export async function inviteFamilyMember(owner: string, vehicle: string, email: 
 }
 
 export async function acceptFamilyInvitation(guest: string, id: string) {
+  const [invitation] = await db().select({owner:field('owner')}).from(settings)
+    .where(and(eq(settings.key, prefix + id), eq(field('guest'), guest)));
+  if (!invitation || !await premium(invitation.owner))
+    throw new AppError(404, 'FAMILY_INVITATION_UNAVAILABLE');
   const result = await db().update(settings)
     .set({value: sql`jsonb_set(${settings.value}, '{state}', '"active"'::jsonb)`})
     .where(and(eq(settings.key, prefix + id), eq(field('guest'), guest),
