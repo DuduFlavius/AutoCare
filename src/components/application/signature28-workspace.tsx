@@ -42,7 +42,7 @@ type WorkspaceProps = {
 
 function ModulePanel({current,car,...props}:WorkspaceProps & {current:ModuleId;car:SignatureData['vehicles'][number]|undefined}) {
   const {data,accountId,t,money,onRecord,language,onAskVehicle} = props;
-  const ledger = useSignatureLedger(accountId,car?.id ?? '');
+  const ledger = useSignatureLedger(accountId,current==='business'||current==='service'?'':car?.id ?? '');
   if (current==='business') return <BusinessWorkspace data={data} accountId={accountId} t={t} money={money}/>;
   if (current==='service' || (current==='fuel' && car)) return <AutomotiveFinder mode={current}
     accountId={accountId} t={t} money={money} ledger={ledger}/>;
@@ -89,6 +89,6 @@ export function Signature28Workspace(props:WorkspaceProps) {
       {selected!=='business' && selected!=='service' &&
         <CarSelect cars={data.vehicles} value={car?.id ?? ''} change={setVehicleId} t={t}/>}
     </>}
-    <ModulePanel {...props} key={selected+':'+(car?.id ?? '')} current={data.premium?selected:'business'} car={car}/>
+    <ModulePanel {...props} key={props.accountId+':'+selected+':'+(car?.id ?? '')} current={data.premium?selected:'business'} car={car}/>
   </section>;
 }

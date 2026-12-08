@@ -5,8 +5,9 @@ import {DriveSessionPanel,type DrivePanelData} from './drive-session-panel';
 
 import dynamic from 'next/dynamic';
 import { MapPin,Volume2,VolumeX,ChevronDown,X,SlidersHorizontal,ArrowLeft,LocateFixed,Radio,MoreHorizontal,History,Bluetooth } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState,type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState,type ReactNode } from 'react';
 import { autoPointCategories, defaultAutoPointsArea, type AutoPoint, type MapArea } from '@/lib/auto-points';
+import {routeHandoffEvent,takeRoute} from '@/lib/route-handoff';
 import { browserGPSFix, latestGPSFix, segmentMeters, type GPSFix } from '@/lib/gps-tracking';
 import { guidanceFix, initialGuidanceObservation, maneuverVoiceStage, navigationProgress, observeGuidance, rerouteDue, routeDisplayFix, type Coordinate, type DrivingRoute, type RouteCameraMatch } from '@/lib/road-navigation';
 import {parseSavedDestinations,rememberDestination,destinationIdentity,type SavedDestination} from '@/lib/drive-destinations';
@@ -234,6 +235,19 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
     else locate(fix => { if (revision === destinationRevision.current) void plan(fix, point, startGuidance); });
 
   }
+
+  const receiveRoute = useEffectEvent(() => {
+    if (navigating) return;
+    const incoming = takeRoute('smartdrive',ownerId);
+    if (incoming) choose(incoming);
+  });
+  useEffect(() => {
+    if (!visible || preview) return;
+    const onTransfer = () => receiveRoute();
+    onTransfer();
+    window.addEventListener(routeHandoffEvent,onTransfer);
+    return () => window.removeEventListener(routeHandoffEvent,onTransfer);
+  },[visible,preview,ownerId]);
 
   const route = routes[alternative];
   const alternatives = useMemo<RouteVariant[]>(() => navigating ? [] : routes.flatMap(

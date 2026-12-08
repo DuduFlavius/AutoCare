@@ -356,7 +356,7 @@ export default function Membership({
         <FamilyTool data={data} accountId={data.profile.userId} t={t}/>
         {data.premium && <>
           <MechanicTool data={data} t={t} navigate={navigate} onAskVehicle={onAskVehicle}/>
-          <TravelTool data={data} accountId={data.profile.userId} t={t} money={money}/>
+          <TravelTool key={data.profile.userId} data={data} accountId={data.profile.userId} t={t} money={money} navigate={navigate}/>
           <SmartParkingQa accountId={data.profile.userId} language={language ?? 'ro'}/>
           <IncidentTools data={data} accountId={data.profile.userId} t={t}/>
         </>}

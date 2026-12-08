@@ -1,3 +1,4 @@
+import {ownedFleetAiSummary} from './signature28-business';
 import {readSignatureLedger} from './signature28-server';
 import {estimateMarket,obdSystem} from './signature28';
 import { signature231, signature232, signature27Qa } from '@/lib/premium-release-flags';
@@ -220,6 +221,8 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
     market:/market value|valoarea de pia|depreci/i.test(question),
     fuel:/carburant|pret.*benz|fuel price|motorin/i.test(question),
   } : null;
+  const wantsFleet = advancedQuery !== null && /\b(?:flot|fleet)/iu.test(question);
+  const ownedFleets = wantsFleet ? await ownedFleetAiSummary(uid,vehicleId) : [];
   const advanced = advancedQuery && Object.values(advancedQuery).some(Boolean)
     ? await readSignatureLedger(uid,vehicleId)
     : [];
@@ -272,6 +275,13 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
       if (!monthlyReview?.facts?.length) return en ? 'There is not enough recorded data for last month’s review.' : 'Nu sunt suficiente date înregistrate pentru raportul lunii trecute.';
       return [en?'Local analysis · Recorded monthly review.':'Analiză locală · Raport lunar din date înregistrate.',monthlyReview.subject, ...monthlyReview.facts.map(fact=>'- '+fact.label+': '+fact.value),
         en ? '[Open reports](/cont?tab=Rapoarte)' : '[Deschide rapoartele](/cont?tab=Rapoarte)'].join('\n');
+    }
+    if (wantsFleet) {
+      if (!ownedFleets.length) return en ? 'No fleet you own contains this vehicle.' : 'Vehiculul nu se află într-o flotă pe care o deții.';
+      return [en ? 'Local analysis · Recorded expenses and document deadlines.' : 'Analiză locală · Cheltuieli și termene din înregistrări.',
+        ...ownedFleets.map((fleet,index) => en
+          ? `Fleet ${index+1} · ${fleet.vehicleCount} vehicle(s) · ${money(fleet.totalBani)} · ${fleet.documentCount} document deadline(s)`
+          : `Flota ${index+1} · ${fleet.vehicleCount} vehicule · ${money(fleet.totalBani)} · ${fleet.documentCount} termene pentru documente`)].join('\n');
     }
     const lines = [en ? 'Local analysis · Based on recorded vehicle data.' : 'Analiză locală · Bazată pe datele înregistrate pentru vehicul.'];
     const words = question.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -348,9 +358,9 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
     if (!financial && !maintenance && !docs && !wantsScan && !wantsPassport && !wantsSavings && !wantsAlerts) lines.push(en ? 'Ask about expenses, service thresholds or document expiry. Open-ended answers require the AI provider.' : 'Poți întreba despre cheltuieli, praguri de revizie sau expirarea documentelor. Întrebările deschise necesită furnizorul AI.');
     return lines.join('\n');
   };
-  let source: 'provider' | 'local' | 'saved' = configured ? 'provider' : 'local';
+  let source: 'provider' | 'local' | 'saved' = configured && !wantsFleet ? 'provider' : 'local';
   const generate = stream ? (instructions: string, input: string) => streamAi(instructions, input, stream) : generateAi;
-  const answer = configured ? await generate([
+  const answer = configured && !wantsFleet ? await generate([
     'You are a friendly, natural, helpful conversational automotive assistant. Respond in ' + (language === 'en' ? 'English' : 'Romanian') + '.',
     assistantLanguageInstruction(language),
     'CRITICAL: The CURRENT USER MESSAGE is the primary instruction. Answer that message directly, naturally and relevantly. Do not automatically generate a vehicle report, status summary or maintenance analysis.',

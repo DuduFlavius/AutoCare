@@ -113,6 +113,19 @@ test('Business separates organisations, limits driver projections and enforces r
   assert.equal(assigned.configuration,null);
   assert.equal((await request(1,path+'business/'+id+'/csv')).status,403);
   assert.equal((await request(1,path+'business/'+id,'PUT',{fleet,revision})).status,403);
+  await db().insert(schema.accountRestrictions).values({userId:owner.id,suspendedAt:new Date()});
+  try {
+    assert.equal((await request(1,path+'business/'+id)).status,404);
+    assert.deepEqual(await (await request(1,path+'business')).json(),[]);
+  } finally {await db().delete(schema.accountRestrictions).where(eq(schema.accountRestrictions.userId,owner.id));}
+  await db().update(schema.user).set({emailVerified:false}).where(eq(schema.user.id,driver.id));
+  try {
+    assert.equal((await request(1,path+'business/'+id)).status,404);
+  } finally {await db().update(schema.user).set({emailVerified:true}).where(eq(schema.user.id,driver.id));}
+  const fleetAi = await askAutoAssistant(owner.id,owner.vehicle,'What are the expenses for my fleet?','en','chat',true);
+  assert.match(fleetAi.answer,/2 vehicle.*123[.,]45/);
+  assert.doesNotMatch(fleetAi.answer,/QA-FLEET|Local isolated fleet/);
+  assert.match((await askAutoAssistant(driver.id,driver.vehicle,'What are the expenses for my fleet?','en','chat',true)).answer,/No fleet you own/);
   const csv=await request(0,path+'business/'+id+'/csv');
   assert.equal(csv.status,200);
   assert.match(await csv.text(),/123\.45/);
@@ -147,4 +160,16 @@ test('Fuel Finder attributes fresh source prices to their own station and grade'
   assert.equal(nearbyPriceStations(rows,location,'petrol-standard',now)[0].providerQuote?.price,6.99);
   assert.deepEqual(nearbyPriceStations(rows,location,'e10',now),[]);
   assert.deepEqual(nearbyPriceStations(rows,{latitude:46.75,longitude:23.6},'diesel',now),[]);
+});
+
+test('Smart Alerts reflects the latest tread measurement and isolates accounts',async()=>{
+  const vehicleId=accounts[0].vehicle;
+  const entry={kind:'tyre',date:today,position:'front-left',depth:2.9,mileage:80010} satisfies SignatureEntry;
+  const alerts = async (index:number) => (await (await request(index,'notifications/premium')).json()).alerts as {kind:string;subject:string}[];
+  assert.equal((await request(0,path+'entries','POST',{vehicleId,id:randomUUID(),entry})).status,201);
+  assert.ok((await alerts(0)).some(row=>row.kind==='tread'&&row.subject==='2.9 mm'));
+  assert.ok(!(await alerts(2)).some(row=>row.kind==='tread'));
+  await new Promise(resolve=>setTimeout(resolve,5));
+  assert.equal((await request(0,path+'entries','POST',{vehicleId,id:randomUUID(),entry:{...entry,depth:7.5,mileage:80011}})).status,201);
+  assert.ok(!(await alerts(0)).some(row=>row.kind==='tread'));
 });

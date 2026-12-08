@@ -26,5 +26,7 @@ export function browserGPSFix({ coords, timestamp }: GeolocationPosition): GPSFi
 }
 
 export function latestGPSFix(first: GPSFix | null, second: GPSFix | null) {
-  return first && (!second || first.timestamp >= second.timestamp) ? first : second;
+  if (!first || !second) return first ?? second;
+  if (first.timestamp === second.timestamp) return first.accuracy <= second.accuracy ? first : second;
+  return first.timestamp > second.timestamp ? first : second;
 }

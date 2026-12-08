@@ -44,6 +44,7 @@ export function PremiumSmartAlerts({accountId,en,money}:{
   const alerts=result?.alerts.filter(item=>!item.inDeadlineCenter)??[];
   const labels={
     recall:t('Campanie de rechemare confirmată','Confirmed recall campaign'),
+    tread:t('Profil măsurat la cel mult 3 mm','Measured tread at or below 3 mm'),
     battery:t('Tensiune neobișnuită a bateriei','Unusual battery voltage'),
     document:t('Termen document','Document deadline'),
     maintenance:t('Termen întreținere','Maintenance due'),
@@ -86,6 +87,7 @@ export function PremiumSmartAlerts({accountId,en,money}:{
           ['budgets',t('Buget lunar atins','Monthly budget reached')],
           ...(signature27Qa() ? [
             ['recall',t('Campanii de rechemare confirmate','Confirmed recalls')],
+            ['tread',t('Profil măsurat la cel mult 3 mm','Measured tread at or below 3 mm')],
             ['battery',t('Tensiune neobișnuită a bateriei','Unusual battery voltage')],
           ] as const : []),
         ] as const).map(([key,label])=><label key={key} className="check"><input type="checkbox" checked={draft[key]??true} onChange={event=>setDraft({...draft,[key]:event.target.checked})}/>{label}</label>)}

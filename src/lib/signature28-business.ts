@@ -1,8 +1,8 @@
-import {and, eq, inArray, sql} from 'drizzle-orm';
+import {and, eq, inArray, or, sql} from 'drizzle-orm';
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {db} from './db';
-import {records, settings, user, vehicles} from './schema';
+import {accountRestrictions, records, settings, user, vehicles} from './schema';
 import {AppError} from './service';
 import {isFinancialEntry} from './finance-overview';
 import {localDate} from './config';
@@ -21,9 +21,21 @@ const fleetStored = z.object({
 export type FleetInput = z.infer<typeof fleetInput>;
 const thisFleet = (id:string) => eq(settings.key,prefix + id);
 const ownerField = sql<string>`${settings.value}->>'owner'`;
+const activeOwner = sql`EXISTS (SELECT 1 FROM ${user} WHERE ${user.id} = ${ownerField})
+  AND NOT EXISTS (SELECT 1 FROM ${accountRestrictions}
+    WHERE ${accountRestrictions.userId} = ${ownerField} AND ${accountRestrictions.suspendedAt} IS NOT NULL)`;
+
+function fleetScope(uid:string) {
+  return and(sql`starts_with(${settings.key}, ${prefix})`, activeOwner, or(eq(ownerField,uid), and(
+    sql`${settings.value}->'drivers' @> ${JSON.stringify([{id:uid}])}::jsonb`,
+    sql`EXISTS (SELECT 1 FROM ${user} WHERE ${user.id} = ${uid} AND ${user.emailVerified})`,
+    sql`NOT EXISTS (SELECT 1 FROM ${accountRestrictions}
+      WHERE ${accountRestrictions.userId} = ${uid} AND ${accountRestrictions.suspendedAt} IS NOT NULL)`,
+  )));
+}
 
 export async function fleetAccess(uid:string,id:string) {
-  const [row] = await db().select({value:settings.value}).from(settings).where(thisFleet(id));
+  const [row] = await db().select({value:settings.value}).from(settings).where(and(thisFleet(id),fleetScope(uid)));
   const parsed = fleetStored.safeParse(row?.value);
   if (!parsed.success) throw new AppError(404,'FLEET_UNAVAILABLE');
   const fleet = parsed.data;
@@ -34,10 +46,7 @@ export async function fleetAccess(uid:string,id:string) {
 }
 
 export async function listFleets(uid:string) {
-  const rows = await db().select({id:settings.key, value:settings.value}).from(settings).where(and(
-    sql`starts_with(${settings.key}, ${prefix})`,
-    sql`(${ownerField} = ${uid} OR ${settings.value}->'drivers' @> ${JSON.stringify([{id:uid}])}::jsonb)`,
-  ));
+  const rows = await db().select({id:settings.key, value:settings.value}).from(settings).where(fleetScope(uid));
   return rows.flatMap(row => {
     const item = fleetStored.safeParse(row.value);
     return item.success ? [{id:row.id.slice(prefix.length),name:item.data.name,
@@ -46,6 +55,8 @@ export async function listFleets(uid:string) {
 }
 
 export async function saveFleet(uid:string, input:FleetInput, target?:{id:string; revision:number}) {
+  if (target && (await fleetAccess(uid,target.id)).role !== 'owner')
+    throw new AppError(403,'FLEET_OWNER_REQUIRED');
   const carRows = await db().select({id:vehicles.id}).from(vehicles).where(and(
     eq(vehicles.userId,uid),eq(vehicles.archived,false),inArray(vehicles.id,input.vehicleIds)));
   if (carRows.length !== input.vehicleIds.length) throw new AppError(404,'VEHICLE_UNAVAILABLE');
@@ -58,7 +69,6 @@ export async function saveFleet(uid:string, input:FleetInput, target?:{id:string
   const id = target?.id ?? randomUUID();
   const value = {...input,owner:uid,drivers:resolved,revision:(target?.revision ?? 0)+1};
   if (target) {
-    await fleetAccess(uid,id).then(access => {if (access.role !== 'owner') throw new AppError(403,'FLEET_OWNER_REQUIRED');});
     const updated = await db().update(settings).set({value}).where(and(thisFleet(id),eq(ownerField,uid),
       sql`${settings.value}->>'revision' = ${String(target.revision)}`)).returning({key:settings.key});
     if (!updated.length) throw new AppError(409,'FLEET_CHANGED');
@@ -80,11 +90,22 @@ export async function fleetReport(uid:string,id:string) {
     .from(vehicles).where(and(eq(vehicles.userId,fleet.owner),eq(vehicles.archived,false),inArray(vehicles.id,visibleIds)));
   const carIds = cars.map(car => car.id);
   const today = localDate(new Date(),'Europe/Bucharest');
-  const rows = carIds.length ? await db().select().from(records).where(and(
+  const rows = carIds.length ? await db().select({
+    id:records.id,vehicleId:records.vehicleId,kind:records.kind,title:records.title,date:records.date,
+    expiresAt:records.expiresAt,createdAt:records.createdAt,parts:records.parts,category:records.category,
+    cancelled:records.cancelled,amountKnown:records.amountKnown,amountBani:records.amountBani,odometer:records.odometer,
+  }).from(records).where(and(
     eq(records.userId,fleet.owner),eq(records.cancelled,false),inArray(records.vehicleId,carIds),
+    role === 'driver' ? eq(records.kind,'document') : undefined,
   )) : [];
+  const byVehicle = new Map<string,typeof rows>();
+  for (const row of rows) {
+    const group = byVehicle.get(row.vehicleId);
+    if (group) group.push(row);
+    else byVehicle.set(row.vehicleId,[row]);
+  }
   const report = cars.map(car => {
-    const carRows = rows.filter(row => row.vehicleId === car.id);
+    const carRows = byVehicle.get(car.id) ?? [];
     const documents = carRows.filter(row => row.kind === 'document' && row.expiresAt)
       .map(row => ({title:row.title, expiresAt:row.expiresAt!})).sort((a,b) => a.expiresAt.localeCompare(b.expiresAt));
     const total = role === 'owner' ? carRows.filter(row => row.amountKnown && row.date && row.date <= today &&
@@ -94,6 +115,23 @@ export async function fleetReport(uid:string,id:string) {
   return {id,role,name:fleet.name,cars:report,configuration:role === 'owner' ? {
     revision:fleet.revision,vehicleIds:fleet.vehicleIds,drivers:fleet.drivers.map(({email,vehicleIds}) => ({email,vehicleIds})),
   } : null};
+}
+
+export async function ownedFleetAiSummary(uid:string,vehicleId:string) {
+  const candidates = await db().select({key:settings.key}).from(settings).where(and(
+    fleetScope(uid),eq(ownerField,uid),
+    sql`${settings.value}->'vehicleIds' @> ${JSON.stringify([vehicleId])}::jsonb`,
+  )).orderBy(settings.key).limit(10);
+  const reports = await Promise.all(candidates.map(async ({key}) => {
+    try {return await fleetReport(uid,key.slice(prefix.length));}
+    catch (error) {
+      if (error instanceof AppError && error.status === 404) return null;
+      throw error;
+    }
+  }));
+  return reports.flatMap(report => report?.role === 'owner' && report.cars.some(car=>car.id===vehicleId)
+    ? [{vehicleCount:report.cars.length,totalBani:report.cars.reduce((sum,car)=>sum+(car.totalBani ?? 0),0),
+      documentCount:report.cars.reduce((sum,car)=>sum+car.documents.length,0)}] : []);
 }
 
 export async function cleanupFleets(uid:string) {

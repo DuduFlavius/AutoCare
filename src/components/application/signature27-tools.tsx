@@ -7,6 +7,7 @@ import type {Coordinate, DrivingRoute} from '@/lib/road-navigation';
 import type {parseRoadDestinations} from '@/lib/road-provider-data';
 import {homeDocument} from '@/lib/application-home';
 import {localDate} from '@/lib/config';
+import {offerRoute,takeRoute,routeHandoffEvent,type RouteDestination} from '@/lib/route-handoff';
 import {isPlannedService} from '@/lib/planned-service';
 
 export type SignatureData = Awaited<ReturnType<typeof dashboard>>;
@@ -41,6 +42,34 @@ export async function signatureRequest<T>(accountId: string, path: string, {meth
 }
 
 type Grant = {id: string; role: 'owner' | 'guest'; state: 'pending' | 'active'; brand: string | null; model: string | null; guestEmail: string | null};
+export function FamilyGarage({accountId,t}:{accountId:string;t:Translate}) {
+  const [cars,setCars] = useState<Grant[]>([]);
+  useEffect(() => {
+    let request:AbortController|undefined;
+    function refresh() {
+      request?.abort();
+      const controller = new AbortController();
+      request = controller;
+      setCars([]);
+      if (document.hidden) return;
+      signatureRequest<Grant[]>(accountId,'signature27/family',{signal:controller.signal}).then(rows => {
+        if (!controller.signal.aborted) setCars(rows.filter(row=>row.role==='guest' && row.state==='active'));
+      }).catch(() => {});
+    }
+    refresh();
+    window.addEventListener('focus',refresh);
+    document.addEventListener('visibilitychange',refresh);
+    return () => {
+      request?.abort();
+      window.removeEventListener('focus',refresh);
+      document.removeEventListener('visibilitychange',refresh);
+    };
+  },[accountId]);
+  if (!cars.length) return null;
+  return <ToolPanel id="family-garage" title={t('Vehicule partajate cu mine','Vehicles shared with me')} icon={<Users size={20}/>}>
+    <ul className="ac-driver-list">{cars.map(car=><li key={car.id}>{car.brand} {car.model}</li>)}</ul>
+  </ToolPanel>;
+}
 export function FamilyTool({data, accountId, t}: {data: SignatureData; accountId: string; t: Translate}) {
   const [grants, setGrants] = useState<Grant[]>([]);
   const [vehicle, setVehicle] = useState('');
@@ -135,16 +164,26 @@ export function MechanicTool({data, t, navigate, onAskVehicle}: {data: Signature
 }
 
 type Destination = ReturnType<typeof parseRoadDestinations>[number];
-export function TravelTool({data, accountId, t, money}: {data: SignatureData; accountId: string; t: Translate; money: (bani: number) => string}) {
+export function TravelTool({data, accountId, t, money, navigate}: {data: SignatureData; accountId: string; t: Translate; money: (bani: number) => string; navigate:(tab:string)=>void}) {
   const [vehicle, setVehicle] = useState('');
   const [query, setQuery] = useState('');
   const [start, setStart] = useState<(Coordinate & {accuracy: number}) | null>(null);
   const [results, setResults] = useState<Destination[]>([]);
-  const [route, setRoute] = useState<{destination: Destination; geometry: DrivingRoute} | null>(null);
+  const [route, setRoute] = useState<{destination: RouteDestination; geometry: DrivingRoute} | null>(null);
   const [consumption, setConsumption] = useState('');
   const [fuelPrice, setFuelPrice] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
+  const [station,setStation] = useState<RouteDestination|null>(null);
+  useEffect(() => {
+    function receive() {
+      const incoming = takeRoute('travel',accountId);
+      if (incoming) setStation(incoming);
+    }
+    receive();
+    window.addEventListener(routeHandoffEvent,receive);
+    return () => window.removeEventListener(routeHandoffEvent,receive);
+  },[accountId]);
   const today = localDate(new Date(), data.profile?.timezone ?? 'Europe/Bucharest');
   const docs = ['RCA', 'ITP', 'Rovinietă'];
 
@@ -191,8 +230,8 @@ export function TravelTool({data, accountId, t, money}: {data: SignatureData; ac
     finally {setBusy(false);}
   }
 
-  async function plan(destination: Destination) {
-    if (!start) return;
+  async function plan(destination: RouteDestination) {
+    if (!start || busy) return;
     setBusy(true);
     setStatus('');
     setRoute(null);
@@ -228,11 +267,23 @@ export function TravelTool({data, accountId, t, money}: {data: SignatureData; ac
       <label>{t('Destinație', 'Destination')}<input required minLength={3} maxLength={160} value={query} onChange={event => {setQuery(event.target.value); setResults([]); setRoute(null);}} disabled={busy}/></label>
       <button className="button primary" disabled={!start || busy}>{t('Caută destinația', 'Search destinations')}</button>
     </form>
+    {station && <div className="row">
+      <button className="button" type="button" disabled={!start || busy} onClick={()=>void plan(station)}>
+        {t('Calculează ruta către stație','Plan route to station')} · {station.name}
+      </button>
+      <button type="button" onClick={()=>setStation(null)}>{t('Elimină destinația','Remove destination')}</button>
+      {!start && <small>{t('Setează mai întâi plecarea.','Set the starting point first.')}</small>}
+    </div>}
     {results.length > 0 && <ul className="ac-driver-list">{results.map(destination => <li key={destination.name + destination.latitude + destination.longitude}>
       <button className="button" type="button" disabled={busy} onClick={() => plan(destination)}>{destination.name} {destination.details}</button>
     </li>)}</ul>}
     {route && <>
       <strong>{route.destination.name} · {(route.geometry.distance / 1000).toLocaleString(t('ro-RO','en-GB'), {maximumFractionDigits: 1})} km · {Math.ceil(route.geometry.duration / 60)} min</strong>
+      <button type="button" className="button primary" onClick={()=>{
+        if (!offerRoute('smartdrive',accountId,route.destination)) return;
+        window.dispatchEvent(new Event(routeHandoffEvent));
+        navigate('Plan întreținere');
+      }}>{t('Deschide traseul în SmartDrive','Open route in SmartDrive')}</button>
       <div className="ac-driver-form">
         <label>{t('Consum mediu (l/100 km)', 'Average consumption (l/100 km)')}<input type="number" step=".1" min="0.1" max="100" value={consumption} onChange={event => setConsumption(event.target.value)}/></label>
         <label>{t('Preț pe litru (RON)', 'Price per litre (RON)')}<input type="number" step=".01" min=".01" max="1000" value={fuelPrice} onChange={event => setFuelPrice(event.target.value)}/></label>

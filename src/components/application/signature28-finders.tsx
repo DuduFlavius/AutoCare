@@ -4,6 +4,7 @@ import {useState, type FormEvent} from 'react';
 import {Fuel, MapPin, Wrench} from 'lucide-react';
 import type {AutoPoint} from '@/lib/auto-points';
 import type {PricedStation} from '@/lib/fuel-price-source';
+import {offerRoute,routeHandoffEvent} from '@/lib/route-handoff';
 import {segmentMeters} from '@/lib/gps-tracking';
 import {fuelSaving,fuelTypes} from '@/lib/signature28';
 import {signatureRequest, ToolPanel, type Translate} from './signature27-tools';
@@ -126,6 +127,12 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money}:{mode:'fuel'|'s
           target="_blank" rel="noopener noreferrer">{t('Navighează','Get directions')}</a>
       </div>
       {mode==='fuel' && <>
+        <button type="button" onClick={()=>{
+          if (!offerRoute('travel',accountId,{latitude:point.latitude,longitude:point.longitude,
+            name:point.name ?? t('Stație de alimentare','Fuel station'),details:point.address ?? ''})) return;
+          window.dispatchEvent(new Event(routeHandoffEvent));
+          document.getElementById('signature27-travel')?.scrollIntoView({block:'start'});
+        }}>{t('Planifică în AutoCare Travel','Plan in AutoCare Travel')}</button>
         {quote ? <p>{quote.price} RON/L · <time dateTime={quote.updated}>{new Date(quote.updated).toLocaleString(t('ro-RO','en-GB'))}</time> · <a href={quote.source} target="_blank" rel="noopener noreferrer">
           {point.providerQuote?'AutoMetric.ro · CC BY 4.0':t('Sursa observației salvate','Saved observation source')}</a> {isFresh?'':t('(preț vechi)','(outdated price)')}</p>
           :<p>{t('Niciun preț cu sursă salvată pentru acest carburant.','No sourced price has been saved for this fuel.')}</p>}

@@ -1,5 +1,6 @@
 'use client';
 
+import {FamilyGarage} from './application/signature27-tools';
 import { signature232, signature27Qa, predictEnabled } from '@/lib/premium-release-flags';
 import MileageDashboard from './mileage-dashboard';
 import {EmptyState} from './application/empty-state';
@@ -1201,6 +1202,8 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
             />) : <p role="status">{language === 'en' ? 'This vehicle is unavailable in your garage.' : 'Mașina nu este disponibilă în garajul tău.'}</p>}
           </section>
         )}
+            {tab === 'Garaj' && !vehicleDetail && !previewData && signature27Qa() && accountId &&
+              <FamilyGarage key={accountId} accountId={accountId} t={(ro,en)=>language==='en'?en:ro}/>}
             {tab === 'Garaj' && !vehicleDetail && (
               emptyModule ? <EmptyState module="garage" onAction={openVehicleForm}/> : <ApplicationGarage
                 data={data} vehicles={garageCars} primaryId={primaryVehicleId} today={nowDate}

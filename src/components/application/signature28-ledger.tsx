@@ -19,6 +19,7 @@ export function useSignatureLedger(accountId:string, vehicleId:string) {
   const [rows,setRows] = useState<StoredSignatureEntry[]>([]);
   const [status,setStatus] = useState('');
   const [busy,setBusy] = useState(false);
+  const [loading,setLoading] = useState(Boolean(vehicleId));
   const scope = useRef(vehicleId);
   scope.current = vehicleId;
   const saving = useRef(false);
@@ -30,13 +31,14 @@ export function useSignatureLedger(accountId:string, vehicleId:string) {
     const controller = new AbortController();
     if (vehicleId) signatureRequest<StoredSignatureEntry[]>(accountId,path+'?vehicle='+encodeURIComponent(vehicleId),{signal:controller.signal})
       .then(data => {if (!controller.signal.aborted) setRows(data);})
-      .catch(() => {if (!controller.signal.aborted) setStatus('unavailable');});
+      .catch(() => {if (!controller.signal.aborted) setStatus('unavailable');})
+      .finally(() => {if (!controller.signal.aborted) setLoading(false);});
     return () => controller.abort();
   },[accountId,vehicleId]);
 
-  return {rows, status, busy,
+  return {rows, status, busy:busy||loading,
     async save(entry:SignatureEntry) {
-      if (!vehicleId || saving.current) return false;
+      if (!vehicleId || loading || saving.current) return false;
       const parsed = signatureEntry.safeParse(entry);
       if (!parsed.success) {setStatus('invalid');return false;}
       const key = JSON.stringify([vehicleId,parsed.data]);
@@ -55,7 +57,7 @@ export function useSignatureLedger(accountId:string, vehicleId:string) {
       } finally {saving.current = false;setBusy(false);}
     },
     async remove(id:string) {
-      if (saving.current) return;
+      if (loading || saving.current) return;
       saving.current = true;
       setBusy(true);
       try {

@@ -15,7 +15,7 @@ const month = z.number().int().min(1).max(12);
 export const smartAlertPreferencesSchema = z.object({
   seasonal:z.boolean(), goals:z.boolean(), unusual:z.boolean(), budgets:z.boolean(),
   documents:z.boolean().optional(), maintenance:z.boolean().optional(),
-  recall:z.boolean().optional(), battery:z.boolean().optional(),
+  recall:z.boolean().optional(), battery:z.boolean().optional(), tread:z.boolean().optional(),
   springMonth:month, autumnMonth:month,
 }).strict().refine(value=>value.springMonth!==value.autumnMonth);
 type Preferences = z.infer<typeof smartAlertPreferencesSchema>;
@@ -26,7 +26,7 @@ export const premiumSmartAlertKey = (uid:string)=>'premium-smart-alerts:'+uid;
 type AlertRecord = FinanceEntry & {title:string; expiresAt?:string|null; nextKm?:number|null};
 type Vehicle = {id:string; brand:string; model:string; archived:boolean; odometer?:number};
 export type SmartAlert = {
-  id:string; kind:'spring'|'autumn'|'goal'|'repair'|'unusual'|'budget'|'document'|'maintenance'|'recall'|'battery';
+  id:string; kind:'spring'|'autumn'|'goal'|'repair'|'unusual'|'budget'|'document'|'maintenance'|'recall'|'battery'|'tread';
   vehicleId:string; vehicle:string; date:string; amountBani?:number; subject?:string; remainingKm?:number; dueDate?:string; inDeadlineCenter?:boolean;
 };
 
@@ -103,6 +103,18 @@ export function calculatePremiumSmartAlerts(
       const [recent,...earlier]=ledger.filter(row=>row.kind==='battery').filter(row=>row.context==='resting');
       if (recent && batteryAnomaly(recent.voltage,earlier.slice(0,10).map(row=>row.voltage)))
         add('battery:'+recent.id,{kind:'battery',date:recent.date,subject:recent.voltage.toFixed(2)+' V'});
+    }
+    if (saved.preferences.tread !== false) {
+      const latest = new Map<string,Extract<StoredSignatureEntry,{kind:'tyre'}>>();
+      for (const row of ledger) {
+        if (row.kind !== 'tyre') continue;
+        const previous = latest.get(row.position);
+        if (!previous || row.date>previous.date || (row.date===previous.date && row.recordedAt>previous.recordedAt))
+          latest.set(row.position,row);
+      }
+      for (const row of latest.values()) {
+        if (row.depth<=3) add('tread:'+row.id,{kind:'tread',date:row.date,subject:row.depth.toFixed(1)+' mm'});
+      }
     }
     const limit=budgets[car.id];
     if (saved.preferences.budgets && Number.isSafeInteger(limit) && limit>0) {

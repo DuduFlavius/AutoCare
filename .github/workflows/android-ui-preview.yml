@@ -37,7 +37,7 @@ jobs:
             const gradle=fs.readFileSync(gradlePath,'utf8');
             const suffix='applicationIdSuffix ".preview"';
             if(!gradle.includes(suffix))throw Error('Could not isolate Signature QA package');
-            fs.writeFileSync(gradlePath,gradle.replace(suffix,'applicationIdSuffix ".signature263.qa"').replace('versionNameSuffix "-preview"','versionNameSuffix "-signature28-qa"'));
+            fs.writeFileSync(gradlePath,gradle.replace(suffix,'applicationIdSuffix ".signature263.qa"').replace('versionNameSuffix "-preview"','versionNameSuffix "-signature29-qa"'));
           }
           const config=JSON.parse(fs.readFileSync(path,'utf8'));
           config.server.url=url.href;
@@ -79,7 +79,7 @@ jobs:
       - name: Archive installable preview APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ${{ github.ref_name == 'feature/signature-26-qa-followup' && 'AutoCare-Signature-28-QA-APK' || 'AutoCare-UI-GPS-preview-APK' }}
+          name: ${{ github.ref_name == 'feature/signature-26-qa-followup' && 'AutoCare-Signature-29-QA-APK' || 'AutoCare-UI-GPS-preview-APK' }}
           path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
