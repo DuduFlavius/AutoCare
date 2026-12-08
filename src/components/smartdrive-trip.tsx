@@ -457,7 +457,12 @@ export default function SmartDriveTrip({ preview, vehicles, onSaved, ownerId, bl
   };
   const recording=active||paused;
   const sessionControls=recording
-    ? <button type="button" className="sd-finish" disabled={controlBusy||saving||preview} onClick={()=>void finish()}><Square size={16}/> STOP</button>
+    ? <>
+        <button type="button" disabled={controlBusy||saving||preview} onClick={paused?start:()=>void pause()}>
+          {paused?t('Continuă','Resume'):t('Pauză','Pause')}
+        </button>
+        <button type="button" className="sd-finish" disabled={controlBusy||saving||preview} onClick={()=>void finish()}><Square size={16}/> STOP</button>
+      </>
     : <button type="button" className="sd-start primary" disabled={saving||controlBusy||preview||!currentCar||queueBusy||(!native&&!!endedAt.current&&!saved)} onClick={start}><Play size={16}/> START</button>;
   const discardOption=!active && !paused && !!endedAt.current && !automatic && (distance>0 || (native&&startedAt!==null)) && !saved && <button type="button" disabled={saving||preview||controlBusy} onClick={async ()=>{if(!await requestConfirmation(t("Renunți la sesiune? Traseul local și kilometrii nesalvați se vor pierde.", "Discard this session? The local route and unsaved mileage will be lost.")))return;if(nativeMode.current){const discardedId=tripId.current;void nativeTracking.clear(ownerId).then(()=>{
       if(pendingDrives.some(trip=>trip.id===discardedId))setPendingDrives(removePendingDrive(ownerId,discardedId));
