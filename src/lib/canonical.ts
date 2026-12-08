@@ -18,3 +18,29 @@ export function canonicalDocumentURL(
   target.hash = '';
   return target;
 }
+
+const accountDocument = /^\/(?:cont|autentificare|inregistrare|recuperare-parola|resetare-parola|en\/(?:sign-in|sign-up|forgot-password|reset-password))(?:\/|$)/;
+const previewHostname = /^[a-z0-9][a-z0-9-]*\.vercel\.app$/;
+
+export function canonicalPreviewAccountURL(
+  requestURL: string,
+  method: string,
+  appURL: string,
+  environment?: string,
+  deploymentHost?: string,
+  branchHost?: string,
+): URL | null {
+  if (environment !== 'preview' || !['GET', 'HEAD'].includes(method) ||
+      !deploymentHost || !branchHost || !previewHostname.test(deploymentHost) ||
+      !previewHostname.test(branchHost) || deploymentHost === branchHost) return null;
+  const source = new URL(requestURL);
+  const target = new URL(appURL);
+  if (source.origin !== 'https://' + deploymentHost || target.origin !== 'https://' + branchHost ||
+      !accountDocument.test(source.pathname)) return null;
+
+  // Preserve the configured authentication origin without trusting another host for session writes.
+  target.pathname = source.pathname;
+  target.search = source.search;
+  target.hash = '';
+  return target;
+}

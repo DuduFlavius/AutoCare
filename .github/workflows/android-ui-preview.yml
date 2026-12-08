@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
+      AUTOCARE_SIGNATURE_QA_BUILD: ${{ github.ref == 'refs/heads/feature/signature-26-qa-followup' }}
       AUTOCARE_PREVIEW_URL: ${{ github.ref_name == 'feature/signature-26-qa-followup' && 'https://auto-care-git-feature-signature-26-qa-followup-auto-care4.vercel.app/cont' || 'https://auto-care-git-fix-global-controls-gps-fullscr-66c69c-auto-care4.vercel.app/cont' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -32,13 +33,6 @@ jobs:
             ? 'auto-care-git-feature-signature-26-qa-followup-auto-care4.vercel.app'
             : 'auto-care-git-fix-global-controls-gps-fullscr-66c69c-auto-care4.vercel.app';
           if(url.protocol!=='https:'||url.host!==expected||url.pathname!=='/cont')throw Error('Unexpected preview destination');
-          if(signatureQa){
-            const gradlePath='mobile/android/app/build.gradle';
-            const gradle=fs.readFileSync(gradlePath,'utf8');
-            const suffix='applicationIdSuffix ".preview"';
-            if(!gradle.includes(suffix))throw Error('Could not isolate Signature QA package');
-            fs.writeFileSync(gradlePath,gradle.replace(suffix,'applicationIdSuffix ".signature263.qa"').replace('versionNameSuffix "-preview"','versionNameSuffix "-signature29-qa"'));
-          }
           const config=JSON.parse(fs.readFileSync(path,'utf8'));
           config.server.url=url.href;
           fs.writeFileSync(path,JSON.stringify(config,null,2));
@@ -71,15 +65,57 @@ jobs:
           fs.writeFileSync('mobile/android/app/google-services.json', JSON.stringify(config), {mode: 0o600});
           JS
       - name: Build preview APK and run Android checks
+        env:
+          QA_KEYSTORE_BASE64: ${{ github.ref == 'refs/heads/feature/signature-26-qa-followup' && secrets.AUTOCARE_QA_KEYSTORE_BASE64 || '' }}
+          AUTOCARE_QA_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/feature/signature-26-qa-followup' && secrets.AUTOCARE_QA_KEYSTORE_PASSWORD || '' }}
+          QA_CERT_SHA256: ${{ github.ref == 'refs/heads/feature/signature-26-qa-followup' && vars.AUTOCARE_QA_CERT_SHA256 || '' }}
         run: |
+          set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
+          if [[ "$AUTOCARE_SIGNATURE_QA_BUILD" == true ]]; then
+            if [[ -n "$QA_KEYSTORE_BASE64$AUTOCARE_QA_KEYSTORE_PASSWORD$QA_CERT_SHA256" ]]; then
+              [[ -n "$QA_KEYSTORE_BASE64" && -n "$AUTOCARE_QA_KEYSTORE_PASSWORD" && "$QA_CERT_SHA256" =~ ^[0-9a-f]{64}$ ]]
+              umask 077
+              export AUTOCARE_QA_KEYSTORE
+              AUTOCARE_QA_KEYSTORE=$(mktemp "$RUNNER_TEMP/autocare-qa.XXXXXX")
+              trap 'rm -f -- "$AUTOCARE_QA_KEYSTORE"' EXIT
+              printf '%s' "$QA_KEYSTORE_BASE64" | base64 --decode > "$AUTOCARE_QA_KEYSTORE"
+            else
+              echo 'QA signing is not provisioned. The candidate will be archived unsigned.'
+            fi
+          fi
+          unset QA_KEYSTORE_BASE64
           cd mobile/android
           ./gradlew :app:assembleDebug :app:testDebugUnitTest :autocare-native-tracking:testDebugUnitTest :app:lintDebug --console=plain
-      - name: Archive installable preview APK
+          if [[ "$AUTOCARE_SIGNATURE_QA_BUILD" == true ]]; then
+            output=app/build/outputs/apk/debug
+            if [[ -n "${AUTOCARE_QA_KEYSTORE:-}" ]]; then
+              apk="$output/app-debug.apk"
+              fingerprint=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" |
+                awk -F ': ' '/Signer #1 certificate SHA-256 digest:/ {print $2}')
+              [[ "$fingerprint" == "$QA_CERT_SHA256" ]]
+            else
+              apk="$output/app-debug-unsigned.apk"
+              fingerprint=unsigned
+            fi
+            mkdir -p "$RUNNER_TEMP/autocare-qa-artifact"
+            cp "$apk" "$RUNNER_TEMP/autocare-qa-artifact/"
+            printf 'commit=%s\ncertificate_sha256=%s\n' "$GITHUB_SHA" "$fingerprint" > "$RUNNER_TEMP/autocare-qa-artifact/build-identity.txt"
+          fi
+      - name: Archive Signature QA candidate
+        if: github.ref == 'refs/heads/feature/signature-26-qa-followup'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ${{ github.ref_name == 'feature/signature-26-qa-followup' && 'AutoCare-Signature-29-QA-APK' || 'AutoCare-UI-GPS-preview-APK' }}
+          name: AutoCare-Signature-29.1-QA-APK
+          path: ${{ runner.temp }}/autocare-qa-artifact/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Archive installable preview APK
+        if: github.ref != 'refs/heads/feature/signature-26-qa-followup'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: AutoCare-UI-GPS-preview-APK
           path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7

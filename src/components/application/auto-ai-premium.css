@@ -387,6 +387,16 @@ html body .app-shell.ac-workspace.ac-studio main.main#workspace-main:has(.rg-ai-
   .rg-ai-page .ac-ai-header-actions .ac-ai-new-chat { padding-inline: 8px; }
   .rg-ai-page .ac-ai-new-chat span { display: none; }
   .rg-ai-page .ac-ai-vehicle-header { padding: 6px 12px; }
+  .rg-ai-page .ac-ai-vehicle {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    width: min(390px, 100%);
+  }
+  .rg-ai-page .ac-ai-vehicle .ac-filter-select {
+    width: 100%;
+    max-width: 100%;
+    margin-inline-start: 0;
+  }
   .rg-ai-page .ac-ai-turns { gap: 21px; padding-block: 17px; }
   .rg-ai-page .ac-ai-user-row { margin-bottom: 13px; }
   .rg-ai-page .ac-ai-user-row > div { max-width: 88%; padding: 9px 12px; }

@@ -13,6 +13,13 @@ if (signedRelease && !file('google-services.json').exists()) {
     throw new GradleException('Firebase Android configuration is required for signed notification-enabled releases.')
 }
 
+def signatureQa = System.getenv('AUTOCARE_SIGNATURE_QA_BUILD') == 'true'
+def qaKeyPath = System.getenv('AUTOCARE_QA_KEYSTORE')
+def stableQaSigning = signatureQa && qaKeyPath
+if (stableQaSigning && !System.getenv('AUTOCARE_QA_KEYSTORE_PASSWORD')) {
+    throw new GradleException('The dedicated QA keystore password is required.')
+}
+
 android {
     namespace = "ro.autocare.garage"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -33,6 +40,16 @@ android {
         }
     }
     signingConfigs {
+        if (stableQaSigning) {
+            signatureQaKey {
+                storeFile file(qaKeyPath)
+                storeType 'PKCS12'
+                storePassword System.getenv('AUTOCARE_QA_KEYSTORE_PASSWORD')
+                keyAlias 'autocare-qa'
+                keyPassword System.getenv('AUTOCARE_QA_KEYSTORE_PASSWORD')
+            }
+        }
+
         if (signedRelease) {
             upload {
                 storeFile file(uploadKeyPath)
@@ -43,13 +60,24 @@ android {
         }
     }
     buildTypes {
-        debug { applicationIdSuffix ".preview"; versionNameSuffix "-preview" }
+        debug {
+            applicationIdSuffix signatureQa ? ".signature263.qa" : ".preview"
+            versionNameSuffix signatureQa ? "-signature29.1-qa" : "-preview"
+            if (signatureQa) signingConfig = stableQaSigning ? signingConfigs.signatureQaKey : null
+        }
+
         release {
             debuggable false
             if (signedRelease) signingConfig signingConfigs.upload
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType('debug')) { variant ->
+        if (signatureQa) variant.outputs.each { it.versionCode.set(29100) }
     }
 }
 

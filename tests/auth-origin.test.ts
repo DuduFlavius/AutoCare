@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canonicalDocumentURL } from '../src/lib/canonical';
+import { canonicalDocumentURL, canonicalPreviewAccountURL } from '../src/lib/canonical';
 import { authErrorMessage } from '../src/lib/auth-messages';
 const canonical = 'https://autocare-garaj.vercel.app';
 const deployment = 'https://autocare-garaj-mgzwjuw1k-roomlyy.vercel.app';
@@ -74,4 +74,19 @@ test('current domain migration redirects only known document hosts and keeps API
   assert.equal(canonicalDocumentURL(legacy+'/api/auth/sign-in/email','POST',current,'production'),null);
  }
  assert.equal(canonicalDocumentURL('https://autocarevercel-evil-roomlyy.vercel.app.evil.invalid/cont','GET',current,'production'),null);
+});
+
+test('immutable Preview sends account navigation to its configured branch with the next URL intact', () => {
+  const branch = 'auto-care-git-feature-signature-26-qa-followup-auto-care4.vercel.app';
+  const deploy = 'auto-care-qa5-auto-care4.vercel.app';
+  const from = (path: string) => 'https://' + deploy + path;
+  const app = 'https://' + branch;
+  const account = '/inregistrare?next=%2Fcont%3Ftab%3DGaraj';
+  assert.equal(canonicalPreviewAccountURL(from(account), 'GET', app, 'preview', deploy, branch)?.href, app + account);
+  assert.equal(canonicalPreviewAccountURL(from('/cont'), 'HEAD', app, 'preview', deploy, branch)?.href, app + '/cont');
+  assert.equal(canonicalPreviewAccountURL(from('/api/app-version'), 'GET', app, 'preview', deploy, branch), null);
+  assert.equal(canonicalPreviewAccountURL(from('/api/auth/sign-in/email'), 'POST', app, 'preview', deploy, branch), null);
+  assert.equal(canonicalPreviewAccountURL(from(account), 'GET', app, 'production', deploy, branch), null);
+  assert.equal(canonicalPreviewAccountURL(from(account), 'GET', canonical, 'preview', deploy, branch), null);
+  assert.equal(canonicalPreviewAccountURL(app + account, 'GET', app, 'preview', deploy, branch), null);
 });
