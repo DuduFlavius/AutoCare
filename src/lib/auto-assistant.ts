@@ -289,7 +289,12 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
     if (wantsSavings) lines.push(savings.success
       ? (en?'Repair fund':'Fond de reparații')+' · '+money(savings.data.repair.savedBani)+' / '+money(savings.data.repair.targetBani)
       : en?'No savings target has been recorded for this vehicle.':'Nu ai înregistrat o țintă de economisire pentru acest vehicul.');
-    if (wantsAlerts) lines.push((en?'Active Premium alerts for this vehicle':'Alerte Premium active pentru vehicul')+' · '+(context.premiumAlerts?.length ?? 0)+(en?' shown (up to 8).':' afișate (maximum 8).'));
+    if (wantsAlerts) lines.push(
+      context.premiumAlerts?.length
+        ? (en?'Active Premium alerts shown for this vehicle':'Alerte Premium active afișate pentru vehicul')+' · '+context.premiumAlerts.length
+        : en?'There are no active Premium alerts for this vehicle.':'Vehiculul nu are alerte Premium active.',
+      en?'[Open Notifications](/cont?tab=Notific%C4%83ri)':'[Deschide notificările](/cont?tab=Notific%C4%83ri)',
+    );
     if (maintenance && projectedOil) lines.push((en?'Estimated oil service from comparable recorded work':'Termen estimat pentru schimbul de ulei pe baza istoricului')+' · '+projectedOil.nextKm.toLocaleString(language)+' km');
     if (!financial && !maintenance && !docs && !wantsScan && !wantsPassport && !wantsSavings && !wantsAlerts) lines.push(en ? 'Ask about expenses, service thresholds or document expiry. Open-ended answers require the AI provider.' : 'Poți întreba despre cheltuieli, praguri de revizie sau expirarea documentelor. Întrebările deschise necesită furnizorul AI.');
     return lines.join('\n');

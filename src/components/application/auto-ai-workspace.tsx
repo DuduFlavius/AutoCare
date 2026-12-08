@@ -27,8 +27,9 @@ type DashboardData = Awaited<ReturnType<typeof dashboard>>;
 type Vehicle = Awaited<ReturnType<typeof dashboard>>['vehicles'][number];
 type Turn = AiTurn;
 type Mode = 'chat' | 'analysis' | 'monthly' | 'annual' | 'finance' | 'maintenance';
-import {standardScanCategories,premiumScanCategories} from '@/lib/scan-fields';
+import {standardScanCategories,premiumScanCategories,scanFileLimit} from '@/lib/scan-fields';
 const localScan = signature232();
+const maxScanMb = scanFileLimit(localScan) / 1024 ** 2;
 const categories = localScan ? premiumScanCategories : standardScanCategories;
 const scanNames: Record<string,string> = {'Bon combustibil':'Fuel receipt','Factură service':'Service invoice','Evidență kilometraj':'Odometer photo','Rovinietă':'Road vignette','Talon':'Registration certificate',
   'Alt document':'Other document','CIV':'Vehicle identity card (CIV)','Bon fiscal':'Fiscal receipt','Factură':'Invoice'};
@@ -44,7 +45,7 @@ function requestErrorEnglish(message: string) {
   if (/limit|429/i.test(message)) return 'The request limit has been reached. Please try again later.';
   if (/Premium/i.test(message)) return 'An active Premium subscription is required.';
   if (/configurat|API|Gemini|furnizor/i.test(message)) return 'The AI service is temporarily unavailable. Please try again later.';
-  if (/PDF|document|fișier/i.test(message)) return 'The document could not be processed. Use a clear PDF, JPEG or PNG, up to 2 MB.';
+  if (/PDF|document|fișier/i.test(message)) return 'The document could not be processed. Use a clear PDF, JPEG or PNG, up to ' + maxScanMb + ' MB.';
   return 'The request could not be completed. Please try again.';
 }
 const json = (method: string, body: unknown) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -77,6 +78,7 @@ export function AutoAiWorkspace({ vehicles, vehicleId, onVehicle, premium, prici
 }
 
 function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehiclePicker, insights }: { insights?:(question:string)=>ReactNode; vehiclePicker?:ReactNode; vehicleId: string; available: boolean; preview: boolean; onSaved: () => Promise<void>; onExit?:()=>void }) {
+  const canChat = available || localScan;
   const language = useApplicationLanguage();
   const locale = useApplicationLocale();
   const en = language === 'en';
@@ -245,7 +247,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
   }
 
   function ask(value: string, mode: Mode = 'chat', regenerate?: Turn, requestId = crypto.randomUUID()) {
-    if (preview || !available || loading || action.current || !value.trim()) return;
+    if (preview || !canChat || loading || action.current || !value.trim()) return;
     const text = value.trim();
     const conversationId = activeConversation && !activeConversation.startsWith('legacy:') ? activeConversation : regenerate ? undefined : crypto.randomUUID();
     if (conversationId) setActiveConversation(conversationId);
@@ -257,7 +259,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
     setQuestion('');
     void run(async signal => {
       const existingTurns = conversationId === activeConversation || regenerate ? visibleTurns : [];
-      const payload=json('POST',{vehicleId,question:text,language,mode,conversationId,requestId,contextTurns:Math.min(4,existingTurns.length),contextIds:existingTurns.filter(turn=>turn.id!==regenerate?.id).slice(-4).map(turn=>turn.id),excludeTurnId:regenerate?.id});
+      const payload=json('POST',{vehicleId,question:text,language,mode,conversationId,requestId,localFallback:localScan && !available,contextTurns:Math.min(4,existingTurns.length),contextIds:existingTurns.filter(turn=>turn.id!==regenerate?.id).slice(-4).map(turn=>turn.id),excludeTurnId:regenerate?.id});
       const response=await fetch('/api/v1/auto-assistant/stream',{...payload,headers:{...payload.headers,Accept:'application/x-ndjson'},signal,cache:'no-store'});
       if(!response.ok){
         const error=await response.json().catch(()=>({}));
@@ -361,7 +363,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
   function extract(file: File) {
     if ((!available && !localScan) || preview || action.current) return;
     if (!['application/pdf', 'image/png', 'image/jpeg'].includes(file.type)) { setError(t('Alege un PDF, JPEG sau PNG.', 'Choose a PDF, JPEG or PNG.')); return; }
-    if (file.size > 2097152) { setError(t('Maximum 2 MB per fișier.', 'Maximum 2 MB per file.')); return; }
+    if (file.size > scanFileLimit(localScan)) { setError(t(`Maximum ${maxScanMb} MB per fișier.`, `Maximum ${maxScanMb} MB per file.`)); return; }
     const draft:Scan={file,vehicleId,category:'Alt document',number:'',date:'',expiresAt:'',amountRon:''};
     if (localScan) {setScan(draft);setToolsOpen(true);}
     void run(async signal => {
@@ -432,7 +434,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
       <div className="ac-ai-main" inert={drawerOpen}>
       <section className="ac-ai-chat" aria-label={t('Conversație AutoCare AI', 'AutoCare AI conversation')}>
         <div className="ac-ai-heading"><button type="button" className="ac-ai-back" aria-label={t('Înapoi la Acasă','Back to Home')} onClick={()=>onExit?onExit():window.location.assign('/cont?tab=Dashboard')}><ChevronLeft size={22}/></button>
-          <div className="ac-ai-brand"><span className="ac-ai-brand-icon"><Sparkles size={21}/></span><div><h3>AutoCare AI</h3><span className="ac-ai-online" data-available={available}><i/>{available ? t('Asistentul tău auto', 'Your car assistant') : t('Indisponibil', 'Unavailable')}</span></div></div>
+          <div className="ac-ai-brand"><span className="ac-ai-brand-icon"><Sparkles size={21}/></span><div><h3>AutoCare AI</h3><span className="ac-ai-online" data-available={canChat}><i/>{available ? t('Asistentul tău auto', 'Your car assistant') : localScan ? t('Analiză locală', 'Local analysis') : t('Indisponibil', 'Unavailable')}</span></div></div>
           <div className="ac-ai-header-actions">
             <button type="button" ref={historyTrigger} className="ac-ai-history-trigger" title={t('Istoric conversații', 'Conversation history')} aria-label={t('Istoric conversații', 'Conversation history')} aria-expanded={historyOpen} aria-controls={historyOpen ? 'ac-ai-history' : undefined} onClick={() => historyOpen ? closeHistory() : setHistoryOpen(true)}><PanelLeft size={20}/></button>
             <button className="ac-ai-new-chat" type="button" aria-label={t('Conversație nouă', 'New chat')} disabled={pending || loading} onClick={() => newConversation()}><Pencil size={18}/><span>{t('Chat nou', 'New chat')}</span></button>
@@ -448,7 +450,9 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
           {visibleTurns.length>0&&selectedGroup?.title&&<strong data-user-content title={selectedGroup.title}>{selectedGroup.title}</strong>}
         </div>
 
-        {!available && <p className="ac-ai-state" role="status">{t('AI-ul nu este disponibil momentan. Încearcă mai târziu sau contactează suportul.', 'AI is currently unavailable. Try later or contact support.')}</p>}
+        {!available && <p className="ac-ai-state" role="status">{localScan
+          ? t('În modul local poți întreba despre datele salvate și instrumentele Premium.', 'In local mode you can ask about saved records and Premium tools.')
+          : t('AI-ul nu este disponibil momentan. Încearcă mai târziu sau contactează suportul.', 'AI is currently unavailable. Try later or contact support.')}</p>}
         <div ref={messageScroll} className="ac-ai-message-scroll" role="log" aria-label={t('Mesaje', 'Messages')} aria-busy={pending || loading} onScroll={event => { const el = event.currentTarget; autoScroll.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100; setAtBottom(autoScroll.current); }}>
           {loading ? <div className="ac-ai-loading" role="status"><Sparkles size={24}/>{t('Se încarcă conversațiile…', 'Loading conversations…')}</div> : visibleTurns.length || pendingQuestion ? <ol className="ac-ai-turns" aria-live="polite">
             {visibleTurns.map((turn, index) => pendingQuestion && retry.current?.replace?.id===turn.id ? null : <li key={turn.id}>
@@ -459,7 +463,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
                   if(navigator.share) void navigator.share({text:turn.answer}).catch(cause=>{if(cause.name!=='AbortError')setError(t('Distribuirea a eșuat.','Could not share the answer.'));});
                   else void navigator.clipboard.writeText(turn.answer).then(()=>setNotice(t('Răspuns copiat pentru distribuire.','Answer copied for sharing.'))).catch(()=>setError(t('Răspunsul nu a putut fi copiat.','Could not copy the answer.')));
                 }}><Share2 size={15}/></button>
-                {index === visibleTurns.length - 1 && <button type="button" disabled={pending || !available} title={t('Regenerează răspunsul', 'Regenerate answer')} aria-label={t('Regenerează răspunsul', 'Regenerate answer')} onClick={() => ask(turn.question, 'chat', turn)}><RotateCcw size={15}/></button>}
+                {index === visibleTurns.length - 1 && <button type="button" disabled={pending || !canChat} title={t('Regenerează răspunsul', 'Regenerate answer')} aria-label={t('Regenerează răspunsul', 'Regenerate answer')} onClick={() => ask(turn.question, 'chat', turn)}><RotateCcw size={15}/></button>}
                 <button type="button" disabled={pending} aria-pressed={turn.feedback === 1} title={t('Răspuns util', 'Helpful answer')} aria-label={t('Răspuns util', 'Helpful answer')} onClick={() => void feedback(turn, 1)}><ThumbsUp size={15}/></button>
                 <button type="button" disabled={pending} aria-pressed={turn.feedback === -1} title={t('Răspuns neutil', 'Unhelpful answer')} aria-label={t('Răspuns neutil', 'Unhelpful answer')} onClick={() => void feedback(turn, -1)}><ThumbsDown size={15}/></button>
                 <button type="button" disabled={preview || reportedTurns.has(turn.id)} onClick={() => void report(turn)}
@@ -481,30 +485,30 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
               <p>{t('Inteligență dedicată mașinii tale.','Intelligence for your car.')}</p>
             </div>
             <div className="ac-ai-suggestions" role="group" aria-label={t('Subiecte sugerate', 'Suggested topics')}>
-              {suggestions.slice(0,3).map(({ icon: Icon, ...item }) => <button key={item.label} type="button" disabled={preview || pending || !available} onClick={() => {setQuestion(item.question);input.current?.focus();}}>
+              {suggestions.slice(0,3).map(({ icon: Icon, ...item }) => <button key={item.label} type="button" disabled={preview || pending || !canChat} onClick={() => {setQuestion(item.question);input.current?.focus();}}>
                 <Icon size={16} aria-hidden="true"/>
                 <span>{item.label}</span>
                 <ChevronRight size={16} aria-hidden="true"/>
               </button>)}
             </div>
             <details className="sc-ai-more-prompts"><summary>{t('Mai multe sugestii','More suggestions')}</summary>
-              {suggestions.slice(3).map(item=><button type="button" key={item.label} disabled={preview||pending||!available}
+              {suggestions.slice(3).map(item=><button type="button" key={item.label} disabled={preview||pending||!canChat}
                 onClick={()=>{setQuestion(item.question);input.current?.focus();}}>{item.label}</button>)}
             </details>
           </div>}
         </div>
         <footer className="ac-ai-footer">
-          {visibleTurns.length > 0 && <div className="ac-ai-quick-prompts"><button type="button" onClick={() => ask(suggestions[0].question, 'finance')} disabled={pending || loading || preview || !available}><BarChart3 size={14}/>{t('Costuri', 'Costs')}</button><button type="button" onClick={() => ask(suggestions[1].question, 'maintenance')} disabled={pending || loading || preview || !available}><CalendarDays size={14}/>{t('Revizii', 'Maintenance')}</button><button type="button" onClick={() => ask(suggestions[2].question)} disabled={pending || loading || preview || !available}><FileScan size={14}/>{t('Documente', 'Documents')}</button></div>}
+          {visibleTurns.length > 0 && <div className="ac-ai-quick-prompts"><button type="button" onClick={() => ask(suggestions[0].question, 'finance')} disabled={pending || loading || preview || !canChat}><BarChart3 size={14}/>{t('Costuri', 'Costs')}</button><button type="button" onClick={() => ask(suggestions[1].question, 'maintenance')} disabled={pending || loading || preview || !canChat}><CalendarDays size={14}/>{t('Revizii', 'Maintenance')}</button><button type="button" onClick={() => ask(suggestions[2].question)} disabled={pending || loading || preview || !canChat}><FileScan size={14}/>{t('Documente', 'Documents')}</button></div>}
           {!atBottom&&<button type="button" className="ac-ai-jump-bottom" onClick={()=>{autoScroll.current=true;setAtBottom(true);const el=messageScroll.current;if(el)el.scrollTo({top:el.scrollHeight,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}}><ChevronDown size={16}/>{t('Ultimul mesaj','Latest message')}</button>}
           {notice && <p className="ac-ai-notice" role="status">{notice}</p>}
           {error && <p className="ac-ai-inline-error" role="alert">{error}</p>}
           <form className="ac-ai-composer" onSubmit={event => { event.preventDefault(); submitQuestion(); }}>
             <div className="ac-ai-composer-actions">
             <input ref={fileInput} type="file" className="ac-ai-file-input" accept="application/pdf,image/png,image/jpeg" aria-label={t('Scanează un document', 'Scan a document')} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) {setScanPreview(false);extract(file);} }}/>
-            <button className="ac-ai-attach" type="button" title={t('Scanează PDF sau imagine · maximum 2 MB', 'Scan PDF or image · maximum 2 MB')} aria-label={t('Scanează un document sau o imagine', 'Scan a document or image')} disabled={preview || pending || (!available && !localScan)} onClick={() => fileInput.current?.click()}><Plus size={20}/></button>
+            <button className="ac-ai-attach" type="button" title={t(`Scanează PDF sau imagine · maximum ${maxScanMb} MB`, `Scan PDF or image · maximum ${maxScanMb} MB`)} aria-label={t('Scanează un document sau o imagine', 'Scan a document or image')} disabled={preview || pending || (!available && !localScan)} onClick={() => fileInput.current?.click()}><Plus size={20}/></button>
             </div>
-            <textarea ref={input} aria-label={t('Întrebarea ta', 'Your question')} placeholder={t('Întreabă AutoCare…', 'Ask AutoCare…')} rows={1} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); submitQuestion(); } }} minLength={1} maxLength={600} value={question} onChange={event => setQuestion(event.target.value)} required disabled={preview || pending || !available}/>
-            {pending&&pendingQuestion?<button className="ac-ai-send" type="button" aria-label={t('Oprește generarea','Stop generating')} onClick={()=>{action.current?.abort();setNotice(t('Generarea a fost oprită. Poți reîncerca.','Generation stopped. You can retry.'));}}><Square size={19}/></button>:<button className="ac-ai-send" type="submit"  aria-label={t('Trimite mesajul', 'Send message')} disabled={preview || pending || loading || !available || !question.trim()}><ArrowUp size={21}/></button>}
+            <textarea ref={input} aria-label={t('Întrebarea ta', 'Your question')} placeholder={t('Întreabă AutoCare…', 'Ask AutoCare…')} rows={1} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); submitQuestion(); } }} minLength={1} maxLength={600} value={question} onChange={event => setQuestion(event.target.value)} required disabled={preview || pending || !canChat}/>
+            {pending&&pendingQuestion?<button className="ac-ai-send" type="button" aria-label={t('Oprește generarea','Stop generating')} onClick={()=>{action.current?.abort();setNotice(t('Generarea a fost oprită. Poți reîncerca.','Generation stopped. You can retry.'));}}><Square size={19}/></button>:<button className="ac-ai-send" type="submit"  aria-label={t('Trimite mesajul', 'Send message')} disabled={preview || pending || loading || !canChat || !question.trim()}><ArrowUp size={21}/></button>}
           </form>
 
           <details className="ac-ai-disclosure"><summary><ShieldCheck size={13}/>{t('Date și recomandări AI', 'AI data and advice')}<ChevronDown size={13}/></summary><p>{t('Întrebarea, istoricul recent și datele relevante ale mașinii sunt trimise furnizorului AI. Fișierele sunt folosite pentru extragerea datelor, nu ca atașamente în conversație. Recomandările nu înlocuiesc un diagnostic în service.', 'Your question, recent history and relevant vehicle data are sent to the AI provider. Files are used for data extraction, not as conversation attachments. Advice does not replace a professional inspection.')}</p></details>
@@ -590,7 +594,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
           <a href="/cont?tab=Plan+%C3%AEntre%C8%9Binere&drive=points" className="button"><MapPin size={17} /> {t("Hartă și navigație","Map and navigation")}</a>
         </section>
         <section className="card"><h3><FileScan size={18} /> {t('Scanează un document', 'Scan a document')}</h3>
-          <p>{localScan ? t('Acte, bonuri și facturi în format PDF, JPEG sau PNG, până la 2 MB. Extragerea rulează în AutoCare.', 'Documents, receipts and invoices in PDF, JPEG or PNG, up to 2 MB. Extraction runs in AutoCare.') : t('PDF, JPEG sau PNG, maximum 2 MB. Fișierul ales este trimis furnizorului AI pentru extragere.', 'PDF, JPEG or PNG, maximum 2 MB. The selected file is sent to the AI provider for extraction.')}</p>
+          <p>{localScan ? t(`Acte, bonuri și facturi în format PDF, JPEG sau PNG, până la ${maxScanMb} MB. Extragerea rulează în AutoCare.`, `Documents, receipts and invoices in PDF, JPEG or PNG, up to ${maxScanMb} MB. Extraction runs in AutoCare.`) : t('PDF, JPEG sau PNG, maximum 2 MB. Fișierul ales este trimis furnizorului AI pentru extragere.', 'PDF, JPEG or PNG, maximum 2 MB. The selected file is sent to the AI provider for extraction.')}</p>
           <input type="file" aria-label={t('Alege documentul pentru scanare', 'Select a document to scan')} accept="application/pdf,image/png,image/jpeg" disabled={(!available && !localScan) || pending} onChange={event => {
             const file = event.target.files?.[0]; event.target.value = ''; if (file) {setScanPreview(false);extract(file);}
           }} />

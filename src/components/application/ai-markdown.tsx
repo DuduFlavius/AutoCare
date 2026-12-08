@@ -3,18 +3,30 @@
 import { Fragment, type ReactNode } from 'react';
 
 /** Render a restricted Markdown subset as React nodes. Never inject HTML or execute model output. */
+const workspaceLinks = new Set([
+  '/cont?tab=AutoCare+AI&scan=1',
+  '/cont?tab=Premium#premium-mechanic-folder',
+  '/cont?tab=Rapoarte',
+  '/cont?tab=Notific%C4%83ri',
+]);
+
 function inline(source: string): ReactNode[] {
-  const tokens = source.split(/(\[(?:[^\]]+)\]\((?:https?:\/\/[^\s)]+)\)|\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`)/g);
+  const tokens = source.split(/(\[(?:[^\]]+)\]\([^\s)]+\)|\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`)/g);
   const nodes: ReactNode[] = [];
   for (let i = 0; i < tokens.length; i++) {
     const part = tokens[i];
     if (!part) continue;
-    if (part.startsWith('[') && /^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/.test(part)) {
-      const match = /^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/.exec(part)!;
+    const link = /^\[([^\]]+)\]\(([^\s)]+)\)$/.exec(part);
+    if (link) {
+      const [,label,href] = link;
+      if (workspaceLinks.has(href)) {
+        nodes.push(<a key={i} href={href}>{label}</a>);
+        continue;
+      }
       try {
-        const url = new URL(match[2]);
+        const url = new URL(href);
         if (url.protocol === 'https:' || url.protocol === 'http:') {
-          nodes.push(<a key={i} href={url.href} target="_blank" rel="noopener noreferrer nofollow">{match[1]}</a>);
+          nodes.push(<a key={i} href={url.href} target="_blank" rel="noopener noreferrer nofollow">{label}</a>);
           continue;
         }
       } catch { /* render as text */ }

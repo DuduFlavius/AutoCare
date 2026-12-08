@@ -1,3 +1,5 @@
+export const scanFileLimit = (local: boolean) => (local ? 4 : 2) * 1024 * 1024;
+
 export const standardScanCategories = ['RCA', 'ITP', 'Rovinietă', 'CASCO', 'Talon', 'Alt document'] as const;
 export const premiumScanCategories = [...standardScanCategories, 'CIV', 'Bon fiscal', 'Factură', 'Bon combustibil', 'Factură service', 'Evidență kilometraj'] as const;
 

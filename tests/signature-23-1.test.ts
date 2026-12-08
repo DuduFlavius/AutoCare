@@ -420,6 +420,16 @@ test('AI in QA without a configured provider reports unavailable and clearly lab
     const result=await calculated.json();
     assert.equal(result.source,'local');
     assert.match(result.answer,/^Analiză locală/);
+    const streamed = await POST(new Request(origin+'/api/v1/auto-assistant/stream',{
+      method:'POST',
+      headers:{Origin:origin,Cookie:accounts.get('owner')!.cookie,Accept:'application/x-ndjson','Content-Type':'application/json'},
+      body:JSON.stringify({...input,localFallback:true,requestId:crypto.randomUUID()}),
+    }),{params:Promise.resolve({path:['auto-assistant']})});
+    assert.equal(streamed.status,200);
+    const events = (await streamed.text()).trim().split('\n').map(line=>JSON.parse(line));
+    assert.equal(events.at(-1)?.type,'done');
+    assert.equal(events.at(-1)?.source,'local');
+
     for (const [question, href] of [
       ['Unde deschid dosarul digital?', 'premium-mechanic-folder'],
       ['Cum scanez o factură?', 'scan=1'],

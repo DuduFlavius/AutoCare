@@ -1,7 +1,7 @@
 name: Android UI preview validation
 on:
   push:
-    branches: [fix/global-controls-gps-fullscreen-20261120, fix/pearl-brand-assets-20261120]
+    branches: [fix/global-controls-gps-fullscreen-20261120, fix/pearl-brand-assets-20261120, feature/signature-26-qa-followup]
     paths: ["mobile/**", ".github/workflows/android-ui-preview.yml"]
   workflow_dispatch:
 permissions:
@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      AUTOCARE_PREVIEW_URL: https://auto-care-git-fix-global-controls-gps-fullscr-66c69c-auto-care4.vercel.app/cont
+      AUTOCARE_PREVIEW_URL: ${{ github.ref_name == 'feature/signature-26-qa-followup' && 'https://auto-care-git-feature-signature-26-qa-followup-auto-care4.vercel.app/cont' || 'https://auto-care-git-fix-global-controls-gps-fullscr-66c69c-auto-care4.vercel.app/cont' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -27,7 +27,18 @@ jobs:
           import fs from 'node:fs';
           const path='mobile/capacitor.config.json';
           const url=new URL(process.env.AUTOCARE_PREVIEW_URL);
-          if(url.protocol!=='https:'||url.hostname!=='auto-care-git-fix-global-controls-gps-fullscr-66c69c-auto-care4.vercel.app')throw Error('Unexpected preview destination');
+          const signatureQa=process.env.GITHUB_REF_NAME==='feature/signature-26-qa-followup';
+          const expected=signatureQa
+            ? 'auto-care-git-feature-signature-26-qa-followup-auto-care4.vercel.app'
+            : 'auto-care-git-fix-global-controls-gps-fullscr-66c69c-auto-care4.vercel.app';
+          if(url.protocol!=='https:'||url.host!==expected||url.pathname!=='/cont')throw Error('Unexpected preview destination');
+          if(signatureQa){
+            const gradlePath='mobile/android/app/build.gradle';
+            const gradle=fs.readFileSync(gradlePath,'utf8');
+            const suffix='applicationIdSuffix ".preview"';
+            if(!gradle.includes(suffix))throw Error('Could not isolate Signature QA package');
+            fs.writeFileSync(gradlePath,gradle.replace(suffix,'applicationIdSuffix ".signature263.qa"'));
+          }
           const config=JSON.parse(fs.readFileSync(path,'utf8'));
           config.server.url=url.href;
           fs.writeFileSync(path,JSON.stringify(config,null,2));
@@ -43,7 +54,7 @@ jobs:
       - name: Archive installable preview APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: AutoCare-UI-GPS-preview-APK
+          name: ${{ github.ref_name == 'feature/signature-26-qa-followup' && 'AutoCare-Signature-26.3-QA-APK' || 'AutoCare-UI-GPS-preview-APK' }}
           path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7

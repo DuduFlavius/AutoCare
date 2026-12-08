@@ -8,11 +8,13 @@ import { db } from './db';
 import * as schema from './schema';
 import { AppError, detectMime, limits, premium, profile } from './service';
 import { recordInput } from './validation';
-import {premiumScanCategories} from './scan-fields';
+import {premiumScanCategories, scanFileLimit} from './scan-fields';
 import {scanProvenanceKey,unchangedOcrFields} from './scan-provenance';
 
 export async function validateScanFile(bytes: Buffer) {
-  if (!bytes.length || bytes.length > 2 * 1024 * 1024) throw new AppError(400, 'Încarcă un document de maximum 2 MB.');
+  const maxBytes = scanFileLimit(signature232());
+  if (!bytes.length || bytes.length > maxBytes)
+    throw new AppError(400, `Încarcă un document de maximum ${maxBytes / 1024 ** 2} MB.`);
   const mime = detectMime(bytes);
   if (mime === 'application/pdf') {
     const pdf = await PDFDocument.load(bytes).catch(() => null);

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {isGoogleMailProductionRequest as allowed} from '../src/lib/google-mail-origin';
+import {googleMailQaRecipient,isGoogleMailProductionRequest as allowed} from '../src/lib/google-mail-origin';
 const origin='https://autocare-jglt.onrender.com';
 const callback=origin+'/api/v1/mail/google/callback';
 const host='autocare-jglt.onrender.com';
@@ -26,4 +26,20 @@ test('a wrong host, forged forwarded host, HTTP, multi-valued headers and cross-
  assert.equal(allowed(request('http://localhost:10000/connect',{...headers,origin:'https://other.invalid'},'POST'),callback,true),false);
  assert.equal(allowed(request('http://localhost:10000/connect',headers,'POST'),callback,true),false);
  assert.equal(allowed(request('https://preview.invalid/callback'),callback),false);
+});
+
+test('Preview Gmail requires the designated branch, isolated recipient and disabled automation', () => {
+  const env = {
+    VERCEL_ENV:'preview',
+    VERCEL_GIT_COMMIT_REF:'feature/qa',
+    AUTOCARE_GMAIL_QA_BRANCH:'feature/qa',
+    AUTOCARE_GMAIL_QA_RECIPIENT:' Inbox@qa.example ',
+    AUTOCARE_MAIL_AUTOMATIONS_ENABLED:'0',
+  };
+  assert.equal(googleMailQaRecipient(env),'inbox@qa.example');
+  assert.equal(googleMailQaRecipient({...env,VERCEL_ENV:'production'}),null);
+  assert.equal(googleMailQaRecipient({...env,VERCEL_GIT_COMMIT_REF:'different'}),null);
+  assert.equal(googleMailQaRecipient({...env,AUTOCARE_MAIL_AUTOMATIONS_ENABLED:'1'}),null);
+  assert.equal(googleMailQaRecipient({...env,AUTOCARE_MONTHLY_REVIEW_MAIL_ENABLED:'1'}),null);
+  assert.equal(googleMailQaRecipient({...env,AUTOCARE_GMAIL_QA_RECIPIENT:'one@qa.example,two@qa.example'}),null);
 });

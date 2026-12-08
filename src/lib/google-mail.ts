@@ -1,3 +1,4 @@
+import { googleMailQaRecipient } from './google-mail-origin';
 import {
   createCipheriv,
   createDecipheriv,
@@ -269,6 +270,8 @@ export async function completeGoogleMail(uid: string, sessionId: string, req: Re
 export async function testGoogleMail(uid: string) {
   await requireFounder(uid);
   const { value, row, c } = await connection();
+  const to = process.env.VERCEL_ENV === 'preview' ? googleMailQaRecipient() : c.from;
+  if (!to) throw new AppError(403, 'Destinatarul Gmail QA nu este autorizat.');
   const key = `google-mail-test:${uid}:${Math.floor(Date.now() / 60000)}`;
   const limit = (
     await db()
@@ -282,14 +285,14 @@ export async function testGoogleMail(uid: string) {
   )[0];
   if (limit.count > 1) throw new AppError(429, 'Poți trimite un singur email de test pe minut.');
   try {
-    const providerId = await sendGoogleMail(c.from, renderEmail('gmail_test'), 'test-' + key);
-    await safeSystemMailLog(uid, 'gmail_test', key, c.from, 'accepted', providerId);
+    const providerId = await deliverGoogleMail(to, renderEmail('gmail_test'), 'test-' + key);
+    await safeSystemMailLog(uid, 'gmail_test', key, to, 'accepted', providerId);
   } catch (e) {
     await safeSystemMailLog(
       uid,
       'gmail_test',
       key,
-      c.from,
+      to,
       e instanceof GoogleDeliveryError ? e.deliveryStatus : 'unknown',
       undefined,
       e instanceof GoogleDeliveryError ? e.code : 'GMAIL_DELIVERY_UNCONFIRMED',
@@ -308,7 +311,7 @@ export async function testGoogleMail(uid: string) {
     .where(and(eq(s.settings.key, row.key), eq(s.settings.value, row.value)))
     .returning({key:s.settings.key});
   if (!updated.length) throw new AppError(409, 'Gmail a acceptat testul, dar conexiunea s-a schimbat între timp. Reîncarcă starea și testează conexiunea curentă.');
-  return { ok: true, to: c.from, testedAt, automaticEnabled: (await automationState()).enabled };
+  return { ok: true, to, testedAt, automaticEnabled: (await automationState()).enabled };
 }
 export async function disconnectGoogleMail(uid: string) {
   await requireFounder(uid);
@@ -332,6 +335,12 @@ export async function gmailReady() {
   return !!value.testedAt && !(await authorizationFailedSince(value.connectedAt));
 }
 export async function sendGoogleMail(to: string, content: EmailContent, deliveryId: string) {
+  if (process.env.VERCEL_ENV === 'preview')
+    throw new GoogleDeliveryError('failed', 'GMAIL_PREVIEW_MANUAL_TEST_ONLY');
+  return deliverGoogleMail(to, content, deliveryId);
+}
+
+async function deliverGoogleMail(to: string, content: EmailContent, deliveryId: string) {
   const { value, c } = await connection();
   if (!/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(to) || /[\r\n]/.test(to + content.subject))
     throw new GoogleDeliveryError('failed', 'INVALID_EMAIL_HEADERS');

@@ -1,3 +1,4 @@
+import {scanFileLimit} from '@/lib/scan-fields';
 import { signature231, signature232, moneyEnabled, moneyExtended } from '@/lib/premium-release-flags';
 import {premiumSmartAlerts, smartAlertPreferencesSchema, updatePremiumSmartAlerts} from '@/lib/premium-smart-alerts';
 import {supportAppDestination} from '@/lib/app-links';
@@ -48,7 +49,7 @@ import { origin } from '@/lib/config';
 import { runJob, sendPushNotification } from '@/lib/reminders';
 import { sendMail } from '@/lib/mail';
 import * as googleMail from '@/lib/google-mail';
-import {isGoogleMailProductionRequest} from '@/lib/google-mail-origin';
+import {googleMailQaRecipient,isGoogleMailProductionRequest} from '@/lib/google-mail-origin';
 import * as mailCenter from '@/lib/mail-center';
 import { renderEmail } from '@/lib/email-templates';
 import {resolveBillingPrice} from '@/lib/stripe-catalog';
@@ -121,8 +122,8 @@ async function bounded(req: Request, max: number) {
 async function body(req: Request) {
   return JSON.parse(Buffer.from(await bounded(req, 65536)).toString('utf8'));
 }
-async function form(req: Request) {
-  const bytes = await bounded(req, 2200000);
+async function form(req: Request, maxBytes = 2200000) {
+  const bytes = await bounded(req, maxBytes);
   return new Response(bytes, {
     headers: { 'Content-Type': req.headers.get('content-type') || '' },
   }).formData();
@@ -301,7 +302,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
                   if (!signal.aborted) output.enqueue(encoder.encode(JSON.stringify(payload) + '\n'));
                 };
                 try {
-                  const result = await askAutoAssistant(uid, vehicleId, question, language, mode, false, contextTurns, conversationId, excludeTurnId, contextIds, {
+                  const result = await askAutoAssistant(uid, vehicleId, question, language, mode, signature232() && localFallback, contextTurns, conversationId, excludeTurnId, contextIds, {
                     requestId, signal, delta: text => send({ type: 'delta', text }),
                     beforeGenerate: async () => {
                       await rate(uid, 'auto-assistant-success-day-v3', 120, 86400000);
@@ -328,7 +329,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       if (route === 'auto-assistant/scan/confirm' && method === 'POST') {
         if (!signature231()) throw new svc.AppError(404, 'Funcție indisponibilă.');
         await rate(uid, 'scan-confirmation', 12);
-        const data = await form(req);
+        const data = await form(req, scanFileLimit(signature232()) + 64 * 1024);
         const file = data.get('file');
         const fields = data.get('record');
         if (!(file instanceof File) || typeof fields !== 'string' || fields.length > 10000)
@@ -348,11 +349,13 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       }
       if (route === 'auto-assistant/scan' && method === 'POST') {
         await rate(uid, 'auto-assistant-scan-day', 6, 86400000);
-        await rate('all', 'ai-provider-scan-day', 100, 86400000);
-        const data = await form(req);
+        const local = signature232();
+        if (!local) await rate('all', 'ai-provider-scan-day', 100, 86400000);
+        const maxBytes = scanFileLimit(local);
+        const data = await form(req, maxBytes + 64 * 1024);
         const file = data.get('file');
-        if (!(file instanceof File) || file.size < 1 || file.size > 2097152)
-          throw new svc.AppError(400, 'Încarcă un document de maximum 2 MB.');
+        if (!(file instanceof File) || file.size < 1 || file.size > maxBytes)
+          throw new svc.AppError(400, `Încarcă un document de maximum ${maxBytes / 1024 ** 2} MB.`);
         return json(await scanAutoDocument(uid, uuid.parse(data.get('vehicleId')), Buffer.from(await file.arrayBuffer())));
       }
     }
@@ -391,13 +394,13 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
     if (path[0] === 'mail' && path[1] === 'google') {
       await founder.requireFounder(uid);
       const gmailCallback=googleMail.googleMailCallback();
-      const gmailOnThisOrigin=process.env.VERCEL_ENV!=='preview' &&
-        isGoogleMailProductionRequest(req,gmailCallback,process.env.RENDER==='true');
+      const gmailOnThisOrigin=(process.env.VERCEL_ENV!=='preview' || !!googleMailQaRecipient()) &&
+        isGoogleMailProductionRequest(req,gmailCallback,process.env.RENDER==='true' && process.env.VERCEL_ENV!=='preview');
       if (route === 'mail/google/status' && method === 'GET')
         return json({...await googleMail.googleMailStatus(uid), availableHere:gmailOnThisOrigin,
           studioUrl:new URL('/admin?mail=1',gmailCallback).href});
       if (!gmailOnThisOrigin)
-        return json({ error: 'Conectarea și testarea Gmail sunt disponibile pe domeniul de producție configurat.' }, 403);
+        return json({ error: 'Conectarea și testarea Gmail sunt disponibile pe domeniul autorizat.' }, 403);
       if (route === 'mail/google/disconnect' && method === 'POST')
         return json(await googleMail.disconnectGoogleMail(uid));
       if (route === 'mail/google/connect' && method === 'POST') {
