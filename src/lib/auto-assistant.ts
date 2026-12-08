@@ -202,8 +202,8 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
   const premiumPhase=signature232();
   const wantsSavings=premiumPhase && /(?:economis|fond de repara|savings|repair fund)/i.test(question);
   const wantsAlerts=premiumPhase && /(?:alerte|notificări|alerts|notifications)/i.test(question);
-  const wantsScan=premiumPhase && /(?:\bscan(?:are|ează|eaza)?\b|\bocr\b)/i.test(question);
-  const wantsPassport=premiumPhase && /(?:pașaport|pasaport|passport|dosar digital|vehicle dossier)/i.test(question);
+  const wantsScan=premiumPhase && /\b(?:scan(?:are|ează|eaza|ez|ning)?|ocr)\b/i.test(question);
+  const wantsPassport=premiumPhase && /(?:pașaport|pasaport|passport|dosar(?:ul)? digital|vehicle dossier)/i.test(question);
   const [savingsRows,noticeData]=await Promise.all([
     wantsSavings ? db().select({value:settings.value}).from(settings).where(eq(settings.key,savingsKey(uid,vehicleId))) : [],
     wantsAlerts ? premiumSmartAlerts(uid,date) : null,

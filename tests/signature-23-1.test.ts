@@ -420,6 +420,14 @@ test('AI in QA without a configured provider reports unavailable and clearly lab
     const result=await calculated.json();
     assert.equal(result.source,'local');
     assert.match(result.answer,/^Analiză locală/);
+    for (const [question, href] of [
+      ['Unde deschid dosarul digital?', 'premium-mechanic-folder'],
+      ['Cum scanez o factură?', 'scan=1'],
+    ]) {
+      const shortcut=await api('owner','auto-assistant','POST',{...input,question,mode:'chat',localFallback:true});
+      assert.equal(shortcut.status,200);
+      assert.ok((await shortcut.json()).answer.includes(href));
+    }
   } finally {keys.forEach((key,index)=>{const value=environment[index];if(value!==undefined)process.env[key]=value;});}
 });
 
