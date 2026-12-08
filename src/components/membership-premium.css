@@ -815,3 +815,25 @@ html body .subscription-options.ac-plan-grid > article.annual-option > :is(a,but
   overflow-wrap: anywhere;
   gap: .5rem;
 }
+
+.ac-advanced { padding: clamp(1rem, 3vw, 2rem); }
+.ac-advanced-search {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: .45rem;
+  align-items: center;
+}
+.ac-advanced-search input { grid-column: 1 / -1; width: 100%; }
+.ac-advanced-nav { display: grid; gap: .8rem; }
+.ac-advanced-nav h3 { margin: 0 0 .45rem; font-size: .95rem; }
+.ac-advanced-nav button[aria-pressed=true] {
+  background: #075662;
+  border-color: #075662;
+  color: #fff;
+}
+.ac-finder-map { min-height: 340px; isolation: isolate; overflow: hidden; border-radius: 1rem; }
+.ac-finder-map .ac-road-map { min-height: 340px; }
+.ac-finder-results { max-height: 19rem; overflow: auto; }
+
+.ac-driver-tool h3[id], #smart-parking-qa { scroll-margin-top: 6rem; }
+.ac-advanced-nav :is(button,.button) { min-height: 2.4rem; }

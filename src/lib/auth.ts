@@ -127,6 +127,9 @@ function makeAuth() {
           if (process.env.VERCEL_ENV === 'preview') {
             const {clearFamilyGrants} = await import('./signature27-family');
             await clearFamilyGrants(user.id);
+            const [{cleanupSignature28},{cleanupFleets}] = await Promise.all([import('./signature28-server'),import('./signature28-business')]);
+            await Promise.all([cleanupSignature28(user.id),cleanupFleets(user.id)]);
+
             await db().delete(schema.settings).where(eq(schema.settings.key, vaultKey(user.id)));
           }
           await db().delete(schema.settings).where(like(schema.settings.key,'security-email-change:'+user.id+':%'));

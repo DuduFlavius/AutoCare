@@ -43,6 +43,8 @@ export type AutoPoint = {
   address?: string;
   hours?: string;
   phone?: string;
+  fuels?: string[];
+  website?: string;
 };
 
 export const defaultAutoPointsArea: MapArea = { latitude: 45.75, longitude: 21.23, zoom: 13 };
@@ -72,6 +74,9 @@ export function parseAutoPoints(data: unknown, category: AutoPointCategory): Aut
     const name = tags?.name ?? tags?.brand ?? tags?.operator;
     const street = [clean(tags?.['addr:street']), clean(tags?.['addr:housenumber'])].filter(Boolean).join(' ');
     const phone = clean(tags?.['contact:phone'] ?? tags?.phone);
+    const fuels = ['diesel','lpg','cng','octane_95','octane_98','e10','e5'].filter(fuel => tags?.['fuel:' + fuel] === 'yes');
+    const webpage = clean(tags?.['contact:website'] ?? tags?.website);
+    const website = webpage && URL.canParse(webpage) && new URL(webpage).protocol === 'https:' ? webpage : undefined;
     return [
       {
         id: row.type + '/' + row.id,
@@ -80,6 +85,8 @@ export function parseAutoPoints(data: unknown, category: AutoPointCategory): Aut
         category,
         address: clean(tags?.['addr:full']) ?? ([street, clean(tags?.['addr:city'])].filter(Boolean).join(', ') || undefined),
         hours: clean(tags?.opening_hours),
+        ...(fuels.length && {fuels}),
+        ...(website && {website}),
         phone: phone && /^\+?[\d ().-]{5,25}$/.test(phone) ? phone : undefined,
         name: typeof name === 'string' ? name.trim().slice(0, 160) || null : null,
       },

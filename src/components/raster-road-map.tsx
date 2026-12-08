@@ -3,7 +3,8 @@ import type { SpeedRoad } from '@/lib/road-speed-limit';
 import { useEffect, useRef, useState } from 'react';
 import { Crosshair } from 'lucide-react';
 import type { Map as LeafletMap, Marker, Polyline } from 'leaflet';
-import { interpolateFix, measuredTransition } from '@/lib/gps-animation';
+import { drivingInsets } from '@/lib/driving-camera';
+import { interpolateFix, measuredTransition, smoothUnmatchedPosition } from '@/lib/gps-animation';
 import { createRoadPositionMarker, updateRoadPositionMarker } from '@/lib/road-position-marker';
 import { autoPointCategories, type AutoPoint, type MapArea } from '@/lib/auto-points';
 import type { GPSFix } from '@/lib/gps-tracking';
@@ -219,21 +220,30 @@ export default function RasterRoadMap({
     wasActive.current = active;
     updateRoadPositionMarker(marker.current?.getElement()?.querySelector<HTMLElement>('.ac-road-position'), active, last, latest.current);
     const from = renderedFix.current ?? last;
+    const box = view.getContainer().getBoundingClientRect();
+    const cockpit = view.getContainer().closest('.sd-live-cockpit');
+    const header = cockpit?.querySelector('.rg-guidance-turn')?.getBoundingClientRect();
+    const dock = cockpit?.querySelector('.sd-permanent-bottom:not([hidden])')?.getBoundingClientRect();
+    const insets = active ? drivingInsets(box.height, header ? Math.max(0,header.bottom-box.top) : 0,
+      dock && dock.top>box.top ? Math.max(0,box.bottom-dock.top) : 0) : {top:0,bottom:0};
+    const offsetY = (insets.top-insets.bottom)/2;
     const began = performance.now();
     let frame = 0;
     const draw=(now:number)=>{
       if (map.current !== view) return;
       const progress = duration ? Math.min(1, (now - began) / duration) : 1;
-      const point = interpolateFix(from, last!, progress);
+      const point = active ? smoothUnmatchedPosition(from,last!,progress,false) : interpolateFix(from,last!,progress);
       const rendered=renderedFix.current;
       if(!rendered||point.latitude!==rendered.latitude||point.longitude!==rendered.longitude)
         marker.current?.setLatLng([point.latitude,point.longitude]);
       renderedFix.current=point;
       if(follow.current&&(progress===1||now-lastPan.current>=100)){
-        const center=view.getCenter(),zoom=view.getZoom();
-        if(zoom<15||Math.abs(center.lat-point.latitude)>1e-7||Math.abs(center.lng-point.longitude)>1e-7){
+        const center=view.getCenter(),zoom=view.getZoom(),nextZoom=Math.max(15,zoom);
+        const pixel=view.project([point.latitude,point.longitude],nextZoom);
+        const targetCenter=view.unproject([pixel.x,pixel.y-offsetY],nextZoom);
+        if(zoom<15||Math.abs(center.lat-targetCenter.lat)>1e-7||Math.abs(center.lng-targetCenter.lng)>1e-7){
           lastPan.current=now;
-          view.setView([point.latitude,point.longitude],Math.max(15,zoom),{animate:false});
+          view.setView(targetCenter,nextZoom,{animate:false});
         }
       }
       if (progress < 1) frame = requestAnimationFrame(draw);

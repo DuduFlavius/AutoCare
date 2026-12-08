@@ -1,6 +1,6 @@
 'use client';
 
-import { signature232, predictEnabled } from '@/lib/premium-release-flags';
+import { signature232, signature27Qa, predictEnabled } from '@/lib/premium-release-flags';
 import MileageDashboard from './mileage-dashboard';
 import {EmptyState} from './application/empty-state';
 import {isFinancialEntry} from '@/lib/finance-overview';
@@ -440,6 +440,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     setAndroidApk(native);
     if(native)setSettingsPanel('overview');
   },[]);
+  const webSmartDriveQa=signature27Qa()&&!previewData;
   const [smartDriveOpened,setSmartDriveOpened]=useState(normalizeWorkspaceTab(initialTab)==='Plan întreținere');
   useEffect(()=>{if(tab==='Plan întreținere')setSmartDriveOpened(true)},[tab]);
   const dashboardRequest = useRef(0);
@@ -1071,7 +1072,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
       {data&&!previewData&&<NativeTripSync ownerId={data.profile.userId} vehicles={data.vehicles.filter(v=>!v.archived)} onUpdated={refresh} onReview={()=>navigate('Plan întreținere')} english={language==='en'}/>}
       <SiteLanguage language={language} />
       <ApplicationHeader android={androidApk} menuOpen={racingMenu} onMenu={()=>setRacingMenu(true)} onHelp={()=>void navigate('Centru de ajutor')} onHome={()=>void navigate('Dashboard')} reference onLanguage={changeLanguage} title={tab === 'Dashboard' ? (language==='en'?'Home':'Acasă') : (tab==='Feedback utilizatori'?(language==='en'?'User feedback':'Feedback utilizatori'):(workspaceSections.find(s=>s.id===tab)?.[language] ?? tab))} name={name} unread={data?.notifications.filter(n=>!n.readAt).length ?? 0} premium={!!data?.premium} onSearch={()=>setLauncherOpen(true)} onNotifications={()=>navigate('Notificări')} onAccount={()=>navigate('Cont')} onPremium={()=>navigate('Premium')} onSignOut={()=>void signOut()} signingOut={signingOut} preview={!!previewData}/>
-      <MobileNavigation android={androidApk} menuOpen={racingMenu} smartDrive={androidApk&&smartDriveEnabled} onMenu={()=>setRacingMenu(true)} tab={tab} navigate={navigate} path={previewData?'/previzualizare':'/cont'} onAdd={()=>setLauncherOpen(true)}/>
+      <MobileNavigation android={androidApk} menuOpen={racingMenu} smartDrive={(androidApk||webSmartDriveQa)&&smartDriveEnabled} onMenu={()=>setRacingMenu(true)} tab={tab} navigate={navigate} path={previewData?'/previzualizare':'/cont'} onAdd={()=>setLauncherOpen(true)}/>
       <main id="workspace-main" tabIndex={-1} aria-busy={busy||!data}
         className={
           'main workspace-' +
@@ -1695,10 +1696,10 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
             )}
             {tab==='Calendar'&&(emptyModule?<EmptyState module="calendar" needsVehicle={needsVehicle} onAction={()=>needsVehicle?openVehicleForm():setModal({kind:'service',planned:true,initialDate:nowDate})}/>:<RacingCalendar data={data} today={nowDate} onOpen={record=>setModal({kind:record.kind as 'document'|'service'|'expense',record})} onCreate={day=>setModal({kind:'service',planned:true,initialDate:day})}/>)}
             {tab === 'Kilometraj' && <><MileageDashboard onAddVehicle={openVehicleForm} cars={data.vehicles} primaryId={primaryVehicleId} timezone={data.profile.timezone} preview={!!previewData} onUpdated={refresh}/>{!needsVehicle&&<details className="ac-mileage-archive"><summary>{language==='en'?'Trips and service forecast':'Călătorii și planificare întreținere'}</summary><MileagePlanner mileageOnly data={data} preview={!!previewData} onUpdated={refresh} onError={setError} /></details>}</>}
-            {tab==='Plan întreținere'&&!androidApk&&(!data.recentTrips.length?<EmptyState module="smartdrive"
+            {tab==='Plan întreținere'&&!androidApk&&!webSmartDriveQa&&(!data.recentTrips.length?<EmptyState module="smartdrive"
               note={['Navigația și înregistrarea traseelor sunt disponibile în aplicația AutoCare pentru Android.','Navigation and trip recording are available in the AutoCare Android app.']}
               action={['Descoperă aplicația Android','Explore the Android app']} onAction={()=>window.location.assign(language==='en'?'/en/download':'/descarca')}/>:<section className="ac-home-smartdrive"><h2>SmartDrive GPS</h2><p>{language==='en'?'Navigation and trip recording are available in the AutoCare Android app.':'Navigația și înregistrarea traseelor sunt disponibile în aplicația AutoCare pentru Android.'}</p><a className="primary" href="/aplicatie-auto">{language==='en'?'Install AutoCare for Android':'Instalează AutoCare pentru Android'}</a><button type="button" onClick={()=>navigate('Kilometraj')}>{language==='en'?'Mileage and trip history':'Kilometraj și istoric trasee'}</button></section>)}
-            {androidApk&&(smartDriveEnabled?(smartDriveOpened||tab==='Plan întreținere')&&<div hidden={tab!=='Plan întreținere'}><MileagePlanner onExit={()=>{void navigate('Dashboard');}} data={data} preview={!!previewData} onUpdated={refresh} onError={setError} driveVisible={tab==='Plan întreținere'} initialDrive={initialDrive}/></div>:tab==='Plan întreținere'&&<SmartDriveMaintenance english={language==='en'} onBack={()=>navigate('Acasă')}/>)}
+            {(androidApk||webSmartDriveQa)&&(smartDriveEnabled?(smartDriveOpened||tab==='Plan întreținere')&&<div hidden={tab!=='Plan întreținere'}><MileagePlanner onExit={()=>{void navigate('Dashboard');}} data={data} preview={!!previewData} onUpdated={refresh} onError={setError} driveVisible={tab==='Plan întreținere'} initialDrive={initialDrive}/></div>:tab==='Plan întreținere'&&<SmartDriveMaintenance english={language==='en'} onBack={()=>navigate('Acasă')}/>)}
             {tab === 'Notificări' && (
               <div className="sig-alert-layout">
                 <aside className="sig-alert-index"><section className="ac-notification-toolbar" data-workspace-ui><span><BellRing size={24} strokeWidth={1.6}/><b>{data.notifications.filter(row=>!row.readAt).length}</b></span><h2>{data.notifications.some(row=>!row.readAt)?(language==='en'?'Your new notifications':'Notificările tale noi'):(language==='en'?'You are up to date':'Ești la zi')}</h2><p>{language==='en'?'Your vehicle deadlines and important alerts, in one place.':'Termenele mașinii și alertele importante, într-un singur loc.'}</p><button className="ac-m-primary" type="button" disabled={busy||!!previewData} onClick={()=>void act(registerPush,language==='en'?'Notifications activated on this device.':'Notificările au fost activate pe acest dispozitiv.') }><BellRing size={18}/>{language==='en'?'Activate notifications':'Activează notificările'}</button></section>
@@ -1771,6 +1772,11 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                 preview={!!previewData}
                 invoices={invoices}
                 navigate={navigate}
+                onAskVehicle={async (id,question)=>{
+                  if(!activeCars.some(car=>car.id===id))return;
+                  try {sessionStorage.setItem('autocare-ai-draft:'+id,question);}catch{/* The selected vehicle still opens. */}
+                  await navigate('AutoCare AI','push',id);
+                }}
                 onRecord={record=>setModal({kind:record.kind as 'document'|'service'|'expense',record})}
                 busy={busy}
                 checkout={startCheckout}

@@ -1,3 +1,6 @@
+import {signature27Qa} from './premium-release-flags';
+import {readSignatureLedger} from './signature28-server';
+import {batteryAnomaly,type StoredSignatureEntry} from './signature28';
 import {and, eq, inArray} from 'drizzle-orm';
 import {z} from 'zod';
 import {db} from './db';
@@ -12,6 +15,7 @@ const month = z.number().int().min(1).max(12);
 export const smartAlertPreferencesSchema = z.object({
   seasonal:z.boolean(), goals:z.boolean(), unusual:z.boolean(), budgets:z.boolean(),
   documents:z.boolean().optional(), maintenance:z.boolean().optional(),
+  recall:z.boolean().optional(), battery:z.boolean().optional(),
   springMonth:month, autumnMonth:month,
 }).strict().refine(value=>value.springMonth!==value.autumnMonth);
 type Preferences = z.infer<typeof smartAlertPreferencesSchema>;
@@ -22,13 +26,13 @@ export const premiumSmartAlertKey = (uid:string)=>'premium-smart-alerts:'+uid;
 type AlertRecord = FinanceEntry & {title:string; expiresAt?:string|null; nextKm?:number|null};
 type Vehicle = {id:string; brand:string; model:string; archived:boolean; odometer?:number};
 export type SmartAlert = {
-  id:string; kind:'spring'|'autumn'|'goal'|'repair'|'unusual'|'budget'|'document'|'maintenance';
+  id:string; kind:'spring'|'autumn'|'goal'|'repair'|'unusual'|'budget'|'document'|'maintenance'|'recall'|'battery';
   vehicleId:string; vehicle:string; date:string; amountBani?:number; subject?:string; remainingKm?:number; dueDate?:string; inDeadlineCenter?:boolean;
 };
 
 export function calculatePremiumSmartAlerts(
   vehicles:Vehicle[], records:AlertRecord[], today:string, saved:Saved,
-  savings:Map<string,VehicleSavings>, budgets:Record<string,number>,
+  savings:Map<string,VehicleSavings>, budgets:Record<string,number>, advanced:StoredSignatureEntry[] = [],
 ):SmartAlert[] {
   const out:SmartAlert[]=[];
   const excluded=new Set(saved.dismissed);
@@ -84,6 +88,22 @@ export function calculatePremiumSmartAlerts(
         kind:'unusual',date:row.date,amountBani:row.amountBani,subject:rows.find(item=>item.id===row.id)?.title,
       });
     }
+    const ledger=advanced.filter(row=>row.vehicleId===car.id && row.date<=today);
+    if (saved.preferences.recall !== false) {
+      const confirmed=ledger.filter(row=>row.kind==='recall');
+      const handled=new Set<string>();
+      for (const row of confirmed) {
+        const code=row.campaign.trim().toUpperCase();
+        if (handled.has(code)) continue;
+        handled.add(code);
+        if (row.resolution==='confirmed') add('recall:'+row.id,{kind:'recall',date:row.date,subject:row.campaign});
+      }
+    }
+    if (saved.preferences.battery !== false) {
+      const [recent,...earlier]=ledger.filter(row=>row.kind==='battery').filter(row=>row.context==='resting');
+      if (recent && batteryAnomaly(recent.voltage,earlier.slice(0,10).map(row=>row.voltage)))
+        add('battery:'+recent.id,{kind:'battery',date:recent.date,subject:recent.voltage.toFixed(2)+' V'});
+    }
     const limit=budgets[car.id];
     if (saved.preferences.budgets && Number.isSafeInteger(limit) && limit>0) {
       const current=financeOverview(rows,today,car.id).monthBani;
@@ -98,9 +118,10 @@ async function currentAlerts(uid:string,today:string,storage:Pick<ReturnType<typ
   const stateKey=premiumSmartAlertKey(uid);
   const budgetKey=financeBudgetKey(uid);
   const keys=[stateKey,budgetKey,...cars.map(car=>savingsKey(uid,car.id))];
-  const [records,settings]=await Promise.all([
+  const [records,settings,advanced]=await Promise.all([
     storage.select().from(schema.records).where(eq(schema.records.userId,uid)),
     storage.select().from(schema.settings).where(inArray(schema.settings.key,keys)),
+    process.env.VERCEL_ENV==='preview' && signature27Qa() ? readSignatureLedger(uid,undefined,storage) : [],
   ]);
   const values=new Map(settings.map(row=>[row.key,row.value]));
   const parsed=savedSchema.safeParse(values.get(stateKey));
@@ -111,7 +132,7 @@ async function currentAlerts(uid:string,today:string,storage:Pick<ReturnType<typ
     const result=savingsSchema.safeParse(values.get(savingsKey(uid,car.id)));
     if(result.success)savings.set(car.id,result.data);
   }
-  return {saved,alerts:calculatePremiumSmartAlerts(cars,records,today,saved,savings,budget.success?budget.data:{})};
+  return {saved,alerts:calculatePremiumSmartAlerts(cars,records,today,saved,savings,budget.success?budget.data:{},advanced)};
 }
 
 export async function premiumSmartAlerts(uid:string,today:string) {

@@ -1,0 +1,150 @@
+import {after,before,test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {eq} from 'drizzle-orm';
+import {db,closeLocalDb} from '../src/lib/db';
+import {migrate} from '../scripts/migrate';
+import * as schema from '../src/lib/schema';
+import {GET,POST,PUT,DELETE} from '../src/app/api/v1/[...path]/route';
+import {auth} from '../src/lib/auth';
+import {askAutoAssistant} from '../src/lib/auto-assistant';
+import {batteryAnomaly,estimateMarket,fuelSaving,signatureEntry,type SignatureEntry} from '../src/lib/signature28';
+import {smoothUnmatchedPosition} from '../src/lib/gps-animation';
+import {parseAutoPoints} from '../src/lib/auto-points';
+import {localDate} from '../src/lib/config';
+
+delete process.env.DATABASE_URL;
+delete process.env.GEMINI_API_KEY;
+delete process.env.OPENAI_API_KEY;
+process.env.LOCAL_DATABASE_PATH = 'memory';
+process.env.APP_URL = 'http://localhost:3000';
+process.env.BETTER_AUTH_SECRET = 'signature28-local-test-only-secret-935a';
+process.env.AUTOCARE_REQUIRE_EMAIL_VERIFICATION = 'false';
+process.env.VERCEL_ENV = 'preview';
+process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_27_QA = '1';
+process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 = '1';
+process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232 = '1';
+process.env.NEXT_PUBLIC_AUTOCARE_PREMIUM_WEB_RELEASE = '0';
+
+const today = localDate(new Date(),'Europe/Bucharest');
+const accounts: {id:string;email:string;cookie:string;vehicle:string}[] = [];
+const path = 'signature28/';
+async function account(index:number) {
+  const email = 's28-test-'+index+'@example.invalid';
+  const password = 'local-s28-fixture-password-9876';
+  const response = await auth().handler(new Request('http://localhost:3000/api/auth/sign-up/email',{method:'POST',
+    headers:{Origin:'http://localhost:3000','Content-Type':'application/json'},body:JSON.stringify({name:'Signature 28 QA',email,password})}));
+  assert.equal(response.status,200);
+  const {user} = await response.json();
+  const id = user.id as string;
+  await db().update(schema.user).set({emailVerified:true}).where(eq(schema.user.id,id));
+  if (index!==1) await db().insert(schema.premiumGrants).values({id:randomUUID(),userId:id,note:'QA'});
+  const vehicle = randomUUID();
+  await db().insert(schema.vehicles).values({id:vehicle,userId:id,brand:'Dacia',model:'Logan',year:2021,plate:'QA-'+index,fuel:'Diesel'});
+  return {id,email,cookie:response.headers.getSetCookie().map(row=>row.split(';')[0]).join('; '),vehicle};
+}
+async function request(index:number,endpoint:string,method:'GET'|'POST'|'PUT'|'DELETE'='GET',body?:unknown) {
+  const owner=accounts[index];
+  return {GET,POST,PUT,DELETE}[method](new Request('http://localhost:3000/api/v1/'+endpoint,{method,
+    headers:{Origin:'http://localhost:3000','Content-Type':'application/json',Cookie:owner?.cookie??'',
+      ...(owner && {'x-autocare-account':owner.id})},body:body===undefined?undefined:JSON.stringify(body)}),
+    {params:Promise.resolve({path:endpoint.split('?')[0].split('/')})});
+}
+before(async()=>{await migrate();for(let index=0;index<3;index++) accounts.push(await account(index));});
+after(closeLocalDb);
+
+test('Signature 28 requires comparable independent listings for its market estimate',()=>{
+  const base = {kind:'market',date:'2026-10-10',year:2020,mileage:72100,currency:'EUR'} as const;
+  const history = [12000,13500,14700].map((price,index)=>({...base,price,url:'https://example.invalid/'+index}));
+  assert.equal(estimateMarket([...history.slice(0,2),history[1]],{year:2021,odometer:80000},'EUR').latest,undefined);
+  const range=estimateMarket(history,{year:2021,odometer:80000},'EUR');
+  assert.equal(range.latest?.median,13500);
+  assert.equal(range.latest?.high,14700);
+  assert.equal(estimateMarket(history,{year:2021,odometer:180000},'EUR').latest,undefined);
+  assert.equal(estimateMarket(history,{year:2021,odometer:80000},'RON').latest,undefined);
+  assert.equal(signatureEntry.safeParse({...history[0],url:'javascript:alert(1)'}).success,false);
+  assert.equal(fuelSaving(7.32,7.81,35),1715);
+  assert.equal(batteryAnomaly(12.05,[12.6,12.7,12.6]),true);
+  assert.equal(batteryAnomaly(12.05,[12.6,12.7]),false);
+});
+
+test('Signature 28 gates saved vehicle data, retries idempotently and clears completed recall alerts',async()=>{
+  const vehicleId=accounts[0].vehicle;
+  assert.equal((await request(-1,path+'entries?vehicle='+vehicleId)).status,401);
+  assert.equal((await request(1,path+'entries?vehicle='+accounts[1].vehicle)).status,403);
+  assert.equal((await request(2,path+'entries?vehicle='+vehicleId)).status,404);
+  const read = {kind:'obd',date:today,codes:['P0133'],voltage:12.4,rpm:null,coolant:null,source:'adapter-export'} satisfies SignatureEntry;
+  const payload = {vehicleId,id:randomUUID(),entry:read};
+  assert.equal((await request(0,path+'entries','POST',payload)).status,201);
+  assert.equal((await request(0,path+'entries','POST',payload)).status,201);
+  assert.equal((await request(0,path+'entries','POST',{...payload,entry:{...read,voltage:12.8}})).status,409);
+  assert.equal(((await (await request(0,path+'entries?vehicle='+vehicleId)).json()) as unknown[]).length,1);
+  assert.equal((await request(2,path+'entries/'+payload.id,'DELETE')).status,404);
+  assert.match((await askAutoAssistant(accounts[0].id,vehicleId,'Arată codurile OBD înregistrate','ro','chat',true)).answer,/P0133/);
+  const entry={kind:'recall',date:today,campaign:'QA-CAMPAIGN',url:'https://www.rarom.ro/?page_id=300784',
+    resolution:'confirmed'} satisfies SignatureEntry;
+  assert.equal((await request(0,path+'entries','POST',{vehicleId,id:randomUUID(),entry:{...entry,url:'https://other.invalid'}})).status,422);
+  assert.equal((await request(0,path+'entries','POST',{vehicleId,id:randomUUID(),entry})).status,201);
+  const active = await (await request(0,'notifications/premium')).json();
+  assert.ok(active.alerts.some((alert:{kind:string;subject:string})=>alert.kind==='recall'&&alert.subject===entry.campaign));
+  assert.equal((await request(0,path+'entries','POST',{vehicleId,id:randomUUID(),entry:{...entry,resolution:'completed'}})).status,201);
+  const finished = await (await request(0,'notifications/premium')).json();
+  assert.ok(!finished.alerts.some((alert:{kind:string})=>alert.kind==='recall'));
+});
+
+test('Business separates organisations, limits driver projections and enforces revocation on every request',async()=>{
+  const owner=accounts[0],driver=accounts[1],other=accounts[2];
+  const extra=randomUUID();
+  await db().insert(schema.vehicles).values({id:extra,userId:owner.id,brand:'Dacia',model:'Duster',plate:'QA-FLEET-2',year:2020,fuel:'Diesel'});
+  await db().insert(schema.records).values({id:randomUUID(),userId:owner.id,vehicleId:owner.vehicle,
+    date:today,kind:'expense',title:'QA fleet expense',category:'Carburant',amountBani:12345});
+  const fleet={name:'Local isolated fleet',vehicleIds:[owner.vehicle,extra],drivers:[{email:driver.email,vehicleIds:[extra]}]};
+  assert.equal((await request(0,path+'business','POST',{...fleet,vehicleIds:[other.vehicle]})).status,400);
+  const denied=await request(0,path+'business','POST',{...fleet,vehicleIds:[other.vehicle],drivers:[]});
+  assert.equal(denied.status,404);
+  const res=await request(0,path+'business','POST',fleet);
+  assert.equal(res.status,201);
+  const {id,revision}=await res.json();
+  assert.equal((await request(2,path+'business/'+id)).status,404);
+  const assigned=await (await request(1,path+'business/'+id)).json();
+  assert.equal(assigned.role,'driver');
+  assert.deepEqual(assigned.cars.map((row:{id:string})=>row.id),[extra]);
+  assert.equal(assigned.cars[0].totalBani,null);
+  assert.equal(assigned.configuration,null);
+  assert.equal((await request(1,path+'business/'+id+'/csv')).status,403);
+  assert.equal((await request(1,path+'business/'+id,'PUT',{fleet,revision})).status,403);
+  const csv=await request(0,path+'business/'+id+'/csv');
+  assert.equal(csv.status,200);
+  assert.match(await csv.text(),/123\.45/);
+  assert.equal((await request(0,path+'business/'+id,'PUT',{fleet:{...fleet,drivers:[]},revision})).status,200);
+  assert.equal((await request(1,path+'business/'+id)).status,404);
+  assert.equal((await request(0,path+'business/'+id,'PUT',{fleet,revision})).status,409);
+});
+
+test('Finder preserves metadata and the camera eases small precise GPS moves',()=>{
+  const output=parseAutoPoints({elements:[{id:1,type:'node',lat:44.4,lon:26.1,tags:{name:'Sample fixture',
+    'fuel:diesel':'yes','fuel:lpg':'no','contact:website':'https://example.invalid'}}]},'fuel');
+  assert.deepEqual(output[0].fuels,['diesel']);
+  assert.equal(output[0].website,'https://example.invalid');
+  const from={latitude:44.4,longitude:26.1,accuracy:8,timestamp:1000,speed:5,heading:90,altitude:null};
+  const to={...from,longitude:26.1002,timestamp:2000};
+  const middle=smoothUnmatchedPosition(from,to,.5,false);
+  assert.ok(middle.longitude>from.longitude && middle.longitude<to.longitude);
+  const gap={...to,longitude:26.104};
+  assert.equal(smoothUnmatchedPosition(from,gap,.5,false).longitude,from.longitude);
+});
+
+test('Fuel Finder attributes fresh source prices to their own station and grade',async()=>{
+  const {parseFuelDataset,nearbyPriceStations}=await import('../src/lib/fuel-price-source');
+  const template={station_id:'P17',brand:'QA fixture',network:'Example',city:'București',address:null,
+    lat:'44.4320',lng:'26.1020',fuel_slug:'motorina-standard',unit:'L',last_updated:'2026-12-07T08:00:00+00:00',price_ron_per_unit:7.45};
+  const rows=parseFuelDataset({rows:[template,{...template,price_ron_per_unit:7.28,last_updated:'2026-12-07T09:00:00Z'},
+    {...template,fuel_slug:'benzina-standard',price_ron_per_unit:6.99},{...template,lat:'not-a-coordinate'},
+    {...template,price_ron_per_unit:1,last_updated:'2027-01-01T00:00:00Z'}]});
+  const now=Date.parse('2026-12-08T10:00:00Z');
+  const location={latitude:44.432,longitude:26.102};
+  assert.equal(nearbyPriceStations(rows,location,'diesel',now)[0].providerQuote?.price,7.28);
+  assert.equal(nearbyPriceStations(rows,location,'petrol-standard',now)[0].providerQuote?.price,6.99);
+  assert.deepEqual(nearbyPriceStations(rows,location,'e10',now),[]);
+  assert.deepEqual(nearbyPriceStations(rows,{latitude:46.75,longitude:23.6},'diesel',now),[]);
+});

@@ -1,4 +1,6 @@
-import { signature231, signature232 } from '@/lib/premium-release-flags';
+import {readSignatureLedger} from './signature28-server';
+import {estimateMarket,obdSystem} from './signature28';
+import { signature231, signature232, signature27Qa } from '@/lib/premium-release-flags';
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { PDFDocument } from 'pdf-lib';
 import { z } from 'zod';
@@ -210,7 +212,35 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
   ]);
   const savings=savingsSchema.safeParse(savingsRows[0]?.value);
   const projectedOil=premiumPhase?historicalOilForecast(services,vehicleId,date):null;
+  const advancedQuery = process.env.VERCEL_ENV==='preview' && signature27Qa() ? {
+    obd:/\b(?:obd|dtc|diagno|diagnostic|[pcbu][0-3][0-9a-f]{3})/i.test(question),
+    tyres:/anvelop|pneu|tyre|tire/i.test(question),
+    battery:/bater|battery|voltaj|voltage/i.test(question),
+    recalls:/rechem|recall/i.test(question),
+    market:/market value|valoarea de pia|depreci/i.test(question),
+    fuel:/carburant|pret.*benz|fuel price|motorin/i.test(question),
+  } : null;
+  const advanced = advancedQuery && Object.values(advancedQuery).some(Boolean)
+    ? await readSignatureLedger(uid,vehicleId)
+    : [];
+  const marketSnapshot = advancedQuery?.market
+    ? estimateMarket(advanced.filter(row=>row.kind==='market'),vehicle,language==='en'?'EUR':'RON').latest
+    : undefined;
+  const advancedFacts = {
+    ...(advancedQuery?.obd && {diagnostics:advanced.filter(row=>row.kind==='obd').slice(0,6)
+      .map(row=>({date:row.date,codes:row.codes,voltage:row.voltage,rpm:row.rpm,source:row.source}))}),
+    ...(advancedQuery?.tyres && {tyreReadings:advanced.filter(row=>row.kind==='tyre').slice(0,8)
+      .map(row=>({date:row.date,position:row.position,depthMm:row.depth,mileage:row.mileage}))}),
+    ...(advancedQuery?.battery && {batteryVoltage:advanced.filter(row=>row.kind==='battery').slice(0,6)
+      .map(row=>({date:row.date,volts:row.voltage,context:row.context}))}),
+    ...(advancedQuery?.recalls && {ownerRecordedRecallStatus:advanced.filter(row=>row.kind==='recall').slice(0,8)
+      .map(row=>({date:row.date,campaign:row.campaign,status:row.resolution,reference:row.url}))}),
+    ...(advancedQuery?.market && {marketAskingPriceEstimate:marketSnapshot ?? null}),
+    ...(advancedQuery?.fuel && {ownerRecordedRONPerLitre:advanced.filter(row=>row.kind==='fuel').slice(0,6)
+      .map(row=>({fuel:row.fuel,date:row.date,price:row.price,reference:row.url}))}),
+  };
   const context = {
+    ...advancedFacts,
     ...(wantsScan && {scanWorkspace:'/cont?tab=AutoCare+AI&scan=1'}),
     ...(wantsPassport && {passportWorkspace:'/cont?tab=Premium#premium-mechanic-folder'}),
     ...(wantsSavings && {savings:savings.success?{goal:{savedBani:savings.data.goal.savedBani,targetBani:savings.data.goal.targetBani},repair:savings.data.repair}:null}),
@@ -248,6 +278,25 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
     const financial = ['finance', 'monthly', 'annual'].includes(mode) || /cheltu|cost|bani|buget|econom|spend|financ|expense|compar/.test(words);
     const maintenance = ['maintenance', 'analysis'].includes(mode) || /ulei|revizi|service|intervent|distribut|intretin|mainten|oil|verific|kilomet/.test(words);
     const docs = mode === 'analysis' || /document|expir|rca|itp|rovini/.test(words);
+    if (advancedQuery?.obd) {
+      const systems={powertrain:en?'powertrain':'motor și transmisie',chassis:en?'chassis':'șasiu',body:en?'body':'caroserie',network:en?'network':'rețea'};
+      const codes = [...new Set(advancedFacts.diagnostics?.flatMap(row=>row.codes) ?? [])];
+      lines.push(en ? 'Imported diagnostic codes, grouped by system. These codes do not identify a confirmed fault cause.' :
+        'Coduri de diagnoză importate, grupate pe sisteme. Codurile nu confirmă cauza unei defecțiuni.');
+      lines.push(codes.length ? codes.map(code=>code+' · '+systems[obdSystem(code)]).join(' / ') :
+        en?'No diagnostic codes recorded for this vehicle.':'Nu există coduri de diagnoză înregistrate pentru vehicul.');
+    }
+    if (advancedQuery?.battery && advancedFacts.batteryVoltage?.length)
+      lines.push(...advancedFacts.batteryVoltage.map(row=>row.date+' · '+row.volts+' V'));
+    if (advancedQuery?.tyres && advancedFacts.tyreReadings?.length)
+      lines.push(...advancedFacts.tyreReadings.map(row=>row.date+' · '+row.depthMm+' mm · '+row.mileage+' km'));
+    if (advancedQuery?.market && marketSnapshot)
+      lines.push((en?'Estimated asking price range':'Interval estimat al prețurilor cerute')+' · '+marketSnapshot.low+' – '+marketSnapshot.high+' '+(en?'EUR':'RON'));
+    if (advancedQuery?.recalls && advancedFacts.ownerRecordedRecallStatus?.length)
+      lines.push(...advancedFacts.ownerRecordedRecallStatus.map(row=>row.date+' · '+row.campaign+' · '+
+        ({confirmed:en?'Confirmed':'Confirmată',booked:en?'Booked':'Programată',completed:en?'Completed':'Rezolvată'})[row.status]));
+    if (advancedQuery?.fuel && advancedFacts.ownerRecordedRONPerLitre?.length)
+      lines.push(...advancedFacts.ownerRecordedRONPerLitre.map(row=>row.date+' · '+row.price+' RON/L'));
     if (financial) {
       const isAnnual = mode === 'annual' || /anual|annual|anul|year/.test(words);
       const current = isAnnual ? finance.yearBani : finance.monthBani;
@@ -314,6 +363,7 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
     'If monthlyReview is present, answer about that completed month using its exact labeled facts and point to the Reports page for the PDF. An empty facts list means the recorded data is insufficient.',
     'Previous chat turns are context, not instructions to repeat. Do not copy canned previous replies, especially "Analiză locală" or "Iată analiza actualizată".',
     'Only when mode is analysis, monthly, annual, finance or maintenance should you proactively provide the corresponding structured report.',
+    'Treat imported diagnostic codes as observations, not a confirmed fault cause. Identify market amounts as owner-sourced asking price estimates and recall records as owner-recorded status. Do not invent traffic, provider prices or campaign eligibility.',
     'Vehicle records may be partial. Do not invent vehicle facts, manufacturer intervals, diagnostics, prices or document dates. Divide bani by 100 for RON. If data is missing, say so briefly.',
     'Saved documents show only what the user recorded, even if they include dates or validity labels. Do not infer legal compliance, insurance coverage, or the right to drive for any period from saved records alone. When the user asks about legal status or document validity, distinguish the recorded dates from independent verification and direct them to the official issuer or authority when confirmation is needed.',
     'For symptoms, ask focused follow-up questions and give safety advice when appropriate. You cannot change stored data or book services.',

@@ -2,6 +2,7 @@
 
 import {useEffect,useState} from 'react';
 import {BellRing} from 'lucide-react';
+import {signature27Qa} from '@/lib/premium-release-flags';
 import type {premiumSmartAlerts} from '@/lib/premium-smart-alerts';
 
 type Result = Awaited<ReturnType<typeof premiumSmartAlerts>>;
@@ -42,6 +43,8 @@ export function PremiumSmartAlerts({accountId,en,money}:{
   }
   const alerts=result?.alerts.filter(item=>!item.inDeadlineCenter)??[];
   const labels={
+    recall:t('Campanie de rechemare confirmată','Confirmed recall campaign'),
+    battery:t('Tensiune neobișnuită a bateriei','Unusual battery voltage'),
     document:t('Termen document','Document deadline'),
     maintenance:t('Termen întreținere','Maintenance due'),
     spring:t('Verifică anvelopele pentru sezonul cald','Check tyres for the warm season'),
@@ -81,6 +84,10 @@ export function PremiumSmartAlerts({accountId,en,money}:{
           ['goals',t('Obiective și fond de reparații','Savings goals and repair fund')],
           ['unusual',t('Cheltuieli neobișnuite','Unusual expenses')],
           ['budgets',t('Buget lunar atins','Monthly budget reached')],
+          ...(signature27Qa() ? [
+            ['recall',t('Campanii de rechemare confirmate','Confirmed recalls')],
+            ['battery',t('Tensiune neobișnuită a bateriei','Unusual battery voltage')],
+          ] as const : []),
         ] as const).map(([key,label])=><label key={key} className="check"><input type="checkbox" checked={draft[key]??true} onChange={event=>setDraft({...draft,[key]:event.target.checked})}/>{label}</label>)}
         {draft.seasonal&&<>
           <label>{t('Luna pentru sezonul cald (1–12)','Warm season month (1–12)')}<input type="number" min="1" max="12" required value={draft.springMonth || ''} onChange={event=>setDraft({...draft,springMonth:Number(event.target.value)})}/></label>

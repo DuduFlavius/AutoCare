@@ -26,6 +26,12 @@ export function interpolateFix(from:GPSFix,to:GPSFix,progress:number):GPSFix{
  return {...to,latitude:from.latitude+(to.latitude-from.latitude)*t,longitude:((from.longitude+longitudeDelta*t+540)%360)-180};
 }
 
+/** Interpolate short, precise moves between measured fixes without painting a trip segment. */
+export function smoothUnmatchedPosition(from:GPSFix,to:GPSFix,progress:number,aligned:boolean) {
+ const calibrated = from.accuracy <= 30 && to.accuracy <= 30 && segmentMeters(from,to) <= 35;
+ return progress >= 1 || aligned || calibrated ? interpolateFix(from,to,progress) : from;
+}
+
 
 /** Smooth the camera angle independently of the linear, measured marker path. */
 export function cameraTurnProgress(progress:number){

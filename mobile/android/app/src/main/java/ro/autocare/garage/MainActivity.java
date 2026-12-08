@@ -17,6 +17,7 @@ public class MainActivity extends BridgeActivity {
    registerPlugin(AutoCareBillingPlugin.class);
    registerPlugin(AutoCarePlayUpdatePlugin.class);
   }
+  if(BuildConfig.APPLICATION_ID.equals("ro.autocare.garage.signature263.qa")) registerPlugin(AutoCareObdPlugin.class);
   super.onCreate(savedInstanceState);
   if(getBridge()!=null&&getBridge().getWebView()!=null){
    getBridge().getWebView().setBackgroundColor(android.graphics.Color.rgb(246,249,251));

@@ -98,7 +98,7 @@ export function FamilyTool({data, accountId, t}: {data: SignatureData; accountId
   </ToolPanel>;
 }
 
-export function MechanicTool({data, t, navigate}: {data: SignatureData; t: Translate; navigate: (tab: string) => void}) {
+export function MechanicTool({data, t, navigate, onAskVehicle}: {data: SignatureData; t: Translate; navigate: (tab: string) => void; onAskVehicle:(id:string,question:string)=>void}) {
   const [vehicle, setVehicle] = useState('');
   const [area, setArea] = useState('service');
   const car = data.vehicles.find(row => row.id === vehicle && !row.archived);
@@ -124,6 +124,11 @@ export function MechanicTool({data, t, navigate}: {data: SignatureData; t: Trans
     {car && <><p>{notes[area as keyof typeof notes]}</p>
       {history.length ? <ul className="ac-driver-list">{history.map(row => <li key={row.id}><strong>{row.title}</strong><time dateTime={row.date ?? undefined}>{row.date}</time></li>)}</ul> :
         <p>{t('Vehiculul nu are lucrări înregistrate.', 'No maintenance has been recorded for this vehicle.')}</p>}
+      <button className="button primary" type="button" onClick={()=>onAskVehicle(car.id,({
+        service:t('Analizează istoricul de service al vehiculului selectat și spune ce date lipsesc pentru un comportament neobișnuit.','Review the selected vehicle service history and identify what information is missing for unusual behaviour.'),
+        noise:t('Consultă istoricul de întreținere pentru zgomot sau vibrații și separă observațiile de ipoteze.','Review the maintenance history for noise or vibration and separate observations from possibilities.'),
+        warning:t('Verifică dacă sunt coduri OBD înregistrate pentru acest vehicul și ce informații trebuie confirmate.','Check whether this vehicle has recorded OBD codes and which information should be confirmed.'),
+      })[area as keyof typeof notes])}>{t('Deschide în AutoCare AI','Open in AutoCare AI')}</button>
       <button className="button" type="button" onClick={() => navigate('Întreținere')}>{t('Deschide întreținerea', 'Open maintenance')}</button>
     </>}
   </ToolPanel>;

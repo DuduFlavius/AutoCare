@@ -1,3 +1,7 @@
+import * as advanced from '@/lib/signature28-server';
+import * as business from '@/lib/signature28-business';
+import {fuelTypes,signatureEntry} from '@/lib/signature28';
+import {publishedFuelPrices} from '@/lib/fuel-price-source';
 import {encryptedVaultSchema, vaultKey} from '@/lib/signature27-vault';
 import * as family from '@/lib/signature27-family';
 import {scanFileLimit} from '@/lib/scan-fields';
@@ -191,6 +195,53 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       const background = method === 'GET' || ['read', 'typing', 'presence'].includes(path.at(-1) ?? '');
       await rate(uid, background ? 'support-background' : 'support-write', background ? 160 : 40);
     } else await rate(uid);
+    if (path[0] === 'signature28') {
+      if (process.env.VERCEL_ENV !== 'preview' || !signature27Qa()) return json({error:'NOT_FOUND'},404);
+      if (path[1] === 'business') {
+        if (path.length === 2 && method === 'GET') return json(await business.listFleets(uid));
+        if (path.length === 3 && method === 'GET') return json(await business.fleetReport(uid,uuid.parse(path[2])));
+        if (path.length === 4 && path[3] === 'csv' && method === 'GET') {
+          const report = await business.fleetReport(uid,uuid.parse(path[2]));
+          if (report.role !== 'owner') return json({error:'FLEET_OWNER_REQUIRED'},403);
+          const csv = svc.csv(report.cars.map(car => ({vehicle:car.brand+' '+car.model,plate:car.plate,
+            totalRON:((car.totalBani ?? 0)/100).toFixed(2), deadlines:car.documents.map(doc=>doc.expiresAt).join(' / ')})));
+          return new Response(csv,{headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="AutoCare-Fleet.csv"',
+            'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+        }
+        if (!await svc.premium(uid)) return json({error:'PREMIUM_REQUIRED'},403);
+        if (path.length === 2 && method === 'POST')
+          return json(await business.saveFleet(uid,business.fleetInput.parse(await body(req))),201);
+        if (path.length === 3 && method === 'PUT') {
+          const input = z.object({fleet:business.fleetInput,revision:z.number().int().positive()}).strict().parse(await body(req));
+          return json(await business.saveFleet(uid,input.fleet,{id:uuid.parse(path[2]),revision:input.revision}));
+        }
+        return json({error:'NOT_FOUND'},404);
+      }
+      if (!await svc.premium(uid)) return json({error:'PREMIUM_REQUIRED'},403);
+      if (route === 'signature28/fuel' && method === 'POST') {
+        await rate(uid,'signature28-fuel',12);
+        const {fuel,...coordinate}=roadCoordinate.extend({fuel:z.enum(fuelTypes)}).strict().parse(await body(req));
+        try {return json(await publishedFuelPrices(coordinate,fuel));}
+        catch {return json({error:'FUEL_SOURCE_UNAVAILABLE'},503);}
+      }
+      if (route === 'signature28/entries' && method === 'GET') {
+        const id = uuid.parse(new URL(req.url).searchParams.get('vehicle'));
+        return json(await advanced.vehicleLedger(uid,id));
+      }
+      if (route === 'signature28/entries' && method === 'POST') {
+        const data = z.object({vehicleId:uuid,id:z.uuid(),entry:signatureEntry}).strict().parse(await body(req));
+        return json(await advanced.addVehicleEntry(uid,data.vehicleId,data.entry,data.id),201);
+      }
+      if (path[1] === 'entries' && path.length === 3 && method === 'DELETE') {
+        await advanced.deleteVehicleEntry(uid,uuid.parse(path[2]));
+        return json({ok:true});
+      }
+      if (path[1] === 'us-recalls' && path.length === 3 && method === 'GET') {
+        await rate(uid,'signature28-recalls',12);
+        return json(await advanced.vehicleUsRecalls(uid,uuid.parse(path[2]),req.signal));
+      }
+      return json({error:'NOT_FOUND'},404);
+    }
     if (route === 'signature27/vault') {
       if (process.env.VERCEL_ENV !== 'preview' || !signature27Qa())
         return json({error: 'NOT_FOUND'}, 404);

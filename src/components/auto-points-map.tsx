@@ -1,4 +1,5 @@
 'use client';
+import {signature27Qa} from '@/lib/premium-release-flags';
 import { Capacitor } from '@capacitor/core';
 import {DriveSessionPanel,type DrivePanelData} from './drive-session-panel';
 
@@ -354,7 +355,8 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
     : guidanceSignal==='stale'?t('Semnal GPS pierdut','GPS signal lost')
     : guidanceSignal==='error'?t('GPS indisponibil','GPS unavailable')
     : t('În căutarea semnalului GPS','Acquiring GPS');
-  const roadSpeed=useRoadSpeed(telemetry.fresh && position && now-position.timestamp<8000 ? position : null,speed,androidApk&&visible&&!preview&&(navigating||session?.state==='active'));
+  const speedPanel=androidApk||signature27Qa();
+  const roadSpeed=useRoadSpeed(telemetry.fresh && position && now-position.timestamp<8000 ? position : null,speed,speedPanel&&visible&&!preview&&(navigating||session?.state==='active'));
   const speak = (message: string) => {
     if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
@@ -459,7 +461,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
               <small className="sd-maneuver-following"><DriveManeuverIcon turn={progress.following.maneuver} size={17}/>{t('Apoi', 'Then')} · {turnText(progress.following.maneuver, english)}</small>}
           </div>
         </div>}
-        {androidApk && <div className="rg-navigation-speed" data-over-limit={roadSpeed.over} aria-label={t('Viteza GPS','GPS speed')}>
+        {speedPanel && <div className="rg-navigation-speed" data-over-limit={roadSpeed.over} aria-label={t('Viteza GPS','GPS speed')}>
           <span className="ac-drive-speed-number">{speed==null?<LocateFixed size={21} aria-hidden="true"/>:<strong>{speed}</strong>}</span><span>km/h</span>
           {roadSpeed.limit!==null&&<div className="sd-speed-sign" aria-label={t(`Limită informativă: ${roadSpeed.limit} km/h. Respectă indicatoarele rutiere.`,`Advisory limit: ${roadSpeed.limit} km/h. Follow road signs.`)}>{roadSpeed.limit}</div>}
         </div>}

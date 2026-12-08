@@ -11,7 +11,7 @@ import {defaultMapLight,mapIsDay,readMapLight,type MapLightSettings} from '@/lib
 import {matchRecordedRoadLink} from '@/lib/recorded-road-match';
 import {segmentMeters} from '@/lib/gps-tracking';
 import {routeCameraPath, type RouteCameraMatch} from '@/lib/road-navigation';
-import {measuredTransition,interpolateFix,interpolateAngle,cameraTurnProgress,prepareRoadInterpolation} from '@/lib/gps-animation';
+import {measuredTransition,interpolateFix,interpolateAngle,smoothUnmatchedPosition,cameraTurnProgress,prepareRoadInterpolation} from '@/lib/gps-animation';
 import type { GPSFix } from '@/lib/gps-tracking';
 import { alternateRouteGeometry, roadMapStyle, plannedRouteBounds, visualTrackGeometry, streetOnlyStyle, tripBounds, type RouteVariant } from '@/lib/road-map';
 import {automaticMapQuality,readMapQuality,renderQuality,type MapQuality,type RenderQuality} from '@/lib/drive-render-quality';
@@ -336,6 +336,16 @@ export default function RoadMapView({
   const turnDistance = useRef(untilTurn);
   turnDistance.current = untilTurn;
   useEffect(() => {
+    const view = map.current;
+    if (!active || !visible || !view || loading || typeof ResizeObserver === 'undefined') return;
+    const container = view.getContainer();
+    const cockpit = container.closest('.sd-live-cockpit');
+    const observer = new ResizeObserver(() => reframeCamera(revision=>revision+1));
+    observer.observe(container);
+    for (const control of cockpit?.querySelectorAll('.rg-guidance-turn, .sd-permanent-bottom') ?? []) observer.observe(control);
+    return () => observer.disconnect();
+  },[active,visible,loading]);
+  useEffect(() => {
     const view = map.current,
       p = position;
     if (!view || history || contextLost.current) return;
@@ -425,7 +435,7 @@ export default function RoadMapView({
       const ease=cameraTurnProgress(cameraProgress);
       const point=sampleRoad
         ? {...target,...sampleRoad(positionProgress)}
-        : active&&positionProgress<1&&travel>3&&!aligned ? from : interpolateFix(from,target,positionProgress);
+        : active ? smoothUnmatchedPosition(from,target,positionProgress,aligned) : interpolateFix(from,target,positionProgress);
       const heading=interpolateAngle(fromBearing,bearing,ease);
       const shown=displayPosition.current;
       if(!shown||shown.longitude!==point.longitude||shown.latitude!==point.latitude||heading!==displayBearing.current)

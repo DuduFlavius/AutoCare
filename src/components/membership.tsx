@@ -1,6 +1,6 @@
 'use client';
 
-import {BatteryMonitorQa} from './application/battery-monitor-qa';
+import {Signature28Workspace} from './application/signature28-workspace';
 
 import { signature232, signature27Qa } from '@/lib/premium-release-flags';
 import {useBillingCurrency} from './use-billing-currency';
@@ -10,7 +10,6 @@ import { PremiumIntelligenceHub } from './application/premium-intelligence-hub';
 import { SmartParkingQa } from './application/smart-parking-qa';
 import {FamilyTool, MechanicTool, TravelTool} from './application/signature27-tools';
 import {IncidentTools} from './application/signature27-incident';
-import { TireManagerQa } from './application/tire-manager-qa';
 import PremiumCareTools from './premium-care-tools';
 import PremiumDownloads from './premium-downloads';
 import PremiumOverview from './premium-overview';
@@ -254,6 +253,7 @@ export default function Membership({
   invoices: _invoices,
   navigate,
   onRecord,
+  onAskVehicle,
   preview = false,
 }: {
   language?: 'ro' | 'en';
@@ -262,6 +262,7 @@ export default function Membership({
   data: Data;
   preview?: boolean;
   navigate: (tab: string) => void;
+  onAskVehicle: (vehicleId:string,question:string) => void;
   onRecord: (record: Data['records'][number]) => void;
   busy: boolean;
   checkout: (interval: string) => void;
@@ -337,9 +338,12 @@ export default function Membership({
           </button>
         )}
       </section>
-      {data.premium && signature232() ? <PremiumIntelligenceHub language={language} navigate={navigate}/> : (
+      {data.premium && signature232() ? (!signature27Qa() || preview) && <PremiumIntelligenceHub language={language} navigate={navigate}/> : (
       data.premium && <nav aria-label={language==='en'?'Premium shortcuts':'Acces rapid Premium'} data-workspace-ui className="card" style={{display:'flex',gap:12,flexWrap:'wrap',padding:16}}><a className="button" href="#premium-budgets">{language==='en'?'Maintenance budgets':'Bugetele lucrărilor'}</a><a className="button" href="#premium-mechanic-folder">{language==='en'?'Mechanic folder':'Dosar pentru mecanic'}</a><a className="button" href="#premium-reports">{language==='en'?'PDF and CSV reports':'Rapoarte PDF și CSV'}</a></nav>
       )}
+      {!preview && signature27Qa() && data.profile?.userId && <Signature28Workspace data={data}
+        key={data.profile.userId} accountId={data.profile.userId} language={language ?? 'ro'} t={t} money={money}
+        navigate={navigate} onRecord={onRecord} onAskVehicle={onAskVehicle}/>}
       {data.premium ? (
         <PremiumOverview money={money} data={data} language={language} preview={preview} navigate={navigate} />
       ) : (
@@ -351,11 +355,9 @@ export default function Membership({
       {!preview && signature27Qa() && data.profile?.userId && <div className="ac-driver-grid" key={data.profile.userId}>
         <FamilyTool data={data} accountId={data.profile.userId} t={t}/>
         {data.premium && <>
-          <MechanicTool data={data} t={t} navigate={navigate}/>
+          <MechanicTool data={data} t={t} navigate={navigate} onAskVehicle={onAskVehicle}/>
           <TravelTool data={data} accountId={data.profile.userId} t={t} money={money}/>
           <SmartParkingQa accountId={data.profile.userId} language={language ?? 'ro'}/>
-          <TireManagerQa data={data} onRecord={onRecord} language={language ?? 'ro'}/>
-          <BatteryMonitorQa data={data} onRecord={onRecord} t={t}/>
           <IncidentTools data={data} accountId={data.profile.userId} t={t}/>
         </>}
       </div>}
