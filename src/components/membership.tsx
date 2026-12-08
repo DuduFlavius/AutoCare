@@ -1,4 +1,6 @@
 'use client';
+
+import { signature232 } from '@/lib/premium-release-flags';
 import {useBillingCurrency} from './use-billing-currency';
 import PublicPlanPrice from './public-plan-price';
 import PremiumSales from './premium-sales';
@@ -328,7 +330,7 @@ export default function Membership({
           </button>
         )}
       </section>
-      {data.premium && process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232 === '1' ? <PremiumIntelligenceHub language={language} navigate={navigate}/> : (
+      {data.premium && signature232() ? <PremiumIntelligenceHub language={language} navigate={navigate}/> : (
       data.premium && <nav aria-label={language==='en'?'Premium shortcuts':'Acces rapid Premium'} data-workspace-ui className="card" style={{display:'flex',gap:12,flexWrap:'wrap',padding:16}}><a className="button" href="#premium-budgets">{language==='en'?'Maintenance budgets':'Bugetele lucrărilor'}</a><a className="button" href="#premium-mechanic-folder">{language==='en'?'Mechanic folder':'Dosar pentru mecanic'}</a><a className="button" href="#premium-reports">{language==='en'?'PDF and CSV reports':'Rapoarte PDF și CSV'}</a></nav>
       )}
       {data.premium ? (

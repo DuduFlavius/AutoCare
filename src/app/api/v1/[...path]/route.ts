@@ -1,3 +1,4 @@
+import { signature231, signature232, moneyEnabled, moneyExtended } from '@/lib/premium-release-flags';
 import {premiumSmartAlerts, smartAlertPreferencesSchema, updatePremiumSmartAlerts} from '@/lib/premium-smart-alerts';
 import {supportAppDestination} from '@/lib/app-links';
 import {automationSettings,saveAutomationSettings} from '@/lib/mail-lifecycle';
@@ -325,7 +326,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
         return json(await askAutoAssistant(uid, vehicleId, question, language, mode, localFallback, contextTurns, conversationId, excludeTurnId, contextIds));
       }
       if (route === 'auto-assistant/scan/confirm' && method === 'POST') {
-        if (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 !== '1') throw new svc.AppError(404, 'Funcție indisponibilă.');
+        if (!signature231()) throw new svc.AppError(404, 'Funcție indisponibilă.');
         await rate(uid, 'scan-confirmation', 12);
         const data = await form(req);
         const file = data.get('file');
@@ -339,7 +340,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
           const value=data.get(name);
           return typeof value==='string' && value.trim() ? Number(value) : undefined;
         };
-        const confirmed=process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1' ? {
+        const confirmed=signature232() ? {
           kind:z.enum(['document','fuel','service','odometer']).parse(data.get('kind') ?? 'document'),
           liters:numberField('liters'),odometer:numberField('odometer'),vatRon:numberField('vatRon'),
         } : undefined;
@@ -522,7 +523,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       return json({...value,projection:dailyMileageProjection(car.odometer,value.dailyKm,anchor,today)});
     }
     if (route === 'notifications/premium' && (method === 'GET' || method === 'PATCH')) {
-      if (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232 !== '1') throw new svc.AppError(404, 'Funcție indisponibilă.');
+      if (!signature232()) throw new svc.AppError(404, 'Funcție indisponibilă.');
       if (!await svc.premium(uid)) throw new svc.AppError(403, 'Premium necesar.');
       const today=localDate(new Date(),(await svc.profile(uid)).timezone);
       if (method==='GET') return json(await premiumSmartAlerts(uid,today));
@@ -533,7 +534,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       return json(await updatePremiumSmartAlerts(uid,today,action));
     }
     if (route === 'finance/savings' && (method === 'GET' || method === 'PUT')) {
-      if (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232 !== '1') throw new svc.AppError(404, 'Funcție indisponibilă.');
+      if (!moneyExtended()) throw new svc.AppError(404, 'Funcție indisponibilă.');
       if (!await svc.premium(uid)) throw new svc.AppError(403, 'Premium necesar.');
       const vehicleId=uuid.parse(new URL(req.url).searchParams.get('vehicleId'));
       const vehicle=await svc.ownedVehicle(uid,vehicleId);
@@ -549,7 +550,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       return json(row ? savingsSchema.parse(row.value) : emptySavings);
     }
     if (route === 'finance/category-budget' && (method === 'GET' || method === 'PUT')) {
-      if (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 !== '1') throw new svc.AppError(404, 'Funcție indisponibilă.');
+      if (!moneyEnabled()) throw new svc.AppError(404, 'Funcție indisponibilă.');
       if (!await svc.premium(uid)) throw new svc.AppError(403, 'Premium necesar.');
       const args = z.object({vehicleId:uuid,category:z.enum(financeGroups)}).parse(Object.fromEntries(new URL(req.url).searchParams));
       if (method === 'PUT') {
@@ -607,7 +608,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
     }
 
     if (route === 'reports/monthly-review' && method === 'GET') {
-      if (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 !== '1') throw new svc.AppError(404, 'Raport indisponibil.');
+      if (!signature231()) throw new svc.AppError(404, 'Raport indisponibil.');
       if (!await svc.premium(uid)) throw new svc.AppError(403, 'Premium necesar.');
       await rate(uid, 'monthly-review-pdf', 15);
       const params = new URL(req.url).searchParams;
@@ -619,7 +620,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       const month = previousReportMonth(now, timezone);
       const report = await monthlyVehicleReport(uid, month, language, now, options);
       if (!report) throw new svc.AppError(404, 'Nu sunt date pentru raportul lunii trecute.');
-      if(process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1' && params.get('format')==='json') return json({month,report});
+      if(signature232() && params.get('format')==='json') return json({month,report});
       const pdf = await monthlyReviewPdf(report, month, localDate(now, timezone), language);
       return new Response(pdf, { headers:{
         'Content-Type':'application/pdf',

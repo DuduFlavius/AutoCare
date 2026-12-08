@@ -1,3 +1,4 @@
+import { signature232 } from '@/lib/premium-release-flags';
 import {writeFuelFill} from './fuel-log';
 import {localDate} from './config';
 import { and, desc, eq, sql } from 'drizzle-orm';
@@ -60,7 +61,7 @@ export async function confirmAutoDocument(uid: string, input: unknown, original:
   const data = original.bytes.toString('base64');
   const name = original.name.replace(/[^\p{L}\p{N}._ -]/gu, '_').slice(0, 150) || 'document';
   const category = premiumScanCategories.find(value=>value===record.category);
-  const fields = process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232 === '1' && category
+  const fields = signature232() && category
     ? unchangedOcrFields(uid,record.vehicleId,original.bytes,{category,number:record.number??null,date:record.date??null,
       expiresAt:record.expiresAt??null,amountRon:record.amountKnown ? record.amountBani/100 : null},proof) : [];
   return db().transaction(async tx => {

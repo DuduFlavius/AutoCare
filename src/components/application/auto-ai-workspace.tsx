@@ -1,4 +1,6 @@
 'use client';
+
+import { signature231, signature232 } from '@/lib/premium-release-flags';
 import {useChatViewport} from '../use-chat-viewport';
 import { relevantResults } from '@/lib/relevant-search';
 import {EmptyState} from './empty-state';
@@ -26,7 +28,7 @@ type Vehicle = Awaited<ReturnType<typeof dashboard>>['vehicles'][number];
 type Turn = AiTurn;
 type Mode = 'chat' | 'analysis' | 'monthly' | 'annual' | 'finance' | 'maintenance';
 import {standardScanCategories,premiumScanCategories} from '@/lib/scan-fields';
-const localScan = process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232 === '1';
+const localScan = signature232();
 const categories = localScan ? premiumScanCategories : standardScanCategories;
 const scanNames: Record<string,string> = {'Bon combustibil':'Fuel receipt','Factură service':'Service invoice','Evidență kilometraj':'Odometer photo','Rovinietă':'Road vignette','Talon':'Registration certificate',
   'Alt document':'Other document','CIV':'Vehicle identity card (CIV)','Bon fiscal':'Fiscal receipt','Factură':'Invoice'};
@@ -381,7 +383,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
         date: scan.date || null, expiresAt: scan.expiresAt || null, amountKnown: scan.amountRon !== '',
         amountBani: scan.amountRon === '' ? 0 : Math.round(Number(scan.amountRon) * 100),
       };
-      if (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1') {
+      if (signature231()) {
         const form = new FormData();
         form.set('record', JSON.stringify(record));
         form.set('file', scan.file);
@@ -589,7 +591,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
           <input type="file" aria-label={t('Alege documentul pentru scanare', 'Select a document to scan')} accept="application/pdf,image/png,image/jpeg" disabled={(!available && !localScan) || pending} onChange={event => {
             const file = event.target.files?.[0]; event.target.value = ''; if (file) {setScanPreview(false);extract(file);}
           }} />
-          {process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1' && <label>
+          {signature231() && <label>
             {t('Fotografiază actul','Photograph the document')}
             <input type="file" accept="image/jpeg,image/png" capture="environment" disabled={(!available && !localScan) || pending || preview} onChange={event=>{
               const file=event.target.files?.[0];event.target.value='';if(file){setScanPreview(false);extract(file);}
@@ -597,7 +599,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
           </label>}
           {scan && scan.vehicleId === vehicleId && <form className="ac-ai-scan" onSubmit={saveScan}>
             <p>{t('Verifică și corectează rezultatele înainte de salvare.', 'Review and correct the extracted fields before saving.')}</p>
-            {process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1' && <div>
+            {signature231() && <div>
               <small data-user-content>{scan.file.name}</small>
               <button type="button" onClick={()=>setScanPreview(true)}>{t('Vezi originalul','Preview the original')}</button>
             </div>}

@@ -1,4 +1,6 @@
 'use client';
+
+import { signature232, predictEnabled } from '@/lib/premium-release-flags';
 import MileageDashboard from './mileage-dashboard';
 import {EmptyState} from './application/empty-state';
 import {isFinancialEntry} from '@/lib/finance-overview';
@@ -1454,7 +1456,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                     </div>
                   </div>
                 )}
-                {tab === 'Întreținere' && <details open className="app-maintenance-plan" data-workspace-ui><summary><CalendarDays size={18}/>{language==='en'?'Maintenance plan · days & mileage':'Planul de întreținere · zile și kilometri'}<ChevronRight size={16}/></summary><MaintenanceForecast data={data} records={process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1' ? visible : visible.filter(row => !isPlannedService(row, nowDate))} vehicleId={filter || primaryVehicleId} preview={!!previewData} onUpdateMileage={()=>navigate('Kilometraj')} onUpgrade={()=>navigate('Abonament')}/></details>}
+                {tab === 'Întreținere' && <details open className="app-maintenance-plan" data-workspace-ui><summary><CalendarDays size={18}/>{language==='en'?'Maintenance plan · days & mileage':'Planul de întreținere · zile și kilometri'}<ChevronRight size={16}/></summary><MaintenanceForecast data={data} records={predictEnabled() ? visible : visible.filter(row => !isPlannedService(row, nowDate))} vehicleId={filter || primaryVehicleId} preview={!!previewData} onUpdateMileage={()=>navigate('Kilometraj')} onUpgrade={()=>navigate('Abonament')}/></details>}
                 {!rows.length &&
                   (query ||
                     filter ||
@@ -1718,7 +1720,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                     setModal({ kind: record.kind as 'document' | 'service' | 'expense', record })
                   }
                 />
-                {data.premium && !previewData && process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1' && accountId && <PremiumSmartAlerts key={accountId} accountId={accountId} en={language==='en'} money={moneyDisplay}/> }
+                {data.premium && !previewData && signature232() && accountId && <PremiumSmartAlerts key={accountId} accountId={accountId} en={language==='en'} money={moneyDisplay}/> }
                 <section className="card autocare-notifications">
                   <div className="autocare-notifications-header">
                     <div><h3>{language === 'en' ? 'Your alerts' : 'Alertele tale'}</h3><p>{language === 'en' ? 'Review, mark as read or dismiss.' : 'Consultă, marchează ca citite sau elimină alertele.'}</p></div>

@@ -1,4 +1,6 @@
 'use client';
+
+import { passportEnabled, passportExtended } from '@/lib/premium-release-flags';
 import {FilterSelect} from '@/components/filter-select';
 
 import { useEffect, useState } from 'react';
@@ -26,8 +28,8 @@ export default function PremiumCareTools({
   preview: boolean;
   onRecord?: (record: Data['records'][number]) => void;
 }) {
-  const shareFields = process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232 === '1';
-  const passport = process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1';
+  const shareFields = passportExtended();
+  const passport = passportEnabled();
   const en = language === 'en',
     cars = data.vehicles.filter((v) => !v.archived),
     [vehicle, setVehicle] = useState(cars[0]?.id || ''),

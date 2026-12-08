@@ -1,3 +1,4 @@
+import { signature232 } from '@/lib/premium-release-flags';
 import {alertStillRelevant} from './smart-alert-state';
 import {recordAppDestination} from './app-links';
 import { automationSettings } from './mail-lifecycle';
@@ -271,7 +272,7 @@ export async function deliverReminders(now = new Date(), transport: Transport = 
         odometer:context.v.odometer,afterExpiry:context.p.afterExpiry,
       }).includes(n.offset)) &&
       localDate(now, context.p.timezone) === n.localDate &&
-      (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232!=='1' || alertStillRelevant(n,context.r,context.v,context.p,paid,now,true));
+      (!signature232() || alertStillRelevant(n,context.r,context.v,context.p,paid,now,true));
     if (!valid) {
       await db()
         .update(s.notifications)

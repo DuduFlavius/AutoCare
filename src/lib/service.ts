@@ -1,3 +1,4 @@
+import { signature232 } from '@/lib/premium-release-flags';
 import { queueAutomatedMail } from './mail-automation';
 import {activePlaySubscriptions} from './play-billing';
 import { financeBudgetKey, financeCategoryBudgetKey, summarize, type FinanceGroup } from './finance-overview';
@@ -372,7 +373,7 @@ export async function dashboard(uid: string) {
   );
   const currentAlerts=alerts.filter(n=>n.status!=='cancelled');
   let visibleAlerts=currentAlerts;
-  if(process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1' && currentAlerts.length) {
+  if(signature232() && currentAlerts.length) {
     const preferences=await accountPreferences(uid);
     const byId=new Map(rows.map(row=>[row.id,row]));
     const vehiclesById=new Map(cars.map(car=>[car.id,car]));

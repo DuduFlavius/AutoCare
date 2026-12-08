@@ -1,3 +1,4 @@
+import { passportEnabled } from '@/lib/premium-release-flags';
 import {passportSource} from '@/lib/passport-source';
 import { readMechanicShare } from '@/lib/mechanic-shares';
 export const dynamic = 'force-dynamic';
@@ -32,7 +33,7 @@ export default async function MechanicFolder({ params }: { params: Promise<{ tok
       </p>
       <p>Informații selectate de proprietar. / Information selected by the owner.</p>
       {share.snapshot.records.some(row=>row.ocrFields)&&<p>Surse externe verificate: indisponibile. / Independently verified external sources: unavailable.</p>}
-      {process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231==='1' && <p>
+      {passportEnabled() && <p>
         <a rel="noreferrer" href={'/api/dosar/' + token + '/pdf?language=ro'}>Descarcă dosarul PDF</a>
         {' · '}<a rel="noreferrer" href={'/api/dosar/' + token + '/pdf?language=en'}>Download PDF dossier</a>
       </p>}

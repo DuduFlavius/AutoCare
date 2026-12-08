@@ -1,3 +1,4 @@
+import { signature232 } from '@/lib/premium-release-flags';
 import { and, eq, gte, lt, sql } from 'drizzle-orm';
 import { db } from './db';
 import * as s from './schema';
@@ -47,7 +48,7 @@ export async function monthlyVehicleReport(uid: string, month: string, language:
   const locale = en ? 'en-GB' : 'ro-RO';
   const today = localDate(now, zone);
   const before = shiftMonth(month,-1);
-  const extended=process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1';
+  const extended=signature232();
   const historyStart=extended ? shiftMonth(month,-5) : before;
   const next = shiftMonth(month,1);
   const horizon = new Date(today+'T12:00:00Z');
@@ -167,7 +168,7 @@ export async function monthlyReviewPdf(report: TemplateInput, month: string, gen
   if (report.trend?.length) {
     layout.section('02', en ? 'Recorded spending comparison' : 'Comparația cheltuielilor înregistrate');
     const trend=report.trend;
-    if(process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1') {
+    if(signature232()) {
       layout.graphic(30*trend.length+12,(left,top,width)=>{
         trend.forEach((item,index)=>{
           const y=top-index*30;

@@ -413,3 +413,62 @@ test('AI in QA without a configured provider reports unavailable and clearly lab
     assert.match(result.answer,/^Analiză locală/);
   } finally {keys.forEach((key,index)=>{const value=environment[index];if(value!==undefined)process.env[key]=value;});}
 });
+
+test('restricted Web release enables only the three selected modules despite legacy Phase I flags', async () => {
+  const keys = [
+    'NEXT_PUBLIC_AUTOCARE_PREMIUM_WEB_RELEASE',
+    'NEXT_PUBLIC_AUTOCARE_PREDICT',
+    'NEXT_PUBLIC_AUTOCARE_MONEY',
+    'NEXT_PUBLIC_AUTOCARE_PASSPORT',
+  ] as const;
+  const previous = keys.map(key => process.env[key]);
+  try {
+    for (const key of keys) process.env[key] = '1';
+    const { predictEnabled, passportEnabled, signature231, signature232 } = await import('../src/lib/premium-release-flags');
+    const { scheduleMonthlyVehicleMail } = await import('../src/lib/mail-automation');
+    const owner = accounts.get('owner')!;
+    const free = accounts.get('free')!;
+    const savings = 'finance/savings?vehicleId=' + owner.vehicleId;
+
+    assert.equal(predictEnabled(), true);
+    assert.equal(passportEnabled(), true);
+    assert.equal(signature231(), false);
+    assert.equal(signature232(), false);
+    assert.equal((await api('owner', savings)).status, 200);
+    assert.equal((await api('anonymous', savings)).status, 401);
+    assert.equal((await api('other', savings)).status, 404);
+    assert.equal((await api('free', 'finance/savings?vehicleId=' + free.vehicleId)).status, 403);
+    assert.equal((await api('owner', 'reports/monthly-review')).status, 404);
+    assert.equal((await api('owner', 'notifications/premium')).status, 404);
+    assert.equal((await api('owner', 'auto-assistant/scan/confirm', 'POST')).status, 404);
+    assert.equal(await scheduleMonthlyVehicleMail(), 0);
+
+    const [record] = await db().select().from(schema.records).where(eq(schema.records.userId, owner.id));
+    const payload = { vehicleId: owner.vehicleId, recordIds: [record.id], days: 1, includeFiles: false, includeCosts: false, includePlate: false };
+    assert.equal((await api('free', 'mechanic-shares', 'POST', payload)).status, 403);
+    assert.equal((await api('other', 'mechanic-shares', 'POST', payload)).status, 404);
+    const created = await api('owner', 'mechanic-shares', 'POST', payload);
+    assert.equal(created.status, 201);
+    const share = await created.json();
+    const pdf = () => sharedPdf(new Request(origin + '/api/dosar/token/pdf'), {params: Promise.resolve({token: share.token})});
+    const response = await pdf();
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('cache-control') ?? '', /no-store/);
+
+    process.env.NEXT_PUBLIC_AUTOCARE_PREDICT = '0';
+    process.env.NEXT_PUBLIC_AUTOCARE_PASSPORT = '0';
+    process.env.NEXT_PUBLIC_AUTOCARE_MONEY = '0';
+    assert.equal(predictEnabled(), false);
+    assert.equal(passportEnabled(), false);
+    assert.equal((await pdf()).status, 404);
+    assert.equal((await api('owner', savings)).status, 404);
+    process.env.NEXT_PUBLIC_AUTOCARE_PASSPORT = '1';
+    await api('owner', 'mechanic-shares/' + share.id, 'DELETE');
+    assert.equal((await pdf()).status, 404);
+  } finally {
+    keys.forEach((key, index) => {
+      if (previous[index] === undefined) delete process.env[key];
+      else process.env[key] = previous[index];
+    });
+  }
+});

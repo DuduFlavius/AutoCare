@@ -1,4 +1,6 @@
 'use client';
+
+import { predictEnabled } from '@/lib/premium-release-flags';
 import {FilterSelect} from '@/components/filter-select';
 
 import { useState } from 'react';
@@ -50,7 +52,7 @@ export default function MaintenanceForecast({
       </section>
     );
   if (!car) return null;
-  const predictive=process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1';
+  const predictive=predictEnabled();
   const carRecords=records.filter((r)=>r.kind==='service'&&!r.cancelled&&r.vehicleId===car.id);
   const today=localDate(new Date(),data.profile.timezone);
   const source=predictive ? [...currentHomeMaintenance(carRecords.filter(record=>!isPlannedService(record,today))),

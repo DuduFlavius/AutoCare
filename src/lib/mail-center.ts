@@ -1,3 +1,4 @@
+import { signature232, monthlyReviewMailAllowed } from '@/lib/premium-release-flags';
 import { mailLanguageModes, renderStudioEmail } from './mail-delivery-language';
 import {supportAppDestination} from './app-links';
 import { studioStyles } from './mail-studio-templates';
@@ -420,6 +421,8 @@ export async function deliverCampaign(
   const campaign = (await db().select().from(s.mailCampaigns).where(eq(s.mailCampaigns.id, id)))[0];
   if (!campaign || ['cancelled','completed'].includes(campaign.status) ||
       (campaign.scheduledAt && campaign.scheduledAt > now)) return { accepted: 0 };
+  if (campaign.source === 'automation' && campaign.template === 'monthly_report' && !monthlyReviewMailAllowed())
+    return { accepted: 0, held: true };
   if (campaign.source === 'manual' && !campaign.scheduledAt && campaign.actorId) {
     const author = await requireMailStaff(campaign.actorId);
     if (!author.directSend && !(await campaignApproved(id, campaign.fingerprint))) return { accepted: 0, held: true };
@@ -511,7 +514,7 @@ export async function deliverCampaign(
 
         const report = campaign.template === 'monthly_report' && candidate.context.month
           ? await monthlyVehicleReport(candidate.userId, candidate.context.month, language, now,
-              process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1' ? await monthlyReviewCurrency(candidate.userId,language) : undefined) : null;
+              signature232() ? await monthlyReviewCurrency(candidate.userId,language) : undefined) : null;
         if (campaign.template === 'monthly_report' && !report) {
           await db().update(s.mailDeliveries).set({ status:'suppressed', error:'NO_CURRENT_VEHICLE_DATA' })
             .where(eq(s.mailDeliveries.id,candidate.id));
@@ -725,7 +728,7 @@ export async function deliverAutomatedMail(now = new Date()) {
         inArray(s.mailCampaigns.status, ['held', 'sending']),
         sql`(${s.mailCampaigns.scheduledAt} is null or ${s.mailCampaigns.scheduledAt} <= ${now.toISOString()}::timestamptz)`,
         sql`(${s.mailCampaigns.template} not in ('welcome','vehicle_added') or ${settings.welcome})
-          and (${s.mailCampaigns.template} <> 'monthly_report' or ${settings.monthly})
+          and (${s.mailCampaigns.template} <> 'monthly_report' or ${settings.monthly && monthlyReviewMailAllowed()})
           and (${s.mailCampaigns.template} <> 'premium_grant' or ${settings.premium})
           and (${s.mailCampaigns.template} not in ('support_reply', 'support_received', 'support_resolved') or ${settings.support})`,
         sql`exists (select 1 from ${s.mailDeliveries}

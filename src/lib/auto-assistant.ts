@@ -1,3 +1,4 @@
+import { signature231, signature232 } from '@/lib/premium-release-flags';
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { PDFDocument } from 'pdf-lib';
 import { z } from 'zod';
@@ -191,14 +192,14 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
     const rows = finance.entries.filter(row => row.date?.startsWith(month) && row.date <= date && row.amountKnown);
     return { month, count: rows.length, bani: rows.reduce((sum, row) => sum + row.amountBani, 0) };
   });
-  const wantsMonthlyReview = process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1' &&
+  const wantsMonthlyReview = signature232() &&
     /\b(?:raport|report|review)\b/i.test(question) &&
     /(?:luna trecută|luna trecuta|luna precedentă|luna precedenta|last month|previous month)/i.test(question);
   const reviewNow = new Date();
   const lastCompletedMonth = previousReportMonth(reviewNow,timezone);
   const monthlyReview = wantsMonthlyReview ? await monthlyVehicleReport(uid,lastCompletedMonth,language,reviewNow,
     await monthlyReviewCurrency(uid,language)) : null;
-  const premiumPhase=process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1';
+  const premiumPhase=signature232();
   const wantsSavings=premiumPhase && /(?:economis|fond de repara|savings|repair fund)/i.test(question);
   const wantsAlerts=premiumPhase && /(?:alerte|notificări|alerts|notifications)/i.test(question);
   const [savingsRows,noticeData]=await Promise.all([
@@ -357,13 +358,13 @@ const scanSchema = z.object({
 
 export async function scanAutoDocument(uid: string, vehicleId: string, bytes: Buffer) {
   await activeVehicle(uid, vehicleId);
-  if (process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232 === '1') {
+  if (signature232()) {
     const mime = await validateScanFile(bytes);
     const {localDocumentOcr} = await import('./local-document-ocr');
     const fields = await localDocumentOcr(bytes,mime);
     return {...fields,proof:issueScanProof(uid,vehicleId,bytes,fields)};
   }
-  const confirmOriginal = process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1';
+  const confirmOriginal = signature231();
   const mime = confirmOriginal ? await validateScanFile(bytes) : detectMime(bytes);
   if (!confirmOriginal && mime === 'application/pdf') {
     const document = await PDFDocument.load(bytes).catch(() => null);

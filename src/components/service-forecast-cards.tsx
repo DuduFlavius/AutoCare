@@ -1,4 +1,6 @@
 'use client';
+
+import { predictEnabled } from '@/lib/premium-release-flags';
 import { useApplicationLanguage, useApplicationLocale } from './application-locale';
 import DailyMileageInput from './daily-mileage-input';
 import { rankMaintenanceForecasts } from '@/lib/maintenance-schedule';
@@ -41,7 +43,7 @@ export default function ServiceForecastCards({
     const date=raw && estimate?.basis==='time' ? raw : estimate?.estimatedDate;
     return date ? [{service,date}]:[];
   }).sort((a,b)=>a.date.localeCompare(b.date));
-  const predictive=process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1';
+  const predictive=predictEnabled();
   const datedBudget=upcoming.filter(item=>item.service.budgetBani!=null);
   const formatMoney=new Intl.NumberFormat(locale,{style:'currency',currency:'RON'});
   return (

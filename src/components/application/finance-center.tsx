@@ -1,4 +1,6 @@
 'use client';
+
+import { premiumWebRelease, moneyEnabled, moneyExtended } from '@/lib/premium-release-flags';
 import MoneySavings from './money-savings';
 import {DocumentPreview} from '../document-preview';
 import {documentDownloadError,downloadDocument} from '@/lib/document-download-client';
@@ -63,7 +65,7 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
   const [point, setPoint] = useState<number | null>(null);
   const report = useMemo(() => financeOverview(data.records, today, vehicle), [data.records, today, vehicle]);
   const signals = useMemo(()=>financeSignals(data.records,today,vehicle),[data.records,today,vehicle]);
-  const projectionsEnabled = (process.env.NEXT_PUBLIC_AUTOCARE_MONEY_PROJECTIONS === '1' || process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1') && data.premium;
+  const projectionsEnabled = (moneyEnabled() || (!premiumWebRelease() && process.env.NEXT_PUBLIC_AUTOCARE_MONEY_PROJECTIONS === '1')) && data.premium;
   const projection = useMemo(() => projectionsEnabled ? financeCostProjection(data.records, today, vehicle) : null,
     [data.records, today, vehicle, projectionsEnabled]);
   const active = data.vehicles.filter(car => !car.archived);
@@ -82,7 +84,7 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
     return ()=>controller.abort();
   },[categoryBudgetUrl,preview,data.premium]);
   const [budgetPoint,setBudgetPoint]=useState<number|null>(null);
-  const extended=process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1';
+  const extended=moneyExtended();
   const budgetReference=budgetCategory ? categoryBudget?.key===categoryBudgetUrl ? categoryBudget.amountBani:null
     : budgetCar ? data.financeBudgets[budgetCar.id] ?? null : null;
   const budgetHistory=extended&&section==='budgets'&&budgetCar ?
@@ -222,9 +224,9 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
         </> : <p>{t('Graficele comparative sunt disponibile în Premium.', 'Comparison charts are available in Premium.')}</p>}
       </section>}
       {section==='budgets' && <>
-        {process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1' && data.premium && budgetCar &&
+        {moneyExtended() && data.premium && budgetCar &&
           <MoneySavings key={data.profile.userId+':'+budgetCar.id} vehicleId={budgetCar.id} money={money} preview={preview}/>}
-        {process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1' && data.premium && budgetCar && <label>
+        {moneyEnabled() && data.premium && budgetCar && <label>
           {t('Categorie pentru buget', 'Budget category')}
           <FilterSelect value={budgetCategory} onChange={event=>setBudgetCategory(event.target.value as FinanceGroup | '')}>
             <option value="">{t('Toate cheltuielile','All expenses')}</option>
@@ -269,7 +271,7 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
       </> : <p>{t('Sunt necesare cel puțin trei luni încheiate cu costuri înregistrate în ultimele șase luni.',
         'At least three completed months with recorded costs in the last six months are required.')}</p>}
     </section>}
-    {section==='summary' && process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231 === '1' && data.premium &&
+    {section==='summary' && moneyEnabled() && data.premium &&
       <MoneyVehicleComparison cars={active} rows={data.records} today={today} accountId={data.profile.userId} preview={preview} money={money}/>}
     {section==='summary'&&<section className="ac-finance-card ac-finance-ai"><Sparkles size={22} /><h3>AutoCare AI Finance</h3><p>{t('Compară perioade, verifică unde se duc costurile și explorează sugestii pentru vehiculul ales.', 'Compare periods, review spending and explore suggestions for the selected vehicle.')}</p>
           {data.premium&&<div className="ac-finance-signals">{!projection && <p><strong>{t('Estimare lunară','Monthly estimate')}</strong><br/>{signals.forecastBani==null?t('Sunt necesare cel puțin 3 luni încheiate cu costuri înregistrate.','At least 3 completed months with recorded costs are required.'):money(signals.forecastBani)+' · '+t('medie din ','average of ')+signals.measuredMonths+t(' luni înregistrate; estimare, nu cost garantat.',' recorded months; estimate, not a guaranteed cost.')}</p>}{signals.unusual.length>0&&<p role="status">{t('De verificat: ','Review: ')}{signals.unusual.length} {t('cheltuieli de cel puțin 3× mediana anului.','expenses at least 3× the annual median.')}</p>}</div>}

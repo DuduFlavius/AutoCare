@@ -1,3 +1,4 @@
+import { passportEnabled } from '@/lib/premium-release-flags';
 import { readMechanicShare } from '@/lib/mechanic-shares';
 import {passportSource} from '@/lib/passport-source';
 import { reportLayout } from '@/lib/report-layout';
@@ -5,7 +6,7 @@ import { reportLayout } from '@/lib/report-layout';
 export const dynamic = 'force-dynamic';
 const headers = {'Cache-Control':'private, no-store', 'X-Robots-Tag':'noindex, nofollow', 'Referrer-Policy':'no-referrer'};
 export async function GET(req: Request, {params}: {params:Promise<{token:string}>}) {
-  if(process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_231!=='1') return new Response('Unavailable',{status:404,headers});
+  if(!passportEnabled()) return new Response('Unavailable',{status:404,headers});
   try {
     const {snapshot,expiresAt} = await readMechanicShare((await params).token);
     const en = new URL(req.url).searchParams.get('language') === 'en';

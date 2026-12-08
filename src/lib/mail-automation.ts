@@ -1,3 +1,4 @@
+import { monthlyReviewMailAllowed } from '@/lib/premium-release-flags';
 import { previousReportMonth } from './mail-monthly-report';
 import { and, eq, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
@@ -103,6 +104,7 @@ export async function scheduleSubscriptionMail(now = new Date()) {
 }
 
 export async function scheduleMonthlyVehicleMail(now = new Date()) {
+  if (!monthlyReviewMailAllowed()) return 0;
   const users = await db().select({id:s.user.id, timezone:s.profiles.timezone}).from(s.user)
     .innerJoin(s.profiles,eq(s.profiles.userId,s.user.id))
     .innerJoin(s.communicationPreferences,eq(s.communicationPreferences.userId,s.user.id))

@@ -1,3 +1,4 @@
+import { passportExtended } from '@/lib/premium-release-flags';
 import { randomBytes, createHash } from 'node:crypto';
 import { and, eq, desc, inArray } from 'drizzle-orm';
 import { z } from 'zod';
@@ -63,7 +64,7 @@ export async function createMechanicShare(uid: string, input: unknown) {
           ),
         )
     : [];
-  const showSource=process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_232==='1';
+  const showSource=passportExtended();
   const provenance = showSource ? new Map((await db().select().from(s.settings)
     .where(inArray(s.settings.key,rows.map(row=>scanProvenanceKey(uid,row.id))))).map(row=>[row.key,row.value as ScannedFieldName[]])) : null;
   const attached = new Set(files.map(file=>file.recordId));
