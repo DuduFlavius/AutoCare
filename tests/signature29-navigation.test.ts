@@ -9,7 +9,7 @@ import {offerRoute,takeRoute} from '../src/lib/route-handoff';
 const origin:GPSFix={latitude:45,longitude:25,timestamp:100_000,accuracy:5,speed:8,heading:90};
 const east=(meters:number,seconds:number,properties:Partial<GPSFix>={})=>({...origin,longitude:25+meters/78627,timestamp:origin.timestamp+seconds*1000,...properties});
 const now=100_000;
-const onRoad={index:0,segment:0,gap:3,nearestGap:3,bearing:90,distance:250,seconds:20,untilTurn:180,coordinate:origin,segmentKey:undefined,fraction:0,next:undefined,following:undefined};
+const onRoad={gap:3,nearestGap:3,distance:250};
 const offRoad={...onRoad,gap:80,nearestGap:80};
 const ready={timestamp:99_000,offRouteFixes:3,offRouteSince:95_000,arrivalFixes:0};
 

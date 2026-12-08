@@ -132,7 +132,7 @@ export function guidanceFix(fix: GPSFix | null, now: number): fix is GPSFix {
 
 export const initialGuidanceObservation = { timestamp: 0, offRouteFixes: 0, offRouteSince: 0, arrivalFixes: 0 };
 export function observeGuidance(
-  previous: typeof initialGuidanceObservation, fix: GPSFix, match: ReturnType<typeof navigationProgress>, destination: Coordinate,
+  previous: typeof initialGuidanceObservation, fix: GPSFix, match: Pick<ReturnType<typeof navigationProgress>, 'nearestGap' | 'distance' | 'gap'>, destination: Coordinate,
 ) {
   if (fix.timestamp <= previous.timestamp) return previous;
   const sameSequence = !fix.breakBefore && fix.timestamp - previous.timestamp <= 6000;
