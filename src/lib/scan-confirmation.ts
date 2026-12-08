@@ -1,4 +1,4 @@
-import { signature232 } from '@/lib/premium-release-flags';
+import { localScanEnabled } from '@/lib/premium-release-flags';
 import {writeFuelFill} from './fuel-log';
 import {localDate} from './config';
 import { and, desc, eq, sql } from 'drizzle-orm';
@@ -12,7 +12,7 @@ import {premiumScanCategories, scanFileLimit} from './scan-fields';
 import {scanProvenanceKey,unchangedOcrFields} from './scan-provenance';
 
 export async function validateScanFile(bytes: Buffer) {
-  const maxBytes = scanFileLimit(signature232());
+  const maxBytes = scanFileLimit(localScanEnabled());
   if (!bytes.length || bytes.length > maxBytes)
     throw new AppError(400, `Încarcă un document de maximum ${maxBytes / 1024 ** 2} MB.`);
   const mime = detectMime(bytes);
@@ -63,7 +63,7 @@ export async function confirmAutoDocument(uid: string, input: unknown, original:
   const data = original.bytes.toString('base64');
   const name = original.name.replace(/[^\p{L}\p{N}._ -]/gu, '_').slice(0, 150) || 'document';
   const category = premiumScanCategories.find(value=>value===record.category);
-  const fields = signature232() && category
+  const fields = localScanEnabled() && category
     ? unchangedOcrFields(uid,record.vehicleId,original.bytes,{category,number:record.number??null,date:record.date??null,
       expiresAt:record.expiresAt??null,amountRon:record.amountKnown ? record.amountBani/100 : null},proof) : [];
   return db().transaction(async tx => {

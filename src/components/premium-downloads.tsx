@@ -1,6 +1,6 @@
 'use client';
 
-import { signature231, signature232 } from '@/lib/premium-release-flags';
+import { monthlyReviewEnabled, monthlyReviewExtended } from '@/lib/premium-release-flags';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, CarFront, ChartNoAxesCombined, ChevronDown, Download, Eye, FileText, Fuel, Gauge, History, Library, Search, ShieldCheck, Table2, Wrench, Wallet } from 'lucide-react';
 import { relevantResults } from '@/lib/relevant-search';
@@ -174,10 +174,10 @@ export default function PremiumDownloads({data,language,currency,rate,preview,na
       <h2>{t('Rapoartele garajului','Garage reports')}</h2>
       {cars.length>0&&<button className="ed-report-secondary" type="button" aria-pressed={view==='library'} onClick={()=>setView(view==='library'?'overview':'library')}><Library size={17}/>{t('Bibliotecă','Library')}</button>}
     </header>
-    {signature231() && view==='overview' && cars.length>0 &&
+    {monthlyReviewEnabled() && view==='overview' && cars.length>0 &&
       <section className="ed-report-card" aria-label={monthlyTitle}>
         <h3>{monthlyTitle}</h3>
-        {signature232()&&<MonthlyReviewSummary key={data.profile.userId+monthlyUrl}
+        {monthlyReviewExtended()&&<MonthlyReviewSummary key={data.profile.userId+monthlyUrl}
           url={monthlyUrl} en={docLanguage==='en'} preview={preview}/>}
         <p>{t('Costurile, distanțele GPS și termenele din toate vehiculele active.', 'Recorded expenses, GPS distances and deadlines across all active vehicles.')}</p>
         <div className="ed-report-actions">

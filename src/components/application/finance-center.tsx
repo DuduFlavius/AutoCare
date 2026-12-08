@@ -156,7 +156,7 @@ export function FinanceCenter({ data, today, primaryId, preview, money, currency
     {reportError&&<p role="alert">{reportError}</p>}
     {reportPreview&&<DocumentPreview source={reportPreview} onClose={()=>setReportPreview(null)}/>}
     <header className="signature-finance-header">
-      <div><Wallet size={23} aria-hidden="true"/><h2>{t('Centrul financiar auto','Vehicle finance center')}</h2></div>
+      <div><Wallet size={23} aria-hidden="true"/><h2>{moneyEnabled() && data.premium ? 'AutoCare Money' : t('Centrul financiar auto','Vehicle finance center')}</h2></div>
       <label>{t('Vehicul','Vehicle')}<FilterSelect aria-label={t('Vehicul','Vehicle')} value={vehicle} onChange={event=>{setVehicle(event.target.value);setPage(0);setPoint(null);}}>
         <option value="">{t('Toate vehiculele','All vehicles')}</option>{data.vehicles.map(car=><option key={car.id} value={car.id}>{car.brand} {car.model} · {car.plate}</option>)}
       </FilterSelect></label>

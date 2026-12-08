@@ -1,7 +1,7 @@
 import {ownedFleetAiSummary} from './signature28-business';
 import {readSignatureLedger} from './signature28-server';
 import {estimateMarket,obdSystem} from './signature28';
-import { signature231, signature232, signature27Qa } from '@/lib/premium-release-flags';
+import { scanConfirmationEnabled, localScanEnabled, signature232, signature27Qa } from '@/lib/premium-release-flags';
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { PDFDocument } from 'pdf-lib';
 import { z } from 'zod';
@@ -439,13 +439,13 @@ const scanSchema = z.object({
 
 export async function scanAutoDocument(uid: string, vehicleId: string, bytes: Buffer) {
   await activeVehicle(uid, vehicleId);
-  if (signature232()) {
+  if (localScanEnabled()) {
     const mime = await validateScanFile(bytes);
     const {localDocumentOcr} = await import('./local-document-ocr');
     const fields = await localDocumentOcr(bytes,mime);
     return {...fields,proof:issueScanProof(uid,vehicleId,bytes,fields)};
   }
-  const confirmOriginal = signature231();
+  const confirmOriginal = scanConfirmationEnabled();
   const mime = confirmOriginal ? await validateScanFile(bytes) : detectMime(bytes);
   if (!confirmOriginal && mime === 'application/pdf') {
     const document = await PDFDocument.load(bytes).catch(() => null);

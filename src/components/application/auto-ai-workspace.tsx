@@ -1,6 +1,6 @@
 'use client';
 
-import { signature231, signature232 } from '@/lib/premium-release-flags';
+import { premiumWebRelease, scanEnabled, scanConfirmationEnabled, localScanEnabled, signature232 } from '@/lib/premium-release-flags';
 import {useChatViewport} from '../use-chat-viewport';
 import { relevantResults } from '@/lib/relevant-search';
 import {EmptyState} from './empty-state';
@@ -28,7 +28,9 @@ type Vehicle = Awaited<ReturnType<typeof dashboard>>['vehicles'][number];
 type Turn = AiTurn;
 type Mode = 'chat' | 'analysis' | 'monthly' | 'annual' | 'finance' | 'maintenance';
 import {standardScanCategories,premiumScanCategories,scanFileLimit} from '@/lib/scan-fields';
-const localScan = signature232();
+const scanAvailable = !premiumWebRelease() || scanEnabled();
+const localScan = localScanEnabled();
+const localChat = signature232();
 const maxScanMb = scanFileLimit(localScan) / 1024 ** 2;
 const categories = localScan ? premiumScanCategories : standardScanCategories;
 const scanNames: Record<string,string> = {'Bon combustibil':'Fuel receipt','Factură service':'Service invoice','Evidență kilometraj':'Odometer photo','Rovinietă':'Road vignette','Talon':'Registration certificate',
@@ -78,7 +80,7 @@ export function AutoAiWorkspace({ vehicles, vehicleId, onVehicle, premium, prici
 }
 
 function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehiclePicker, insights }: { insights?:(question:string)=>ReactNode; vehiclePicker?:ReactNode; vehicleId: string; available: boolean; preview: boolean; onSaved: () => Promise<void>; onExit?:()=>void }) {
-  const canChat = available || localScan;
+  const canChat = available || localChat;
   const language = useApplicationLanguage();
   const locale = useApplicationLocale();
   const en = language === 'en';
@@ -259,7 +261,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
     setQuestion('');
     void run(async signal => {
       const existingTurns = conversationId === activeConversation || regenerate ? visibleTurns : [];
-      const payload=json('POST',{vehicleId,question:text,language,mode,conversationId,requestId,localFallback:localScan && !available,contextTurns:Math.min(4,existingTurns.length),contextIds:existingTurns.filter(turn=>turn.id!==regenerate?.id).slice(-4).map(turn=>turn.id),excludeTurnId:regenerate?.id});
+      const payload=json('POST',{vehicleId,question:text,language,mode,conversationId,requestId,localFallback:localChat && !available,contextTurns:Math.min(4,existingTurns.length),contextIds:existingTurns.filter(turn=>turn.id!==regenerate?.id).slice(-4).map(turn=>turn.id),excludeTurnId:regenerate?.id});
       const response=await fetch('/api/v1/auto-assistant/stream',{...payload,headers:{...payload.headers,Accept:'application/x-ndjson'},signal,cache:'no-store'});
       if(!response.ok){
         const error=await response.json().catch(()=>({}));
@@ -361,7 +363,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
   }
 
   function extract(file: File) {
-    if ((!available && !localScan) || preview || action.current) return;
+    if (!scanAvailable || (!available && !localScan) || preview || action.current) return;
     if (!['application/pdf', 'image/png', 'image/jpeg'].includes(file.type)) { setError(t('Alege un PDF, JPEG sau PNG.', 'Choose a PDF, JPEG or PNG.')); return; }
     if (file.size > scanFileLimit(localScan)) { setError(t(`Maximum ${maxScanMb} MB per fișier.`, `Maximum ${maxScanMb} MB per file.`)); return; }
     const draft:Scan={file,vehicleId,category:'Alt document',number:'',date:'',expiresAt:'',amountRon:''};
@@ -385,7 +387,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
         date: scan.date || null, expiresAt: scan.expiresAt || null, amountKnown: scan.amountRon !== '',
         amountBani: scan.amountRon === '' ? 0 : Math.round(Number(scan.amountRon) * 100),
       };
-      if (signature231()) {
+      if (scanConfirmationEnabled()) {
         const form = new FormData();
         form.set('record', JSON.stringify(record));
         form.set('file', scan.file);
@@ -434,7 +436,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
       <div className="ac-ai-main" inert={drawerOpen}>
       <section className="ac-ai-chat" aria-label={t('Conversație AutoCare AI', 'AutoCare AI conversation')}>
         <div className="ac-ai-heading"><button type="button" className="ac-ai-back" aria-label={t('Înapoi la Acasă','Back to Home')} onClick={()=>onExit?onExit():window.location.assign('/cont?tab=Dashboard')}><ChevronLeft size={22}/></button>
-          <div className="ac-ai-brand"><span className="ac-ai-brand-icon"><Sparkles size={21}/></span><div><h3>AutoCare AI</h3><span className="ac-ai-online" data-available={canChat}><i/>{available ? t('Asistentul tău auto', 'Your car assistant') : localScan ? t('Analiză locală', 'Local analysis') : t('Indisponibil', 'Unavailable')}</span></div></div>
+          <div className="ac-ai-brand"><span className="ac-ai-brand-icon"><Sparkles size={21}/></span><div><h3>AutoCare AI</h3><span className="ac-ai-online" data-available={canChat}><i/>{available ? t('Asistentul tău auto', 'Your car assistant') : localChat ? t('Analiză locală', 'Local analysis') : t('Indisponibil', 'Unavailable')}</span></div></div>
           <div className="ac-ai-header-actions">
             <button type="button" ref={historyTrigger} className="ac-ai-history-trigger" title={t('Istoric conversații', 'Conversation history')} aria-label={t('Istoric conversații', 'Conversation history')} aria-expanded={historyOpen} aria-controls={historyOpen ? 'ac-ai-history' : undefined} onClick={() => historyOpen ? closeHistory() : setHistoryOpen(true)}><PanelLeft size={20}/></button>
             <button className="ac-ai-new-chat" type="button" aria-label={t('Conversație nouă', 'New chat')} disabled={pending || loading} onClick={() => newConversation()}><Pencil size={18}/><span>{t('Chat nou', 'New chat')}</span></button>
@@ -450,7 +452,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
           {visibleTurns.length>0&&selectedGroup?.title&&<strong data-user-content title={selectedGroup.title}>{selectedGroup.title}</strong>}
         </div>
 
-        {!available && <p className="ac-ai-state" role="status">{localScan
+        {!available && <p className="ac-ai-state" role="status">{localChat
           ? t('În modul local poți întreba despre datele salvate și instrumentele Premium.', 'In local mode you can ask about saved records and Premium tools.')
           : t('AI-ul nu este disponibil momentan. Încearcă mai târziu sau contactează suportul.', 'AI is currently unavailable. Try later or contact support.')}</p>}
         <div ref={messageScroll} className="ac-ai-message-scroll" role="log" aria-label={t('Mesaje', 'Messages')} aria-busy={pending || loading} onScroll={event => { const el = event.currentTarget; autoScroll.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100; setAtBottom(autoScroll.current); }}>
@@ -505,7 +507,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
           <form className="ac-ai-composer" onSubmit={event => { event.preventDefault(); submitQuestion(); }}>
             <div className="ac-ai-composer-actions">
             <input ref={fileInput} type="file" className="ac-ai-file-input" accept="application/pdf,image/png,image/jpeg" aria-label={t('Scanează un document', 'Scan a document')} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) {setScanPreview(false);extract(file);} }}/>
-            <button className="ac-ai-attach" type="button" title={t(`Scanează PDF sau imagine · maximum ${maxScanMb} MB`, `Scan PDF or image · maximum ${maxScanMb} MB`)} aria-label={t('Scanează un document sau o imagine', 'Scan a document or image')} disabled={preview || pending || (!available && !localScan)} onClick={() => fileInput.current?.click()}><Plus size={20}/></button>
+            {scanAvailable && <button className="ac-ai-attach" type="button" title={t(`Scanează PDF sau imagine · maximum ${maxScanMb} MB`, `Scan PDF or image · maximum ${maxScanMb} MB`)} aria-label={t('Scanează un document sau o imagine', 'Scan a document or image')} disabled={preview || pending || (!available && !localScan)} onClick={() => fileInput.current?.click()}><Plus size={20}/></button>}
             </div>
             <textarea ref={input} aria-label={t('Întrebarea ta', 'Your question')} placeholder={t('Întreabă AutoCare…', 'Ask AutoCare…')} rows={1} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); submitQuestion(); } }} minLength={1} maxLength={600} value={question} onChange={event => setQuestion(event.target.value)} required disabled={preview || pending || !canChat}/>
             {pending&&pendingQuestion?<button className="ac-ai-send" type="button" aria-label={t('Oprește generarea','Stop generating')} onClick={()=>{action.current?.abort();setNotice(t('Generarea a fost oprită. Poți reîncerca.','Generation stopped. You can retry.'));}}><Square size={19}/></button>:<button className="ac-ai-send" type="submit"  aria-label={t('Trimite mesajul', 'Send message')} disabled={preview || pending || loading || !canChat || !question.trim()}><ArrowUp size={21}/></button>}
@@ -593,12 +595,12 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
           ] as const).map(([mode, label]) => <button key={mode} type="button" disabled={preview || pending || loading} onClick={() => ask(label, mode)}>{label} <ArrowUpRight size={14} /></button>)}
           <a href="/cont?tab=Plan+%C3%AEntre%C8%9Binere&drive=points" className="button"><MapPin size={17} /> {t("Hartă și navigație","Map and navigation")}</a>
         </section>
-        <section className="card"><h3><FileScan size={18} /> {t('Scanează un document', 'Scan a document')}</h3>
+        {scanAvailable && <section className="card"><h3><FileScan size={18} /> {t('Scanează un document', 'Scan a document')}</h3>
           <p>{localScan ? t(`Acte, bonuri și facturi în format PDF, JPEG sau PNG, până la ${maxScanMb} MB. Extragerea rulează în AutoCare.`, `Documents, receipts and invoices in PDF, JPEG or PNG, up to ${maxScanMb} MB. Extraction runs in AutoCare.`) : t('PDF, JPEG sau PNG, maximum 2 MB. Fișierul ales este trimis furnizorului AI pentru extragere.', 'PDF, JPEG or PNG, maximum 2 MB. The selected file is sent to the AI provider for extraction.')}</p>
           <input type="file" aria-label={t('Alege documentul pentru scanare', 'Select a document to scan')} accept="application/pdf,image/png,image/jpeg" disabled={(!available && !localScan) || pending} onChange={event => {
             const file = event.target.files?.[0]; event.target.value = ''; if (file) {setScanPreview(false);extract(file);}
           }} />
-          {signature231() && <label>
+          {scanConfirmationEnabled() && <label>
             {t('Fotografiază actul','Photograph the document')}
             <input type="file" accept="image/jpeg,image/png" capture="environment" disabled={(!available && !localScan) || pending || preview} onChange={event=>{
               const file=event.target.files?.[0];event.target.value='';if(file){setScanPreview(false);extract(file);}
@@ -606,7 +608,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
           </label>}
           {scan && scan.vehicleId === vehicleId && <form className="ac-ai-scan" onSubmit={saveScan}>
             <p>{t('Verifică și corectează rezultatele înainte de salvare.', 'Review and correct the extracted fields before saving.')}</p>
-            {signature231() && <div>
+            {scanConfirmationEnabled() && <div>
               <small data-user-content>{scan.file.name}</small>
               <button type="button" onClick={()=>setScanPreview(true)}>{t('Vezi originalul','Preview the original')}</button>
             </div>}
@@ -623,7 +625,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
             <button className="primary" disabled={pending}>{t('Confirmă și salvează', 'Confirm and save')}</button>
             <button type="button" disabled={pending} onClick={() => setScan(null)}>{t('Renunță', 'Cancel')}</button>
           </form>}
-        </section>
+        </section>}
         {scanPreview && scan && scan.vehicleId===vehicleId && <DocumentPreview
           source={{file:scan.file,name:scan.file.name,mime:scan.file.type,kind:'original'}}
           onClose={()=>setScanPreview(false)}/>}

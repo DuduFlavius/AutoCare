@@ -447,10 +447,15 @@ test('restricted Web release enables only the three selected modules despite leg
     'NEXT_PUBLIC_AUTOCARE_PREDICT',
     'NEXT_PUBLIC_AUTOCARE_MONEY',
     'NEXT_PUBLIC_AUTOCARE_PASSPORT',
+    'NEXT_PUBLIC_AUTOCARE_SCAN',
+    'NEXT_PUBLIC_AUTOCARE_SMART_ALERTS',
+    'NEXT_PUBLIC_AUTOCARE_MONTHLY_REVIEW',
+    'AUTOCARE_MONTHLY_REVIEW_MAIL_ENABLED',
   ] as const;
   const previous = keys.map(key => process.env[key]);
   try {
-    for (const key of keys) process.env[key] = '1';
+    for (const key of keys.slice(0, 4)) process.env[key] = '1';
+    for (const key of keys.slice(4)) delete process.env[key];
     const { predictEnabled, passportEnabled, signature231, signature232 } = await import('../src/lib/premium-release-flags');
     const { scheduleMonthlyVehicleMail } = await import('../src/lib/mail-automation');
     const owner = accounts.get('owner')!;
@@ -468,6 +473,37 @@ test('restricted Web release enables only the three selected modules despite leg
     assert.equal((await api('owner', 'reports/monthly-review')).status, 404);
     assert.equal((await api('owner', 'notifications/premium')).status, 404);
     assert.equal((await api('owner', 'auto-assistant/scan/confirm', 'POST')).status, 404);
+    assert.equal((await api('owner', 'auto-assistant/scan', 'POST')).status, 404);
+    assert.equal(await scheduleMonthlyVehicleMail(), 0);
+
+    process.env.NEXT_PUBLIC_AUTOCARE_SCAN = '1';
+    const scanPdf = await PDFDocument.create();
+    scanPdf.addPage().drawText('FACTURA SERVICE 12345');
+    const scan = (vehicleId: string) => {
+      const form = new FormData();
+      form.set('vehicleId', vehicleId);
+      form.set('file', new Blob([Buffer.from(bytes)], {type:'application/pdf'}), 'test-invoice.pdf');
+      return form;
+    };
+    const bytes = await scanPdf.save();
+    const extracted = await api('owner', 'auto-assistant/scan', 'POST', scan(owner.vehicleId));
+    assert.equal(extracted.status, 200);
+    assert.equal(typeof (await extracted.json()).proof, 'string');
+    assert.equal((await api('other', 'auto-assistant/scan', 'POST', scan(owner.vehicleId))).status, 404);
+    assert.equal((await api('free', 'auto-assistant/scan', 'POST', scan(free.vehicleId))).status, 403);
+    assert.equal((await api('owner', 'notifications/premium')).status, 404);
+
+    process.env.NEXT_PUBLIC_AUTOCARE_SMART_ALERTS = '1';
+    assert.equal((await api('owner', 'notifications/premium')).status, 200);
+    assert.equal((await api('free', 'notifications/premium')).status, 403);
+    assert.equal((await api('owner', 'reports/monthly-review')).status, 404);
+
+    process.env.NEXT_PUBLIC_AUTOCARE_MONTHLY_REVIEW = '1';
+    process.env.AUTOCARE_MONTHLY_REVIEW_MAIL_ENABLED = '1';
+    const manual = await api('owner', 'reports/monthly-review?language=en&currency=RON');
+    assert.equal(manual.status, 200);
+    assert.equal(manual.headers.get('content-type'), 'application/pdf');
+    assert.equal((await api('free', 'reports/monthly-review')).status, 403);
     assert.equal(await scheduleMonthlyVehicleMail(), 0);
 
     const [record] = await db().select().from(schema.records).where(eq(schema.records.userId, owner.id));

@@ -5,7 +5,7 @@ import {publishedFuelPrices} from '@/lib/fuel-price-source';
 import {encryptedVaultSchema, vaultKey} from '@/lib/signature27-vault';
 import * as family from '@/lib/signature27-family';
 import {scanFileLimit} from '@/lib/scan-fields';
-import { signature231, signature232, moneyEnabled, moneyExtended, signature27Qa } from '@/lib/premium-release-flags';
+import { premiumWebRelease, scanEnabled, scanConfirmationEnabled, localScanEnabled, smartAlertsEnabled, monthlyReviewEnabled, monthlyReviewExtended, signature232, moneyEnabled, moneyExtended, signature27Qa } from '@/lib/premium-release-flags';
 import {premiumSmartAlerts, smartAlertPreferencesSchema, updatePremiumSmartAlerts} from '@/lib/premium-smart-alerts';
 import {supportAppDestination} from '@/lib/app-links';
 import {automationSettings,saveAutomationSettings} from '@/lib/mail-lifecycle';
@@ -426,9 +426,9 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
         return json(await askAutoAssistant(uid, vehicleId, question, language, mode, localFallback, contextTurns, conversationId, excludeTurnId, contextIds));
       }
       if (route === 'auto-assistant/scan/confirm' && method === 'POST') {
-        if (!signature231()) throw new svc.AppError(404, 'Funcție indisponibilă.');
+        if (!scanConfirmationEnabled()) throw new svc.AppError(404, 'Funcție indisponibilă.');
         await rate(uid, 'scan-confirmation', 12);
-        const data = await form(req, scanFileLimit(signature232()) + 64 * 1024);
+        const data = await form(req, scanFileLimit(localScanEnabled()) + 64 * 1024);
         const file = data.get('file');
         const fields = data.get('record');
         if (!(file instanceof File) || typeof fields !== 'string' || fields.length > 10000)
@@ -440,15 +440,16 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
           const value=data.get(name);
           return typeof value==='string' && value.trim() ? Number(value) : undefined;
         };
-        const confirmed=signature232() ? {
+        const confirmed=localScanEnabled() ? {
           kind:z.enum(['document','fuel','service','odometer']).parse(data.get('kind') ?? 'document'),
           liters:numberField('liters'),odometer:numberField('odometer'),vatRon:numberField('vatRon'),
         } : undefined;
         return json(await confirmAutoDocument(uid, reviewed, {name:file.name,bytes:Buffer.from(await file.arrayBuffer())},data.get('proof'),confirmed),201);
       }
       if (route === 'auto-assistant/scan' && method === 'POST') {
+        if (premiumWebRelease() && !scanEnabled()) throw new svc.AppError(404, 'Funcție indisponibilă.');
         await rate(uid, 'auto-assistant-scan-day', 6, 86400000);
-        const local = signature232();
+        const local = localScanEnabled();
         if (!local) await rate('all', 'ai-provider-scan-day', 100, 86400000);
         const maxBytes = scanFileLimit(local);
         const data = await form(req, maxBytes + 64 * 1024);
@@ -625,7 +626,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       return json({...value,projection:dailyMileageProjection(car.odometer,value.dailyKm,anchor,today)});
     }
     if (route === 'notifications/premium' && (method === 'GET' || method === 'PATCH')) {
-      if (!signature232()) throw new svc.AppError(404, 'Funcție indisponibilă.');
+      if (!smartAlertsEnabled()) throw new svc.AppError(404, 'Funcție indisponibilă.');
       if (!await svc.premium(uid)) throw new svc.AppError(403, 'Premium necesar.');
       const today=localDate(new Date(),(await svc.profile(uid)).timezone);
       if (method==='GET') return json(await premiumSmartAlerts(uid,today));
@@ -710,7 +711,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
     }
 
     if (route === 'reports/monthly-review' && method === 'GET') {
-      if (!signature231()) throw new svc.AppError(404, 'Raport indisponibil.');
+      if (!monthlyReviewEnabled()) throw new svc.AppError(404, 'Raport indisponibil.');
       if (!await svc.premium(uid)) throw new svc.AppError(403, 'Premium necesar.');
       await rate(uid, 'monthly-review-pdf', 15);
       const params = new URL(req.url).searchParams;
@@ -722,7 +723,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       const month = previousReportMonth(now, timezone);
       const report = await monthlyVehicleReport(uid, month, language, now, options);
       if (!report) throw new svc.AppError(404, 'Nu sunt date pentru raportul lunii trecute.');
-      if(signature232() && params.get('format')==='json') return json({month,report});
+      if(monthlyReviewExtended() && params.get('format')==='json') return json({month,report});
       const pdf = await monthlyReviewPdf(report, month, localDate(now, timezone), language);
       return new Response(pdf, { headers:{
         'Content-Type':'application/pdf',

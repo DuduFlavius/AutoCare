@@ -1,7 +1,7 @@
 'use client';
 
 import {FamilyGarage} from './application/signature27-tools';
-import { signature232, signature27Qa, predictEnabled } from '@/lib/premium-release-flags';
+import { premiumWebRelease, smartAlertsEnabled, signature27Qa, predictEnabled, moneyEnabled } from '@/lib/premium-release-flags';
 import MileageDashboard from './mileage-dashboard';
 import {EmptyState} from './application/empty-state';
 import {isFinancialEntry} from '@/lib/finance-overview';
@@ -823,7 +823,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
       case 'Garaj': return data.vehicles.length === 0;
       case 'Documente': return !data.records.some(record => record.kind === 'document');
       case 'Întreținere': return !data.records.some(record => record.kind === 'service');
-      case 'Cheltuieli': return !data.records.some(record => isFinancialEntry(record, nowDate))
+      case 'Cheltuieli': return !(moneyEnabled() && data.premium && activeCars.length) && !data.records.some(record => isFinancialEntry(record, nowDate))
         && !Object.keys(data.financeBudgets ?? {}).length;
       case 'Calendar': return !data.records.some(record => !record.cancelled
         && activeCars.some(car => car.id === record.vehicleId) && calendarRecordDate(record, nowDate));
@@ -831,6 +831,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     }
   })();
   const needsVehicle = !activeCars.length;
+  const showPremiumModules = premiumWebRelease() && !!data?.premium;
   const openVehicleForm = () => setModal({kind:'vehicle'});
   const fromDate =
     period === 'month'
@@ -1066,7 +1067,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
         <div className="rg-sidebar-scroll"><WorkspaceNavigation tab={tab} language={language} navigate={navigate} notifications={data?.notifications.filter(n=>!n.readAt).length} support={supportUnread} premium={!!data?.premium} path={previewData?'/previzualizare':'/cont'}/>
         {['founder','superadmin','admin','assistant'].includes(data?.profile.role||'')&&<a className="rg-admin-link" href="/admin"><Shield size={17}/>{data?.profile.role==='founder'?(language==='en'?'Founder panel':'Panou Fondator'):'Mail Center'}<ArrowUpRight size={14}/></a>}
         {data?.profile.role==='admin'&&<button onClick={()=>navigate('Administrare')}><Shield size={17}/>{language==='en'?'Administration':'Administrare'}</button>}</div>
-        <footer className="rg-sidebar-footer"><button className="rg-membership" onClick={()=>navigate('Abonament')}><ReferenceArtwork name="crown" width={22} height={22}/><span><strong>{data?.premium?(language==='en'?'Premium active':'Premium activ'):'AutoCare Premium'}</strong><small>{language==='en'?'Manage plan':'Gestionează planul'}</small></span><ChevronRight size={16}/></button>
+        <footer className="rg-sidebar-footer"><button className="rg-membership" onClick={()=>navigate(showPremiumModules?'Premium':'Abonament')}><ReferenceArtwork name="crown" width={22} height={22}/><span><strong>{data?.premium?(language==='en'?'Premium active':'Premium activ'):'AutoCare Premium'}</strong><small>{showPremiumModules ? (language==='en'?'Explore modules':'Explorează modulele') : (language==='en'?'Manage plan':'Gestionează planul')}</small></span><ChevronRight size={16}/></button>
         <button className="rg-sidebar-profile" onClick={()=>navigate('Cont')}><span className="rg-icon">{name.slice(0,1).toUpperCase()}</span><span><strong data-user-content>{name}</strong><small>{language==='en'?'Account & settings':'Cont și setări'}</small></span><ChevronRight size={16}/></button>
         <button className="rg-signout" disabled={signingOut||!!previewData} onClick={()=>void signOut()}><LogOut size={16}/>{language==='en'?'Sign out':'Deconectare'}</button></footer>
       </aside>
@@ -1159,7 +1160,11 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
             <FeedbackInvitation enabled={tab==='Dashboard'&&!busy&&!modal&&!recordDirty&&!recordSaving} userId={data.profile.userId} preview={!!previewData} onOpen={()=>navigate('Feedback')}/>
             {!['Dashboard','Garaj','Documente','Întreținere','Rapoarte','Calendar','RCA & Rovinietă','Cont','Centru de suport','AutoCare AI'].includes(tab)&&<WorkspaceContext tab={tab} language={language} navigate={navigate}/>}
             {drill && !emptyModule && <div className="card between"><strong>{drill.label}</strong><button type="button" onClick={()=>setDrill(null)}>{language==='en'?'Show all':'Vezi toate'}</button></div>}
+            {tab === 'Întreținere' && (!emptyModule || (predictEnabled() && data.premium && !needsVehicle)) && <details open className="app-maintenance-plan" data-workspace-ui><summary><CalendarDays size={18}/>{predictEnabled() && data.premium ? 'AutoCare Predict' : language==='en'?'Maintenance plan · days & mileage':'Planul de întreținere · zile și kilometri'}<ChevronRight size={16}/></summary><MaintenanceForecast data={data} records={predictEnabled() ? visible : visible.filter(row => !isPlannedService(row, nowDate))} vehicleId={filter || primaryVehicleId} preview={!!previewData} onUpdateMileage={()=>navigate('Kilometraj')} onUpgrade={()=>navigate('Abonament')}/></details>}
             {tab==='Întreținere'&&(emptyModule?<EmptyState module="maintenance" needsVehicle={needsVehicle} onAction={()=>needsVehicle?openVehicleForm():setModal({kind:'service'})}/>:<RacingMaintenance money={moneyDisplay} data={data} vehicleId={filter||primaryVehicleId||''} onVehicle={setFilter} today={nowDate} onOpen={record=>setModal({kind:'service',record})} onCreate={()=>setModal({kind:'service'})}/>)}
+            {tab === 'Dashboard' && showPremiumModules && <button className="button" type="button" onClick={()=>navigate('Premium')}>
+              {language==='en'?'Open AutoCare Premium modules':'Deschide modulele AutoCare Premium'} <ChevronRight size={17}/>
+            </button>}
             {tab === 'Dashboard' && <ApplicationHome android={androidApk} androidSmartDrive={androidApk&&smartDriveEnabled} onDrill={async (next,vehicleId,ids,label)=>{if(!await navigate(next))return;setFilter(vehicleId);setQuery('');setRecordState('');setCategoryFilter('');setPeriod('all');setShowArchived(false);setDrill({ids,label});setCalendarView('list');}} data={data} name={name} selectedVehicle={primaryVehicleId} onSelectVehicle={selectVehicle} navigate={navigate} onVehicle={id=>navigate('Garaj', 'push', id)} onCreate={(kind,vehicleId)=>{if(vehicleId)setFilter(vehicleId);setModal({kind});}} onRecord={record=>setModal({kind:record.kind as 'document'|'service'|'expense',record})} onRefresh={refresh} money={moneyDisplay} exchangeNote={exchangeNote} preview={!!previewData}/>}
             {tab === 'RCA & Rovinietă' && <RenewalCenter key={data.profile.offsets.join(',')+String(data.profile.emailEnabled)+String(data.profile.pushEnabled)} data={data} vehicleId={filter||primaryVehicleId||''} onVehicle={setFilter} onDocument={(category,record)=>{setRenewalCategory(category);setModal({kind:'document',record});}} onNavigate={async next=>{if(await navigate(next)&&next==='Setări')setSettingsPanel('alerts');}} onPreferences={async profile=>{await act(()=>api('profile','PUT',{timezone:profile.timezone,emailEnabled:profile.emailEnabled,pushEnabled:profile.pushEnabled,afterExpiry:profile.afterExpiry,offsets:profile.offsets,hour:profile.hour}));}} busy={busy} preview={!!previewData}/>}
             {tab === 'AutoCare AI' && <AutoAiWorkspace onAddVehicle={openVehicleForm} records={data.records} timezone={data.profile.timezone} onNavigate={tab=>void navigate(tab)} onExit={()=>navigate('Dashboard')}
@@ -1460,7 +1465,6 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                     </div>
                   </div>
                 )}
-                {tab === 'Întreținere' && <details open className="app-maintenance-plan" data-workspace-ui><summary><CalendarDays size={18}/>{language==='en'?'Maintenance plan · days & mileage':'Planul de întreținere · zile și kilometri'}<ChevronRight size={16}/></summary><MaintenanceForecast data={data} records={predictEnabled() ? visible : visible.filter(row => !isPlannedService(row, nowDate))} vehicleId={filter || primaryVehicleId} preview={!!previewData} onUpdateMileage={()=>navigate('Kilometraj')} onUpgrade={()=>navigate('Abonament')}/></details>}
                 {!rows.length &&
                   (query ||
                     filter ||
@@ -1724,7 +1728,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                     setModal({ kind: record.kind as 'document' | 'service' | 'expense', record })
                   }
                 />
-                {data.premium && !previewData && signature232() && accountId && <PremiumSmartAlerts key={accountId} accountId={accountId} en={language==='en'} money={moneyDisplay}/> }
+                {data.premium && !previewData && smartAlertsEnabled() && accountId && <PremiumSmartAlerts key={accountId} accountId={accountId} en={language==='en'} money={moneyDisplay}/> }
                 <section className="card autocare-notifications">
                   <div className="autocare-notifications-header">
                     <div><h3>{language === 'en' ? 'Your alerts' : 'Alertele tale'}</h3><p>{language === 'en' ? 'Review, mark as read or dismiss.' : 'Consultă, marchează ca citite sau elimină alertele.'}</p></div>

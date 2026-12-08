@@ -2,7 +2,7 @@
 
 import {Signature28Workspace} from './application/signature28-workspace';
 
-import { signature232, signature27Qa } from '@/lib/premium-release-flags';
+import { premiumWebRelease, signature232, signature27Qa } from '@/lib/premium-release-flags';
 import {useBillingCurrency} from './use-billing-currency';
 import PublicPlanPrice from './public-plan-price';
 import PremiumSales from './premium-sales';
@@ -338,7 +338,7 @@ export default function Membership({
           </button>
         )}
       </section>
-      {data.premium && signature232() ? (!signature27Qa() || preview) && <PremiumIntelligenceHub language={language} navigate={navigate}/> : (
+      {data.premium && (premiumWebRelease() || signature232()) ? (!signature27Qa() || preview) && <PremiumIntelligenceHub language={language} navigate={navigate}/> : (
       data.premium && <nav aria-label={language==='en'?'Premium shortcuts':'Acces rapid Premium'} data-workspace-ui className="card" style={{display:'flex',gap:12,flexWrap:'wrap',padding:16}}><a className="button" href="#premium-budgets">{language==='en'?'Maintenance budgets':'Bugetele lucrărilor'}</a><a className="button" href="#premium-mechanic-folder">{language==='en'?'Mechanic folder':'Dosar pentru mecanic'}</a><a className="button" href="#premium-reports">{language==='en'?'PDF and CSV reports':'Rapoarte PDF și CSV'}</a></nav>
       )}
       {!preview && signature27Qa() && data.profile?.userId && <Signature28Workspace data={data}
