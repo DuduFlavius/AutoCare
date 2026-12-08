@@ -4,7 +4,7 @@ import {useState} from 'react';
 import {BusinessWorkspace} from './application/signature28-business';
 import {ReleaseTyreWorkspace, Signature28Workspace} from './application/signature28-workspace';
 
-import { premiumWebRelease, signature232, signature27Qa, signature30Enabled, passportEnabled } from '@/lib/premium-release-flags';
+import { premiumWebRelease, signature232, signature27Qa, signature30Enabled, signature31Enabled, passportEnabled } from '@/lib/premium-release-flags';
 import {useBillingCurrency} from './use-billing-currency';
 import PublicPlanPrice from './public-plan-price';
 import PremiumSales from './premium-sales';
@@ -286,7 +286,9 @@ export default function Membership({
   const accountId = data.profile?.userId;
   const enabled = (module: Parameters<typeof signature30Enabled>[0]) => !preview && (legacyQa || signature30Enabled(module));
   const driverTools = legacyQa || enabled('family') || enabled('business') ||
-    (data.premium && (enabled('travel') || enabled('parking') || enabled('tyre') || enabled('accident')));
+    (data.premium && ((!preview && signature31Enabled('mechanic')) || enabled('travel') || enabled('parking') || enabled('tyre') || enabled('accident')));
+  const advancedTools = !preview && data.premium &&
+    (['market','fuel','recall','service','battery','obd'] as const).some(signature31Enabled);
   function openIncidentPassport(vehicleId:string) {
     setPassportVehicle(previous => ({id:vehicleId,request:(previous?.request ?? 0)+1}));
     document.getElementById('premium-mechanic-folder')?.scrollIntoView();
@@ -355,7 +357,7 @@ export default function Membership({
       {data.premium && (premiumWebRelease() || signature232()) ? !legacyQa && <PremiumIntelligenceHub language={language} navigate={navigate} preview={preview}/> : (
       data.premium && <nav aria-label={language==='en'?'Premium shortcuts':'Acces rapid Premium'} data-workspace-ui className="card" style={{display:'flex',gap:12,flexWrap:'wrap',padding:16}}><a className="button" href="#premium-budgets">{language==='en'?'Maintenance budgets':'Bugetele lucrărilor'}</a><a className="button" href="#premium-mechanic-folder">{language==='en'?'Mechanic folder':'Dosar pentru mecanic'}</a><a className="button" href="#premium-reports">{language==='en'?'PDF and CSV reports':'Rapoarte PDF și CSV'}</a></nav>
       )}
-      {legacyQa && data.profile?.userId && <Signature28Workspace data={data}
+      {(legacyQa || advancedTools) && data.profile?.userId && <Signature28Workspace data={data} legacyQa={legacyQa}
         key={data.profile.userId} accountId={data.profile.userId} language={language ?? 'ro'} t={t} money={money}
         navigate={navigate} onRecord={onRecord} onAskVehicle={onAskVehicle}/>}
       {data.premium ? (
@@ -369,7 +371,7 @@ export default function Membership({
       {accountId && driverTools && <div className="ac-driver-grid" key={accountId}>
         {enabled('family') && <FamilyTool data={data} accountId={accountId} t={t}/>}
         {data.premium && <>
-          {legacyQa && <MechanicTool data={data} t={t} navigate={navigate} onAskVehicle={onAskVehicle}/>}
+          {(legacyQa || signature31Enabled('mechanic')) && <MechanicTool data={data} t={t} navigate={navigate} onAskVehicle={onAskVehicle}/>}
           {enabled('travel') && <TravelTool data={data} accountId={accountId} t={t} money={money} navigate={navigate} smartDriveAvailable={smartDriveAvailable}/>}
           {enabled('parking') && <SmartParkingQa accountId={accountId} language={language}/>}
           {!legacyQa && enabled('tyre') && <ReleaseTyreWorkspace data={data} accountId={accountId} t={t} language={language} onRecord={onRecord}/>}

@@ -2,7 +2,7 @@
 
 import {useEffect,useState} from 'react';
 import {BellRing} from 'lucide-react';
-import {signature27Qa, signature30Enabled} from '@/lib/premium-release-flags';
+import {signature27Qa, signature30Enabled, signature31Enabled} from '@/lib/premium-release-flags';
 import type {premiumSmartAlerts} from '@/lib/premium-smart-alerts';
 
 type Result = Awaited<ReturnType<typeof premiumSmartAlerts>>;
@@ -85,8 +85,10 @@ export function PremiumSmartAlerts({accountId,en,money}:{
           ['goals',t('Obiective și fond de reparații','Savings goals and repair fund')],
           ['unusual',t('Cheltuieli neobișnuite','Unusual expenses')],
           ['budgets',t('Buget lunar atins','Monthly budget reached')],
-          ...(signature27Qa() ? [
+          ...(signature27Qa() || signature31Enabled('recall') ? [
             ['recall',t('Campanii de rechemare confirmate','Confirmed recalls')],
+          ] as const : []),
+          ...(signature27Qa() || signature31Enabled('battery') ? [
             ['battery',t('Tensiune neobișnuită a bateriei','Unusual battery voltage')],
           ] as const : []),
           ...(signature27Qa() || signature30Enabled('tyre') ? [

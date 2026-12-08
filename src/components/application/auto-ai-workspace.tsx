@@ -1,6 +1,6 @@
 'use client';
 
-import { premiumWebRelease, scanEnabled, scanConfirmationEnabled, localScanEnabled, signature232 } from '@/lib/premium-release-flags';
+import { premiumWebRelease, scanEnabled, scanConfirmationEnabled, localScanEnabled, signature232, signature31Enabled } from '@/lib/premium-release-flags';
 import {useChatViewport} from '../use-chat-viewport';
 import { relevantResults } from '@/lib/relevant-search';
 import {EmptyState} from './empty-state';
@@ -30,7 +30,7 @@ type Mode = 'chat' | 'analysis' | 'monthly' | 'annual' | 'finance' | 'maintenanc
 import {standardScanCategories,premiumScanCategories,scanFileLimit} from '@/lib/scan-fields';
 const scanAvailable = !premiumWebRelease() || scanEnabled();
 const localScan = localScanEnabled();
-const localChat = signature232();
+const localChat = signature232() || signature31Enabled('mechanic');
 const maxScanMb = scanFileLimit(localScan) / 1024 ** 2;
 const categories = localScan ? premiumScanCategories : standardScanCategories;
 const scanNames: Record<string,string> = {'Bon combustibil':'Fuel receipt','Factură service':'Service invoice','Evidență kilometraj':'Odometer photo','Rovinietă':'Road vignette','Talon':'Registration certificate',

@@ -861,3 +861,9 @@ html body .subscription-options.ac-plan-grid > article.annual-option > :is(a,but
 .ac-driver-tool > h3[id], #signature30-tyre {
   scroll-margin-top: 6rem;
 }
+
+.ac-advanced-anchor {
+  display: block;
+  height: 0;
+  scroll-margin-top: 6rem;
+}

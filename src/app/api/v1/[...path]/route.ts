@@ -5,7 +5,7 @@ import {publishedFuelPrices} from '@/lib/fuel-price-source';
 import {encryptedVaultSchema, vaultKey} from '@/lib/signature27-vault';
 import * as family from '@/lib/signature27-family';
 import {scanFileLimit} from '@/lib/scan-fields';
-import { premiumWebRelease, scanEnabled, scanConfirmationEnabled, localScanEnabled, smartAlertsEnabled, monthlyReviewEnabled, monthlyReviewExtended, signature30ServerEnabled, signature232, moneyEnabled, moneyExtended, signature27Qa } from '@/lib/premium-release-flags';
+import { premiumWebRelease, scanEnabled, scanConfirmationEnabled, localScanEnabled, smartAlertsEnabled, monthlyReviewEnabled, monthlyReviewExtended, signature30ServerEnabled, signature31ServerEnabled, signature232, moneyEnabled, moneyExtended, signature27Qa } from '@/lib/premium-release-flags';
 import {premiumSmartAlerts, smartAlertPreferencesSchema, updatePremiumSmartAlerts} from '@/lib/premium-smart-alerts';
 import {supportAppDestination} from '@/lib/app-links';
 import {automationSettings,saveAutomationSettings} from '@/lib/mail-lifecycle';
@@ -197,7 +197,10 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
     } else await rate(uid);
     if (path[0] === 'signature28') {
       const legacyQa = process.env.VERCEL_ENV === 'preview' && signature27Qa();
-      const tyreEnabled = signature30ServerEnabled('tyre');
+      const kinds = [
+        ...(['market','fuel','recall','battery','obd'] as const).filter(signature31ServerEnabled),
+        ...(signature30ServerEnabled('tyre') ? ['tyre'] as const : []),
+      ];
       if (path[1] === 'business') {
         if (!signature30ServerEnabled('business')) return json({error:'NOT_FOUND'},404);
         if (path.length === 2 && method === 'GET') return json(await business.listFleets(uid));
@@ -219,7 +222,10 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
         }
         return json({error:'NOT_FOUND'},404);
       }
-      if (!legacyQa && !(tyreEnabled && path[1] === 'entries')) return json({error:'NOT_FOUND'},404);
+      const enabled = path[1] === 'entries' ? kinds.length > 0
+        : path[1] === 'fuel' ? signature31ServerEnabled('fuel')
+        : path[1] === 'us-recalls' && signature31ServerEnabled('recall');
+      if (!legacyQa && !enabled) return json({error:'NOT_FOUND'},404);
       if (!await svc.premium(uid)) return json({error:'PREMIUM_REQUIRED'},403);
       if (route === 'signature28/fuel' && method === 'POST') {
         await rate(uid,'signature28-fuel',12);
@@ -230,15 +236,15 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       if (route === 'signature28/entries' && method === 'GET') {
         const id = uuid.parse(new URL(req.url).searchParams.get('vehicle'));
         const entries = await advanced.vehicleLedger(uid,id);
-        return json(legacyQa ? entries : entries.filter(row => row.kind === 'tyre'));
+        return json(legacyQa ? entries : entries.filter(row => kinds.includes(row.kind)));
       }
       if (route === 'signature28/entries' && method === 'POST') {
         const data = z.object({vehicleId:uuid,id:z.uuid(),entry:signatureEntry}).strict().parse(await body(req));
-        if (!legacyQa && data.entry.kind !== 'tyre') return json({error:'NOT_FOUND'},404);
+        if (!legacyQa && !kinds.includes(data.entry.kind)) return json({error:'NOT_FOUND'},404);
         return json(await advanced.addVehicleEntry(uid,data.vehicleId,data.entry,data.id),201);
       }
       if (path[1] === 'entries' && path.length === 3 && method === 'DELETE') {
-        await advanced.deleteVehicleEntry(uid,uuid.parse(path[2]),legacyQa ? undefined : 'tyre');
+        await advanced.deleteVehicleEntry(uid,uuid.parse(path[2]),legacyQa ? undefined : kinds);
         return json({ok:true});
       }
       if (path[1] === 'us-recalls' && path.length === 3 && method === 'GET') {
@@ -406,7 +412,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
                   if (!signal.aborted) output.enqueue(encoder.encode(JSON.stringify(payload) + '\n'));
                 };
                 try {
-                  const result = await askAutoAssistant(uid, vehicleId, question, language, mode, signature232() && localFallback, contextTurns, conversationId, excludeTurnId, contextIds, {
+                  const result = await askAutoAssistant(uid, vehicleId, question, language, mode, (signature232() || signature31ServerEnabled('mechanic')) && localFallback, contextTurns, conversationId, excludeTurnId, contextIds, {
                     requestId, signal, delta: text => send({ type: 'delta', text }),
                     beforeGenerate: async () => {
                       await rate(uid, 'auto-assistant-success-day-v3', 120, 86400000);

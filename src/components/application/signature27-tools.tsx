@@ -4,7 +4,7 @@ import {useEffect, useState, type FormEvent, type ReactNode} from 'react';
 import {CircleHelp, Route, Users} from 'lucide-react';
 import type {dashboard} from '@/lib/service';
 import type {Coordinate, DrivingRoute} from '@/lib/road-navigation';
-import type {parseRoadDestinations} from '@/lib/road-provider-data';
+import {findSavedDrivePlaces} from '@/lib/drive-destinations';
 import {homeDocument} from '@/lib/application-home';
 import {localDate} from '@/lib/config';
 import {offerRoute,takeRoute,routeHandoffEvent,type RouteDestination} from '@/lib/route-handoff';
@@ -165,12 +165,11 @@ export function MechanicTool({data, t, navigate, onAskVehicle}: {data: Signature
   </ToolPanel>;
 }
 
-type Destination = ReturnType<typeof parseRoadDestinations>[number];
 export function TravelTool({data, accountId, t, money, navigate, smartDriveAvailable = true}: {data: SignatureData; accountId: string; t: Translate; money: (bani: number) => string; navigate:(tab:string)=>boolean|void|Promise<boolean|void>; smartDriveAvailable?:boolean}) {
   const [vehicle, setVehicle] = useState('');
   const [query, setQuery] = useState('');
   const [start, setStart] = useState<(Coordinate & {accuracy: number}) | null>(null);
-  const [results, setResults] = useState<Destination[]>([]);
+  const [results, setResults] = useState<RouteDestination[]>([]);
   const [route, setRoute] = useState<{destination: RouteDestination; geometry: DrivingRoute} | null>(null);
   const [consumption, setConsumption] = useState('');
   const [fuelPrice, setFuelPrice] = useState('');
@@ -217,6 +216,18 @@ export function TravelTool({data, accountId, t, money, navigate, smartDriveAvail
     }, () => {setBusy(false); setStatus('location');}, {timeout: 12000, enableHighAccuracy: true});
   }
 
+  function manualDestination(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const latitude = Number(fields.get('destination-latitude'));
+    const longitude = Number(fields.get('destination-longitude'));
+    if (!start || Math.abs(latitude) > 85 || Math.abs(longitude) > 180 ||
+        !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+        !String(fields.get('destination-latitude') ?? '').trim() ||
+        !String(fields.get('destination-longitude') ?? '').trim()) return;
+    void plan({latitude,longitude,name:t('Destinație introdusă manual','Manually entered destination'),details:''});
+  }
+
   async function search(event: FormEvent) {
     event.preventDefault();
     if (!start) return;
@@ -225,10 +236,14 @@ export function TravelTool({data, accountId, t, money, navigate, smartDriveAvail
     setRoute(null);
     setResults([]);
     try {
-      const destinations = await signatureRequest<Destination[]>(accountId, 'smartdrive/destinations', {method: 'POST', body: {...start, query: query.trim()}});
+      const destinations = await signatureRequest<RouteDestination[]>(accountId, 'smartdrive/destinations', {method: 'POST', body: {...start, query: query.trim()}});
       setResults(destinations);
       if (!destinations.length) setStatus('empty');
-    } catch {setStatus('provider');}
+    } catch {
+      const saved = findSavedDrivePlaces(accountId,query);
+      setResults(saved.map(place => ({...place,details:place.details ?? ''})));
+      setStatus(saved.length ? 'saved-destinations' : 'geocoder');
+    }
     finally {setBusy(false);}
   }
 
@@ -269,6 +284,14 @@ export function TravelTool({data, accountId, t, money, navigate, smartDriveAvail
       <label>{t('Destinație', 'Destination')}<input required minLength={3} maxLength={160} value={query} onChange={event => {setQuery(event.target.value); setResults([]); setRoute(null);}} disabled={busy}/></label>
       <button className="button primary" disabled={!start || busy}>{t('Caută destinația', 'Search destinations')}</button>
     </form>
+    <details open={status === 'geocoder' ? true : undefined}>
+      <summary>{t('Introdu coordonatele destinației','Enter destination coordinates')}</summary>
+      <form className="ac-driver-form" onSubmit={manualDestination}>
+        <label>{t('Latitudinea destinației','Destination latitude')}<input name="destination-latitude" type="number" step="any" min="-85" max="85" required/></label>
+        <label>{t('Longitudinea destinației','Destination longitude')}<input name="destination-longitude" type="number" step="any" min="-180" max="180" required/></label>
+        <button className="button" disabled={!start || busy}>{t('Calculează ruta către coordonate','Plan route to coordinates')}</button>
+      </form>
+    </details>
     {station && <div className="row">
       <button className="button" type="button" disabled={!start || busy} onClick={()=>void plan(station)}>
         {t('Calculează ruta către stație','Plan route to station')} · {station.name}
@@ -295,6 +318,10 @@ export function TravelTool({data, accountId, t, money, navigate, smartDriveAvail
     </>}
     {status && <p role="status">{status === 'empty' ? t('Nu s-au găsit rezultate.', 'No results found.') :
       status === 'location' ? t('Poziția nu este disponibilă sau suficient de precisă.', 'A sufficiently accurate location is unavailable.') :
+      status === 'saved-destinations' ? t('Căutarea online este indisponibilă. Sunt afișate destinațiile salvate pe acest dispozitiv.',
+        'Online search is unavailable. Showing destinations saved on this device.') :
+      status === 'geocoder' ? t('Căutarea după nume este indisponibilă. Poți calcula traseul folosind coordonatele destinației.',
+        'Place search is unavailable. You can plan the route using the destination coordinates.') :
       t('Furnizorul de hărți este indisponibil.', 'The routing provider is unavailable.')}</p>}
   </ToolPanel>;
 }

@@ -54,3 +54,23 @@ export function signature30Enabled(module: Signature30Module) {
 export function signature30ServerEnabled(module: Signature30Module) {
   return signature30Enabled(module) || (process.env.VERCEL_ENV === 'preview' && signature27Qa());
 }
+
+export type Signature31Module = 'mechanic' | 'market' | 'fuel' | 'recall' | 'service' | 'battery' | 'obd';
+
+export function signature31Enabled(module: Signature31Module) {
+  if (!premiumWebRelease()) return false;
+  const flags = {
+    mechanic: process.env.NEXT_PUBLIC_AUTOCARE_MECHANIC_AI,
+    market: process.env.NEXT_PUBLIC_AUTOCARE_MARKET_VALUE,
+    fuel: process.env.NEXT_PUBLIC_AUTOCARE_FUEL_FINDER,
+    recall: process.env.NEXT_PUBLIC_AUTOCARE_RECALL_MONITOR,
+    service: process.env.NEXT_PUBLIC_AUTOCARE_SERVICE_FINDER,
+    battery: process.env.NEXT_PUBLIC_AUTOCARE_BATTERY_MONITOR,
+    obd: process.env.NEXT_PUBLIC_AUTOCARE_OBD_CONNECT,
+  };
+  return flags[module] === '1';
+}
+
+export function signature31ServerEnabled(module: Signature31Module) {
+  return signature31Enabled(module) || (process.env.VERCEL_ENV === 'preview' && signature27Qa());
+}

@@ -228,3 +228,28 @@ test('Signature 30 limits rollout to individually enabled production modules', a
     keys.forEach((key,index)=>{const value=previous[index];if(value===undefined)delete process.env[key];else process.env[key]=value;});
   }
 });
+
+test('Signature 31 allows the enabled ledger type only and preserves existing rollout defaults', async () => {
+  const keys=['VERCEL_ENV','NEXT_PUBLIC_AUTOCARE_PREMIUM_WEB_RELEASE',
+    'NEXT_PUBLIC_AUTOCARE_TIRE_MANAGER','NEXT_PUBLIC_AUTOCARE_BATTERY_MONITOR',
+    'NEXT_PUBLIC_AUTOCARE_FUEL_FINDER','NEXT_PUBLIC_AUTOCARE_RECALL_MONITOR'] as const;
+  const previous=keys.map(key=>process.env[key]);
+  try {
+    process.env.VERCEL_ENV='production';
+    process.env.NEXT_PUBLIC_AUTOCARE_PREMIUM_WEB_RELEASE='1';
+    for (const key of keys.slice(2)) delete process.env[key];
+    const vehicleId=accounts[0].vehicle;
+    const battery={vehicleId,id:randomUUID(),entry:{kind:'battery',date:today,voltage:12.5,context:'resting'}};
+    assert.equal((await request(0,path+'entries','POST',battery)).status,404);
+    process.env.NEXT_PUBLIC_AUTOCARE_BATTERY_MONITOR='1';
+    assert.equal((await request(0,path+'entries','POST',battery)).status,201);
+    const entries=await (await request(0,path+'entries?vehicle='+vehicleId)).json();
+    assert.ok(entries.some((row:{id:string})=>row.id === battery.id));
+    assert.ok(entries.every((row:{kind:string})=>row.kind === 'battery'));
+    assert.equal((await request(1,path+'entries?vehicle='+accounts[1].vehicle)).status,403);
+    assert.equal((await request(0,path+'fuel','POST',{})).status,404);
+    assert.equal((await request(0,path+'us-recalls/'+vehicleId)).status,404);
+  } finally {
+    keys.forEach((key,index)=>{const value=previous[index];if(value===undefined)delete process.env[key];else process.env[key]=value;});
+  }
+});

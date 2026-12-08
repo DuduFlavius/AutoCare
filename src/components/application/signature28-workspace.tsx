@@ -1,7 +1,8 @@
 'use client';
 
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {Search} from 'lucide-react';
+import {signature31Enabled} from '@/lib/premium-release-flags';
 import {AutomotiveFinder} from './signature28-finders';
 import {BusinessWorkspace} from './signature28-business';
 import {BatteryReadings,MarketValue,ObdConnect,RecallMonitor,TyreMeasurements,useSignatureLedger} from './signature28-ledger';
@@ -38,6 +39,7 @@ type WorkspaceProps = {
   data:SignatureData;accountId:string;language:'ro'|'en';t:Translate;money:(bani:number)=>string;
   onRecord:(record:SignatureData['records'][number])=>void;navigate:(tab:string)=>void;
   onAskVehicle:(vehicleId:string,question:string)=>void;
+  legacyQa?:boolean;
 };
 
 function ModulePanel({current,car,...props}:WorkspaceProps & {current:ModuleId;car:SignatureData['vehicles'][number]|undefined}) {
@@ -56,18 +58,32 @@ function ModulePanel({current,car,...props}:WorkspaceProps & {current:ModuleId;c
 }
 
 export function Signature28Workspace(props:WorkspaceProps) {
-  const {data,t,language} = props;
+  const {data,t,language,legacyQa = false} = props;
   const [query,setQuery] = useState('');
-  const [selected,setSelected] = useState<ModuleId>('business');
+  const available = modules.filter(({id}) => legacyQa ? data.premium || id === 'business'
+    : data.premium && id !== 'business' && id !== 'tyre' && signature31Enabled(id));
+  const [requested,setSelected] = useState<ModuleId>(legacyQa ? 'business' : available[0]?.id ?? 'market');
+  const selected = available.some(module => module.id === requested) ? requested : available[0]?.id;
   const [vehicleId,setVehicleId] = useState(data.primaryVehicleId ?? '');
   const car = data.vehicles.find(row=>row.id === vehicleId && !row.archived) ?? data.vehicles.find(row=>!row.archived);
   const normalized = (value:string) => value.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
-  const results = modules.filter(module=>(data.premium || module.id==='business') &&
-    normalized(module.name+' '+module[language]).includes(normalized(query.trim())));
-  const shortcuts = existingModules.filter(row=>normalized(row.name+' '+row[language]).includes(normalized(query.trim())));
+  const results = available.filter(module=>normalized(module.name+' '+module[language]).includes(normalized(query.trim())));
+  const shortcuts = legacyQa ? existingModules.filter(row=>normalized(row.name+' '+row[language]).includes(normalized(query.trim()))) : [];
+  useEffect(() => {
+    if (legacyQa) return;
+    function openModule() {
+      const match = modules.find(module => location.hash === '#signature31-' + module.id);
+      if (match) setSelected(match.id);
+    }
+    openModule();
+    window.addEventListener('hashchange', openModule);
+    return () => window.removeEventListener('hashchange', openModule);
+  }, [legacyQa]);
+  if (!selected) return null;
   const groups = [{id:'ownership',label:t('Valoare și administrare','Value and administration')},
     {id:'travel',label:t('Pe drum','On the road')},{id:'care',label:t('Întreținere și diagnoză','Maintenance and diagnostics')}];
   return <section className="card stack ac-advanced" id="signature28-workspace" data-workspace-ui>
+    {!legacyQa && available.map(({id}) => <span key={id} id={'signature31-'+id} className="ac-advanced-anchor"/>)}
     <h2>{t('Instrumente AutoCare Premium','AutoCare Premium tools')}</h2>
     {data.premium && <>
       <label className="ac-advanced-search"><Search size={17}/><span>{t('Caută în instrumentele auto','Search automotive tools')}</span>
@@ -89,7 +105,7 @@ export function Signature28Workspace(props:WorkspaceProps) {
       {selected!=='business' && selected!=='service' &&
         <CarSelect cars={data.vehicles} value={car?.id ?? ''} change={setVehicleId} t={t}/>}
     </>}
-    <ModulePanel {...props} key={props.accountId+':'+selected+':'+(car?.id ?? '')} current={data.premium?selected:'business'} car={car}/>
+    <ModulePanel {...props} key={props.accountId+':'+selected+':'+(car?.id ?? '')} current={selected} car={car}/>
   </section>;
 }
 

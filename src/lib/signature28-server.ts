@@ -1,4 +1,4 @@
-import {and, eq, sql} from 'drizzle-orm';
+import {and, eq, inArray, sql} from 'drizzle-orm';
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {db} from './db';
@@ -62,9 +62,9 @@ export async function addVehicleEntry(uid: string, vehicleId: string, entry: Sig
   return {id};
 }
 
-export async function deleteVehicleEntry(uid:string, id:string, kind?:SignatureEntry['kind']) {
+export async function deleteVehicleEntry(uid:string, id:string, kinds?:readonly SignatureEntry['kind'][]) {
   const rows = await db().delete(settings).where(and(eq(settings.key,rowKey(uid,id)),
-    kind ? sql`${settings.value}->>'kind' = ${kind}` : undefined)).returning({key:settings.key});
+    kinds ? inArray(sql<string>`${settings.value}->>'kind'`,kinds) : undefined)).returning({key:settings.key});
   if (!rows.length) throw new AppError(404,'ENTRY_UNAVAILABLE');
 }
 

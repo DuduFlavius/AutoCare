@@ -10,7 +10,7 @@ import { autoPointCategories, defaultAutoPointsArea, type AutoPoint, type MapAre
 import {routeHandoffEvent,takeRoute} from '@/lib/route-handoff';
 import { browserGPSFix, latestGPSFix, segmentMeters, type GPSFix } from '@/lib/gps-tracking';
 import { guidanceFix, initialGuidanceObservation, maneuverVoiceStage, navigationProgress, observeGuidance, rerouteDue, routeDisplayFix, type Coordinate, type DrivingRoute, type RouteCameraMatch } from '@/lib/road-navigation';
-import {parseSavedDestinations,rememberDestination,destinationIdentity,type SavedDestination} from '@/lib/drive-destinations';
+import {drivePlacesKey,parseSavedDestinations,rememberDestination,destinationIdentity,type SavedDestination} from '@/lib/drive-destinations';
 import {useRoadSpeed} from './use-road-speed';
 import {gpsSignal,gpsTelemetry} from '@/lib/gps-status';
 import './smartdrive-navigation.css';
@@ -44,7 +44,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
   useEffect(()=>{const active=visible&&(androidApk||nativeNavigation.available());setNativeScreen(active);if(!active)return;document.documentElement.dataset.autocareSmartdriveScreen='true';return()=>{delete document.documentElement.dataset.autocareSmartdriveScreen;};},[androidApk,visible]);
   const [recent,setRecent]=useState<SavedDestination[]>([]);
   const [favorites,setFavorites]=useState<SavedDestination[]>([]);
-  const placesKey='autocare-destinations:'+ownerId;
+  const placesKey=drivePlacesKey(ownerId);
   useEffect(()=>{try{const data=JSON.parse(localStorage.getItem(placesKey)||'null');setRecent(parseSavedDestinations(data?.recent));setFavorites(parseSavedDestinations(data?.favorites));}catch{/* Device storage unavailable. */}},[placesKey]);
   function persistPlaces(recent:SavedDestination[],favorites:SavedDestination[]){try{localStorage.setItem(placesKey,JSON.stringify({recent,favorites}));}catch{/* Routing remains available without storage. */}}
   function replaceRecent(next: SavedDestination[]) {
@@ -242,12 +242,12 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
     if (incoming) choose(incoming);
   });
   useEffect(() => {
-    if (!visible || preview) return;
+    if (!visible || preview || navigating) return;
     const onTransfer = () => receiveRoute();
     onTransfer();
     window.addEventListener(routeHandoffEvent,onTransfer);
     return () => window.removeEventListener(routeHandoffEvent,onTransfer);
-  },[visible,preview,ownerId]);
+  },[visible,preview,ownerId,navigating]);
 
   const route = routes[alternative];
   const alternatives = useMemo<RouteVariant[]>(() => navigating ? [] : routes.flatMap(

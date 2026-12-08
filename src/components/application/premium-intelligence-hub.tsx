@@ -3,7 +3,7 @@
 import { BellRing, CalendarClock, ChevronRight, FileScan, FolderLock, WalletCards, Users, Route, MapPin, CircleDot, Building2, Camera, Cloud } from 'lucide-react';
 
 import {
-  localScanEnabled, predictEnabled, moneyEnabled, passportEnabled, smartAlertsEnabled, monthlyReviewEnabled, signature30Enabled,
+  localScanEnabled, predictEnabled, moneyEnabled, passportEnabled, smartAlertsEnabled, monthlyReviewEnabled, signature30Enabled, signature31Enabled,
 } from '@/lib/premium-release-flags';
 
 export function PremiumIntelligenceHub({ language, navigate, preview }: {
@@ -26,6 +26,13 @@ export function PremiumIntelligenceHub({ language, navigate, preview }: {
     { enabled: !preview && signature30Enabled('business'), icon: Building2, name: 'AutoCare Business', copy: en ? 'Manage fleet drivers and export reports.' : 'Gestionează șoferii flotei și exportă rapoarte.', href: '#signature28-business' },
     { enabled: !preview && signature30Enabled('accident'), icon: Camera, name: 'Accident Assist', copy: en ? 'Prepare an incident file with notes and photos.' : 'Pregătește dosarul incidentului cu note și fotografii.', href: '#signature27-accident' },
     { enabled: !preview && signature30Enabled('cloud'), icon: Cloud, name: 'AutoCare Cloud', copy: en ? 'Back up and restore your encrypted incident file.' : 'Salvează și restaurează copia criptată a dosarului.', href: '#signature27-cloud' },
+    { enabled: !preview && signature31Enabled('mechanic'), icon: FileScan, name: 'Mechanic AI', copy: en ? 'Review symptoms and recorded maintenance.' : 'Consultă simptomele și lucrările înregistrate.', href: '#signature27-mechanic' },
+    { enabled: !preview && signature31Enabled('market'), icon: WalletCards, name: 'AutoCare Market Value', copy: en ? 'Compare relevant asking prices.' : 'Compară prețuri de listare relevante.', href: '#signature31-market' },
+    { enabled: !preview && signature31Enabled('fuel'), icon: MapPin, name: 'AutoCare Fuel Finder', copy: en ? 'Find stations and verify available prices.' : 'Găsește stații și verifică prețurile disponibile.', href: '#signature31-fuel' },
+    { enabled: !preview && signature31Enabled('recall'), icon: BellRing, name: 'AutoCare Recall Monitor', copy: en ? 'Review and track recall notices.' : 'Consultă și urmărește campaniile de rechemare.', href: '#signature31-recall' },
+    { enabled: !preview && signature31Enabled('service'), icon: MapPin, name: 'AutoCare Service Finder', copy: en ? 'Find nearby workshops by specialisation.' : 'Găsește ateliere după specializare.', href: '#signature31-service' },
+    { enabled: !preview && signature31Enabled('battery'), icon: CircleDot, name: 'AutoCare Battery Monitor', copy: en ? 'Record and compare battery voltage.' : 'Înregistrează și compară tensiunea bateriei.', href: '#signature31-battery' },
+    { enabled: !preview && signature31Enabled('obd'), icon: FileScan, name: 'AutoCare OBD Connect', copy: en ? 'Review read-only diagnostic data.' : 'Consultă datele de diagnostic în citire.', href: '#signature31-obd' },
   ].filter(section => section.enabled);
   if (!sections.length) return null;
   return <section className="card" data-workspace-ui aria-labelledby="premium-intelligence-title">

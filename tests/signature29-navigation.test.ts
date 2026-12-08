@@ -78,3 +78,16 @@ test('route handoff requires same account and a recent explicit destination',()=
   assert.equal(offerRoute('smartdrive','owner',station,1),true);
   assert.equal(takeRoute('smartdrive','owner',300_001),null);
 });
+
+test('Travel fallback searches and deduplicates only the current account’s saved places', async () => {
+  const {drivePlacesKey,findSavedDrivePlaces}=await import('../src/lib/drive-destinations');
+  const home={name:'Piața Victoriei',details:'Timișoara',latitude:45.75,longitude:21.226};
+  const store=new Map([
+    [drivePlacesKey('owner-a'),JSON.stringify({favorites:[home],recent:[home,{...home,latitude:999}]})],
+    [drivePlacesKey('owner-b'),JSON.stringify({favorites:[{...home,latitude:45.76}]})],
+  ]);
+  const storage={getItem:(key:string)=>store.get(key) ?? null};
+  assert.deepEqual(findSavedDrivePlaces('owner-a','piata timisoara',storage),[home]);
+  assert.deepEqual(findSavedDrivePlaces('owner-b','piata timisoara',storage),[{...home,latitude:45.76}]);
+  assert.deepEqual(findSavedDrivePlaces('owner-other','piata',storage),[]);
+});

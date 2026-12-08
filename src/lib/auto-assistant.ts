@@ -1,7 +1,7 @@
 import {ownedFleetAiSummary} from './signature28-business';
 import {readSignatureLedger} from './signature28-server';
 import {estimateMarket,obdSystem} from './signature28';
-import { scanConfirmationEnabled, localScanEnabled, signature232, signature27Qa } from '@/lib/premium-release-flags';
+import { scanConfirmationEnabled, localScanEnabled, signature232, signature30ServerEnabled, signature31ServerEnabled } from '@/lib/premium-release-flags';
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { PDFDocument } from 'pdf-lib';
 import { z } from 'zod';
@@ -213,15 +213,15 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
   ]);
   const savings=savingsSchema.safeParse(savingsRows[0]?.value);
   const projectedOil=premiumPhase?historicalOilForecast(services,vehicleId,date):null;
-  const advancedQuery = process.env.VERCEL_ENV==='preview' && signature27Qa() ? {
-    obd:/\b(?:obd|dtc|diagno|diagnostic|[pcbu][0-3][0-9a-f]{3})/i.test(question),
-    tyres:/anvelop|pneu|tyre|tire/i.test(question),
-    battery:/bater|battery|voltaj|voltage/i.test(question),
-    recalls:/rechem|recall/i.test(question),
-    market:/market value|valoarea de pia|depreci/i.test(question),
-    fuel:/carburant|pret.*benz|fuel price|motorin/i.test(question),
+  const advancedQuery = signature31ServerEnabled('mechanic') ? {
+    obd:signature31ServerEnabled('obd') && /\b(?:obd|dtc|diagno|diagnostic|[pcbu][0-3][0-9a-f]{3})/i.test(question),
+    tyres:signature30ServerEnabled('tyre') && /anvelop|pneu|tyre|tire/i.test(question),
+    battery:signature31ServerEnabled('battery') && /bater|battery|voltaj|voltage/i.test(question),
+    recalls:signature31ServerEnabled('recall') && /rechem|recall/i.test(question),
+    market:signature31ServerEnabled('market') && /market value|valoarea de pia|depreci/i.test(question),
+    fuel:signature31ServerEnabled('fuel') && /carburant|pret.*benz|fuel price|motorin/i.test(question),
   } : null;
-  const wantsFleet = advancedQuery !== null && /\b(?:flot|fleet)/iu.test(question);
+  const wantsFleet = advancedQuery !== null && signature30ServerEnabled('business') && /\b(?:flot|fleet)/iu.test(question);
   const ownedFleets = wantsFleet ? await ownedFleetAiSummary(uid,vehicleId) : [];
   const advanced = advancedQuery && Object.values(advancedQuery).some(Boolean)
     ? await readSignatureLedger(uid,vehicleId)
