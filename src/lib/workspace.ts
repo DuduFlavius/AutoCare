@@ -5,6 +5,7 @@ export const mobileWorkspaceSections = [
   { id: 'Plan întreținere', ro: 'Condu', en: 'Drive' },
   { id: 'Mai multe', ro: 'Mai multe', en: 'More' },
 ] as const;
+export const premiumWorkspaceNames = ['AutoCare Scan', 'AutoCare Predict', 'AutoCare Money', 'Digital Passport', 'Smart Alerts', 'Monthly Review', 'Mechanic AI', 'AutoCare Family', 'AutoCare Travel', 'Smart Parking', 'Tire Manager', 'AutoCare Business', 'Accident Assist', 'AutoCare Cloud', 'AutoCare Market Value', 'AutoCare Fuel Finder', 'AutoCare Recall Monitor', 'AutoCare Service Finder', 'AutoCare Battery Monitor', 'AutoCare OBD Connect'] as const;
 export const workspaceSections = [
   {id:'Centru de ajutor',ro:'Centrul de ajutor',en:'Help Center',group:'help',icon:'support'},
   {id:'Feedback',ro:'Trimite feedback',en:'Send feedback',group:'help',icon:'support'},
@@ -31,6 +32,7 @@ export const workspaceSections = [
     icon: 'route',
   },
   { id: 'Kilometraj', ro: 'Kilometraj', en: 'Mileage', group: 'care', icon: 'gauge' },
+  ...premiumWorkspaceNames.map(id=>({id,ro:id,en:id,group:'premium',icon:'premium'} as const)),
   { id: 'Cheltuieli', ro: 'Cheltuieli', en: 'Expenses', group: 'account', icon: 'wallet' },
   { id: 'Notificări', ro: 'Notificări', en: 'Notifications', group: 'account', icon: 'bell' },
   {
@@ -56,6 +58,7 @@ export const workspaceGroups = [
   { id: 'garage', ro: 'GARAJ', en: 'GARAGE' },
   { id: 'care', ro: 'ÎNTREȚINERE ȘI TRASEE', en: 'CARE & TRIPS' },
   { id: 'account', ro: 'CONTROL ȘI COSTURI', en: 'CONTROL & COSTS' },
+  { id: 'premium', ro: 'PREMIUM', en: 'PREMIUM' },
   { id: 'help', ro: 'CONT ȘI AJUTOR', en: 'ACCOUNT & HELP' },
 ] as const;
 export function normalizeWorkspaceTab(value: string | null | undefined) {
@@ -68,11 +71,13 @@ export function normalizeWorkspaceTab(value: string | null | undefined) {
   const tab = value ? aliases[value] || value : 'Dashboard';
   return workspaceSections.some((s) => s.id === tab) || tab === 'Administrare' || tab === 'Feedback utilizatori' ? tab : 'Dashboard';
 }
+export const workspaceVehicleTab=(tab:string)=>['Garaj','AutoCare AI','Digital Passport','AutoCare Scan'].includes(tab);
 export function workspaceHref(path: string, tab: string, vehicle?: string | null) {
   const url = new URL(path, 'https://autocare.invalid');
   const section = normalizeWorkspaceTab(tab);
+  if(url.searchParams.get('tab')!==section)url.hash='';
   url.searchParams.set('tab', section);
-  if ((section === 'Garaj' || section === 'AutoCare AI') && vehicle) url.searchParams.set('vehicle', vehicle);
+  if (workspaceVehicleTab(section) && vehicle) url.searchParams.set('vehicle', vehicle);
   else url.searchParams.delete('vehicle');
   return url.pathname + url.search + url.hash;
 }

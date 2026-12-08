@@ -17,7 +17,7 @@ function downloadFile(file: File) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-export function IncidentTools({data, accountId, t, cloudEnabled = true, onPassport}: {data: SignatureData; accountId: string; t: Translate; cloudEnabled?:boolean; onPassport?:(vehicleId:string)=>void}) {
+export function IncidentTools({data, accountId, t, cloudEnabled = true, onPassport, show='both', onRelated}: {data: SignatureData; accountId: string; t: Translate; cloudEnabled?:boolean; onPassport?:(vehicleId:string)=>void; show?:'both'|'accident'|'cloud'; onRelated?:()=>void}) {
   const key = 'autocare:qa-incident:' + accountId;
   const [incident, setIncident] = useState(blank);
   const [password, setPassword] = useState('');
@@ -102,7 +102,7 @@ export function IncidentTools({data, accountId, t, cloudEnabled = true, onPasspo
     share: t('Distribuirea nu a reușit.', 'Sharing failed.'),
   };
   return <>
-    <ToolPanel id="signature27-accident" icon={<Camera size={20}/>} title="Accident Assist">
+    {show!=='cloud'&&<ToolPanel id="signature27-accident" icon={<Camera size={20}/>} title="Accident Assist">
       <p>{t('Notează incidentul și atașează până la două fotografii. Distribuirea pornește numai la cererea ta.', 'Record the incident and attach up to two photos. Sharing starts only when you choose it.')}</p>
       <div className="ac-driver-form">
         <CarSelect cars={data.vehicles} value={incident.vehicleId} change={vehicleId => setIncident(value => ({...value, vehicleId}))} t={t}/>
@@ -127,9 +127,12 @@ export function IncidentTools({data, accountId, t, cloudEnabled = true, onPasspo
         }}>{t('Șterge dosarul local', 'Delete local draft')}</button>
       </div>
       {localStatus && <p role="status">{localMessage[localStatus as keyof typeof localMessage]}</p>}
-    </ToolPanel>
-    {cloudEnabled && <ToolPanel id="signature27-cloud" icon={<LockKeyhole size={20}/>} title="AutoCare Cloud">
+      {show==='accident'&&onRelated&&<button type="button" className="button" onClick={onRelated}>{t('Deschide copia în AutoCare Cloud','Open backup in AutoCare Cloud')}</button>}
+    </ToolPanel>}
+    {cloudEnabled&&show!=='accident' && <ToolPanel id="signature27-cloud" icon={<LockKeyhole size={20}/>} title="AutoCare Cloud">
       <p>{t('Dosarul Accident Assist, inclusiv pozele, se criptează în browser. Păstrează parola. Ai nevoie de ea pentru restaurare.', 'The Accident Assist file and its photos are encrypted in your browser. Keep the passphrase for recovery.')}</p>
+      {show==='cloud'&&<div className="row"><span>{parsed.success&&ownActiveVehicle?t('Dosar disponibil pe acest dispozitiv','Draft available on this device'):t('Pentru backup, salvează întâi dosarul în Accident Assist.','To create a backup, first save your draft in Accident Assist.')}</span>
+        {onRelated&&<button type="button" onClick={onRelated}>Accident Assist</button>}</div>}
       <label>{t('Parolă de criptare (minimum 12 caractere)', 'Encryption passphrase (at least 12 characters)')}
         <input type="password" autoComplete="new-password" value={password} maxLength={200} onChange={event => setPassword(event.target.value)}/>
       </label>
@@ -139,18 +142,20 @@ export function IncidentTools({data, accountId, t, cloudEnabled = true, onPasspo
         }}>{t('Salvează copia criptată', 'Save encrypted copy')}</button>
         <button className="button" type="button" disabled={busy || password.length < 12} onClick={() => {
           if (window.confirm(t('Încarci copia online în formularul curent?', 'Load the online copy into the current form?'))) void cloud('restore');
-        }}>{t('Restaurează în formular', 'Restore to form')}</button>
+        }}>{show==='cloud'?t('Restaurează copia','Restore backup'):t('Restaurează în formular', 'Restore to form')}</button>
         <button className="button" type="button" disabled={busy} onClick={() => {
           if (window.confirm(t('Ștergi definitiv copia online?', 'Permanently delete the online copy?'))) void cloud('delete');
         }}>{t('Șterge copia online', 'Delete online copy')}</button>
       </div>
       {status && <p role="status">{({
         backup: t('Copia criptată a fost salvată.', 'Encrypted copy saved.'),
-        restore: t('Copia a fost încărcată în formular.', 'The copy was loaded into the form.'),
+        restore: show==='cloud'?t('Copia este pregătită. O poți salva pe acest dispozitiv.','The copy is ready. You can save it to this device.'):t('Copia a fost încărcată în formular.', 'The copy was loaded into the form.'),
         delete: t('Copia online a fost ștearsă.', 'Online copy deleted.'),
         empty: t('Nu există o copie online.', 'No online copy exists.'),
         error: t('Operațiunea nu a reușit. Verifică parola și conexiunea.', 'The action failed. Check your passphrase and connection.'),
       })[status]}</p>}
+      {show==='cloud'&&status==='restore'&&<button type="button" onClick={save}>{t('Salvează dosarul restaurat pe dispozitiv','Save restored draft to this device')}</button>}
+      {show==='cloud'&&localStatus&&<p role="status">{localMessage[localStatus as keyof typeof localMessage]}</p>}
     </ToolPanel>}
   </>;
 }

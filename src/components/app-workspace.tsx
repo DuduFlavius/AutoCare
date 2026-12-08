@@ -1,4 +1,5 @@
 'use client';
+import { premiumModuleEntries } from './application/premium-intelligence-hub';
 import {signature27Qa} from '@/lib/premium-release-flags';
 import {nativeNavigation} from '@/lib/native-tracking';
 import {FilterSelect} from '@/components/filter-select';
@@ -80,9 +81,10 @@ export function WorkspaceNavigation({
         {ro:'Condus',en:'Driving',ids:['Dashboard','Garaj','Plan întreținere','Kilometraj']},
         {ro:'Evidență',en:'Records',ids:['Cheltuieli','Întreținere','Documente','Rapoarte','Calendar']},
         {ro:'Asistență',en:'Assistance',ids:['AutoCare AI','Centru de suport','Centru de ajutor']},
+        {ro:'Premium',en:'Premium',ids:premium?premiumModuleEntries(language).filter(entry=>entry.enabled&&['AutoCare Money','Digital Passport'].includes(entry.name)).map(entry=>entry.name):[]},
         {ro:'Aplicație',en:'Application',ids:['Notificări','Setări']},
         {ro:'Mai multe',en:'More',ids:['RCA & Rovinietă','Istoric auto','Premium','Abonament','Cont'],collapsed:true},
-      ].map(group => {const Group=group.collapsed?'details':'div';return <Group className="ws-nav-group" key={group.en}>{group.collapsed?<summary>{group[language]}</summary>:<p>{group[language]}</p>}{group.ids.filter(id=>androidNavigation||signature27Qa()||id!=='Plan întreținere').map(id => {
+      ].filter(group=>group.ids.length).map(group => {const Group=group.collapsed?'details':'div';return <Group className="ws-nav-group" key={group.en}>{group.collapsed?<summary>{group[language]}</summary>:<p>{group[language]}</p>}{group.ids.filter(id=>androidNavigation||signature27Qa()||id!=='Plan întreținere').map(id => {
         const section=workspaceSections.find(section=>section.id===id)!;
         const Icon=icons[section.icon];
         const count=id==='Notificări'?notifications:id==='Centru de suport'?support:0;
@@ -112,7 +114,8 @@ export function WorkspaceLauncher({
   const searching = Boolean(normalizeSearch(deferred));
   const [androidNavigation,setAndroidNavigation]=useState(false);
   useEffect(()=>setAndroidNavigation(nativeNavigation.available()),[]);
-  const sections = relevantResults(workspaceSections.filter(s=>androidNavigation||signature27Qa()||s.id!=='Plan întreținere'),deferred,s=>[s[language],s.ro,s.en,s.id]);
+  const entitled = new Set(data?.premium?premiumModuleEntries(language).filter(entry=>entry.enabled).map(entry=>entry.name):[]);
+  const sections = relevantResults(workspaceSections.filter(s=>(androidNavigation||signature27Qa()||s.id!=='Plan întreținere') && (s.group!=='premium'||entitled.has(s.id))),deferred,s=>[s[language],s.ro,s.en,s.id]);
   const cars = data?.vehicles.filter((v) => !v.archived) || [];
   const carById = new Map(cars.map(car => [car.id, car]));
   const records = searching

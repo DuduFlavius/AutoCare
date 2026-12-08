@@ -20,6 +20,7 @@ type Props = {
   selectLabel: string;
   mode?: 'line' | 'step' | 'bar';
   zeroBaseline?: boolean;
+  roundedAxis?: boolean;
   onSelect?: (index: number) => void;
   selectedIndex?: number;
   referenceLabel?: string;
@@ -35,7 +36,7 @@ const left = 20;
 const right = 700;
 const ticks = [1, .75, .5, .25, 0];
 
-export function SignaturePlot({ points, title, format, empty, selectLabel, mode = 'line', zeroBaseline = false, onSelect, selectedIndex, referenceLabel, compact = false, axisTicks, accent }: Props) {
+export function SignaturePlot({ points, title, format, empty, selectLabel, mode = 'line', zeroBaseline = false, roundedAxis = false, onSelect, selectedIndex, referenceLabel, compact = false, axisTicks, accent }: Props) {
   const gradient = useId();
   const [picked, setPicked] = useState<string>();
   const [inspecting, setInspecting] = useState(false);
@@ -51,7 +52,10 @@ export function SignaturePlot({ points, title, format, empty, selectLabel, mode 
   const base = values.reduce((low, value) => Math.min(low, value), startsAtZero ? 0 : Infinity);
   const peak = values.reduce((high, value) => Math.max(high, value), startsAtZero ? 0 : -Infinity);
   const lower = base === peak && !startsAtZero ? base - Math.max(1, Math.abs(base) * .005) : base;
-  const upper = base === peak ? peak + Math.max(1, Math.abs(peak) * .005) : peak;
+  const roughStep=peak/4;
+  const scale=roughStep>0?10**Math.floor(Math.log10(roughStep)):1;
+  const step=[1,2,2.5,5,10].find(value=>value*scale>=roughStep)!*scale;
+  const upper = roundedAxis&&base===0&&peak>0 ? step*4 : base === peak ? peak + Math.max(1, Math.abs(peak) * .005) : peak;
   const x = (i: number) => left + (right-left) * (points[i].position ?? (points.length===1 ? .5 : (i + (mode==='bar' ? .5 : 0)) / (mode==='bar' ? points.length : points.length-1)));
   const y = (v: number) => bottom - (v-lower) / (upper-lower) * (bottom-top);
   const paths = (series: 'value'|'reference') => {

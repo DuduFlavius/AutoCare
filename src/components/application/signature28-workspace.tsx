@@ -23,8 +23,8 @@ const modules = [
 const existingModules = [
   {name:'AutoCare Scan',group:'ownership',ro:'scanare facturi OCR',en:'scan document OCR',href:'/cont?tab=AutoCare+AI&scan=1'},
   {name:'AutoCare Predict',group:'care',ro:'estimări revizii',en:'predictive maintenance',tab:'Întreținere'},
-  {name:'AutoCare Money',group:'ownership',ro:'bani cheltuieli economii',en:'money spending savings',tab:'Cheltuieli'},
-  {name:'Digital Passport',group:'ownership',ro:'pașaport dosar documente',en:'passport documents',href:'#premium-mechanic-folder'},
+  {name:'AutoCare Money',group:'ownership',ro:'bani cheltuieli economii',en:'money spending savings',tab:'AutoCare Money'},
+  {name:'Digital Passport',group:'ownership',ro:'pașaport dosar documente',en:'passport documents',href:'/cont?tab=Digital+Passport'},
   {name:'Smart Alerts',group:'care',ro:'alerte notificări',en:'alerts notifications',tab:'Notificări'},
   {name:'Monthly Review',group:'ownership',ro:'raport lunar PDF',en:'monthly report PDF',href:'#premium-reports'},
   {name:'Mechanic AI',group:'care',ro:'istoric simptome mecanic',en:'mechanic symptoms history',href:'#signature27-mechanic'},
@@ -40,6 +40,7 @@ type WorkspaceProps = {
   onRecord:(record:SignatureData['records'][number])=>void;navigate:(tab:string)=>void;
   onAskVehicle:(vehicleId:string,question:string)=>void;
   legacyQa?:boolean;
+  module?:Exclude<ModuleId,'business'|'tyre'>;
 };
 
 function ModulePanel({current,car,...props}:WorkspaceProps & {current:ModuleId;car:SignatureData['vehicles'][number]|undefined}) {
@@ -59,9 +60,10 @@ function ModulePanel({current,car,...props}:WorkspaceProps & {current:ModuleId;c
 
 export function Signature28Workspace(props:WorkspaceProps) {
   const {data,t,language,legacyQa = false} = props;
+  const standalone=props.module;
   const [query,setQuery] = useState('');
   const available = modules.filter(({id}) => legacyQa ? data.premium || id === 'business'
-    : data.premium && id !== 'business' && id !== 'tyre' && signature31Enabled(id));
+    : data.premium && id !== 'business' && id !== 'tyre' && signature31Enabled(id) && (!standalone || standalone===id));
   const [requested,setSelected] = useState<ModuleId>(legacyQa ? 'business' : available[0]?.id ?? 'market');
   const selected = available.some(module => module.id === requested) ? requested : available[0]?.id;
   const [vehicleId,setVehicleId] = useState(data.primaryVehicleId ?? '');
@@ -70,7 +72,7 @@ export function Signature28Workspace(props:WorkspaceProps) {
   const results = available.filter(module=>normalized(module.name+' '+module[language]).includes(normalized(query.trim())));
   const shortcuts = legacyQa ? existingModules.filter(row=>normalized(row.name+' '+row[language]).includes(normalized(query.trim()))) : [];
   useEffect(() => {
-    if (legacyQa) return;
+    if (legacyQa || standalone) return;
     function openModule() {
       const match = modules.find(module => location.hash === '#signature31-' + module.id);
       if (match) setSelected(match.id);
@@ -78,11 +80,12 @@ export function Signature28Workspace(props:WorkspaceProps) {
     openModule();
     window.addEventListener('hashchange', openModule);
     return () => window.removeEventListener('hashchange', openModule);
-  }, [legacyQa]);
+  }, [legacyQa,standalone]);
   if (!selected) return null;
   const groups = [{id:'ownership',label:t('Valoare și administrare','Value and administration')},
     {id:'travel',label:t('Pe drum','On the road')},{id:'care',label:t('Întreținere și diagnoză','Maintenance and diagnostics')}];
   return <section className="card stack ac-advanced" id="signature28-workspace" data-workspace-ui>
+    {!standalone&&<>
     {!legacyQa && available.map(({id}) => <span key={id} id={'signature31-'+id} className="ac-advanced-anchor"/>)}
     <h2>{t('Instrumente AutoCare Premium','AutoCare Premium tools')}</h2>
     {data.premium && <>
@@ -102,6 +105,9 @@ export function Signature28Workspace(props:WorkspaceProps) {
         })}
       </nav>
       {!results.length && !shortcuts.length && <p role="status">{t('Niciun modul găsit.','No module matches your search.')}</p>}
+    </>}
+    </>}
+    {data.premium && <>
       {selected!=='business' && selected!=='service' &&
         <CarSelect cars={data.vehicles} value={car?.id ?? ''} change={setVehicleId} t={t}/>}
     </>}

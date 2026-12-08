@@ -1,5 +1,5 @@
 import {workspaceEntryId} from '@/lib/app-links';
-import { normalizeWorkspaceTab } from '@/lib/workspace';
+import { normalizeWorkspaceTab, workspaceVehicleTab } from '@/lib/workspace';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
@@ -32,6 +32,6 @@ export default async function Account({searchParams}:{searchParams:Promise<{tab?
     !sess?.user ||
     !sess.user.emailVerified
   )
-    redirect(params.tab ? '/autentificare?' + new URLSearchParams({ next: '/cont?' + new URLSearchParams({ tab, ...(record?{record}:{}), ...(thread?{thread}:{}), ...(params.drive ? { drive: params.drive } : {}), ...(params.plan && ['monthly', 'quarterly', 'annual'].includes(params.plan) ? { plan: params.plan } : {}), ...(params.currency && ['RON','EUR'].includes(params.currency.toUpperCase()) ? {currency:params.currency.toUpperCase()} : {}), ...(params.vehicle && ['Garaj', 'AutoCare AI'].includes(normalizeWorkspaceTab(params.tab)) ? { vehicle: params.vehicle } : {}) }) }).toString() : '/autentificare');
-  return <Dashboard key={sess.user.id} accountId={sess.user.id} smartDriveEnabled name={sess.user.name} initialTab={tab} initialRecord={record} initialThread={thread} initialDrive={params.drive} initialVehicle={['Garaj', 'AutoCare AI'].includes(normalizeWorkspaceTab(params.tab)) ? params.vehicle : undefined} />;
+    redirect(params.tab ? '/autentificare?' + new URLSearchParams({ next: '/cont?' + new URLSearchParams({ tab, ...(record?{record}:{}), ...(thread?{thread}:{}), ...(params.drive ? { drive: params.drive } : {}), ...(params.plan && ['monthly', 'quarterly', 'annual'].includes(params.plan) ? { plan: params.plan } : {}), ...(params.currency && ['RON','EUR'].includes(params.currency.toUpperCase()) ? {currency:params.currency.toUpperCase()} : {}), ...(params.vehicle && workspaceVehicleTab(tab) ? { vehicle: params.vehicle } : {}) }) }).toString() : '/autentificare');
+  return <Dashboard key={sess.user.id} accountId={sess.user.id} smartDriveEnabled name={sess.user.name} initialTab={tab} initialRecord={record} initialThread={thread} initialDrive={params.drive} initialVehicle={workspaceVehicleTab(tab) ? params.vehicle : undefined} />;
 }

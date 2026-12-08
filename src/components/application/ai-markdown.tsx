@@ -5,7 +5,7 @@ import { Fragment, type ReactNode } from 'react';
 /** Render a restricted Markdown subset as React nodes. Never inject HTML or execute model output. */
 const workspaceLinks = new Set([
   '/cont?tab=AutoCare+AI&scan=1',
-  '/cont?tab=Premium#premium-mechanic-folder',
+  '/cont?tab=Digital+Passport',
   '/cont?tab=Rapoarte',
   '/cont?tab=Notific%C4%83ri',
 ]);

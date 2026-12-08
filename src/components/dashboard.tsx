@@ -1,7 +1,7 @@
 'use client';
 
 import {FamilyGarage} from './application/signature27-tools';
-import { premiumWebRelease, smartAlertsEnabled, signature27Qa, signature30Enabled, predictEnabled, moneyEnabled } from '@/lib/premium-release-flags';
+import { premiumWebRelease, smartAlertsEnabled, signature27Qa, signature30Enabled, predictEnabled, moneyEnabled, passportEnabled } from '@/lib/premium-release-flags';
 import MileageDashboard from './mileage-dashboard';
 import {EmptyState} from './application/empty-state';
 import {isFinancialEntry} from '@/lib/finance-overview';
@@ -38,6 +38,10 @@ import { DocumentVault } from './application/document-vault';
 import './application/mobile-reference.css';
 import './application/workspace-frame.css';
 import './application/maintenance-timeline.css';
+import { premiumModuleEntries } from './application/premium-intelligence-hub';
+import { PremiumModule } from './application/premium-module';
+import { DigitalPassport } from './application/digital-passport';
+import { MoneyWorkspace } from './application/money-workspace';
 import { FinanceCenter } from './application/finance-center';
 import { TitaniumWave } from './titanium-wave';
 import { calendarRecordDate, isPlannedService } from '@/lib/planned-service';
@@ -46,7 +50,7 @@ import { ManualSuggestions } from './search-suggestions';
 import { WorkspaceNavigation, WorkspaceLauncher, WorkspaceContext, WorkspacePreferences, WorkspaceModuleHeader } from './app-workspace';
 import { relevantResults } from '@/lib/relevant-search';
 import { canonicalVehicleMake, vehicleMakeAliases } from '@/lib/vehicle-catalog-local';
-import { normalizeWorkspaceTab, workspaceHref, workspaceSections } from '@/lib/workspace';
+import { normalizeWorkspaceTab, premiumWorkspaceNames, workspaceHref, workspaceSections, workspaceVehicleTab } from '@/lib/workspace';
 import SiteLanguage from './site-language';
 import ApplicationHome from './application/home';
 import {RacingMaintenance,RacingCalendar} from './application/racing-screens';
@@ -726,7 +730,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     setDrill(null);
     setTab(t);
     if(androidApk&&t==='Setări'&&tab!==t)setSettingsPanel('overview');
-    setVehicleDetail(t === 'Garaj' || t === 'AutoCare AI' ? vehicle : null);
+    setVehicleDetail(workspaceVehicleTab(t) ? vehicle : null);
     setFilter(view?.filter||'');
     setQuery(view?.query||'');
     setRecordState(view?.recordState||'');
@@ -743,6 +747,11 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
         workspaceHref(window.location.pathname+window.location.search,t,vehicle),
       );
     return true;
+  }
+  async function openVehicleAssistant(id:string,question:string) {
+    if(!data?.vehicles.some(car=>!car.archived&&car.id===id))return;
+    if(!await navigate('AutoCare AI','push',id))return;
+    try {sessionStorage.setItem('autocare-ai-draft:'+id,question);}catch{/* The selected vehicle still opens. */}
   }
   useEffect(()=>{if(!data?.profile.userId)return;try{setActiveVehicleId(sessionStorage.getItem('autocare-active-vehicle:'+data.profile.userId)||'');}catch { /* Selection stays active for this session when storage is blocked. */ }},[data?.profile.userId]);
   const displayedViewRef = useRef({ tab, vehicleDetail });
@@ -831,6 +840,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     }
   })();
   const needsVehicle = !activeCars.length;
+  const standalonePremium = premiumWorkspaceNames.some(name=>name===tab);
   const showPremiumModules = premiumWebRelease() && !!data?.premium;
   const openVehicleForm = () => setModal({kind:'vehicle'});
   const fromDate =
@@ -1124,23 +1134,9 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
         ) : (
           <>
             {!['Feedback','Feedback utilizatori','Dashboard','Cont','AutoCare AI','Centru de ajutor','Centru de suport'].includes(tab) && <WorkspaceModuleHeader tab={tab} language={language}>
-              {emptyModule ? null : ['Cheltuieli'].includes(tab) ? (
-                <button
-                  className="primary"
-                  disabled={!activeCars.length}
-                  onClick={() =>
-                    setModal(activeCars.length ? {
-                      kind:
-                        tab === 'Documente'
-                          ? 'document'
-                          : tab === 'Întreținere'
-                            ? 'service'
-                            : 'expense',
-                    } : { kind: 'vehicle' })
-                  }
-                >
-                  <Plus size={17} />
-                  {translateApplicationCopy(!activeCars.length ? 'Adaugă întâi o mașină' : tab === 'Documente' ? 'Adaugă document' : tab === 'Întreținere' ? 'Adaugă intervenție' : 'Adaugă cheltuială',language)}
+              {tab==='Cheltuieli'&&!needsVehicle ? (
+                <button className="primary" type="button" onClick={()=>setModal({kind:'expense'})}>
+                  <Plus size={17}/>{language==='en'?'Add expense':'Adaugă cheltuială'}
                 </button>
               ) : tab === 'Calendar' ? (
                 <button
@@ -1153,12 +1149,12 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
               ) : null}
             </WorkspaceModuleHeader>}
             {!['Feedback','Feedback utilizatori'].includes(tab)&&<div className="rg-feedback-slot"><FeedbackNotice admin={['admin','superadmin','founder'].includes(data.profile.role)} preview={!!previewData} onOpen={()=>navigate(['admin','superadmin','founder'].includes(data.profile.role)?'Feedback utilizatori':'Feedback')}/></div>}
-            {exchangeNote && ['Cheltuieli','Întreținere','Rapoarte','Documente','Garaj','Premium','Istoric auto','Setări'].includes(tab) && <p className="small muted">{exchangeNote}</p>}
+            {exchangeNote && ['Cheltuieli','Întreținere','Rapoarte','Documente','Garaj','Premium','Istoric auto','Setări','AutoCare Money','Digital Passport'].includes(tab) && <p className="small muted">{exchangeNote}</p>}
             {tab==='Centru de ajutor'&&<HelpCenter onSupport={()=>void navigate('Centru de suport')} onFeedback={()=>void navigate('Feedback')}/>}
             {tab==='Feedback'&&<FeedbackWorkspace onExit={()=>navigate('Cont','push',null,true)} onSupport={()=>navigate('Centru de suport','push',null,true)} preview={!!previewData} onDirty={setRecordDirty} onSaving={setRecordSaving}/>}
             {tab==='Feedback utilizatori'&&(['admin','superadmin','founder'].includes(data.profile.role)?<FeedbackWorkspace admin onExit={()=>navigate('Cont','push',null,true)} preview={!!previewData} onDirty={setRecordDirty} onSaving={setRecordSaving}/>:<p role="alert">{language==='en'?'Administrator access required.':'Acces rezervat administratorilor.'}</p>)}
             <FeedbackInvitation enabled={tab==='Dashboard'&&!busy&&!modal&&!recordDirty&&!recordSaving} userId={data.profile.userId} preview={!!previewData} onOpen={()=>navigate('Feedback')}/>
-            {!['Dashboard','Garaj','Documente','Întreținere','Rapoarte','Calendar','RCA & Rovinietă','Cont','Centru de suport','AutoCare AI'].includes(tab)&&<WorkspaceContext tab={tab} language={language} navigate={navigate}/>}
+            {!standalonePremium&&!['Dashboard','Garaj','Documente','Întreținere','Rapoarte','Calendar','RCA & Rovinietă','Cont','Centru de suport','AutoCare AI','Cheltuieli'].includes(tab)&&<WorkspaceContext tab={tab} language={language} navigate={navigate}/>}
             {drill && !emptyModule && <div className="card between"><strong>{drill.label}</strong><button type="button" onClick={()=>setDrill(null)}>{language==='en'?'Show all':'Vezi toate'}</button></div>}
             {tab === 'Întreținere' && (!emptyModule || (predictEnabled() && data.premium && !needsVehicle)) && <details open className="app-maintenance-plan" data-workspace-ui><summary><CalendarDays size={18}/>{predictEnabled() && data.premium ? 'AutoCare Predict' : language==='en'?'Maintenance plan · days & mileage':'Planul de întreținere · zile și kilometri'}<ChevronRight size={16}/></summary><MaintenanceForecast data={data} records={predictEnabled() ? visible : visible.filter(row => !isPlannedService(row, nowDate))} vehicleId={filter || primaryVehicleId} preview={!!previewData} onUpdateMileage={()=>navigate('Kilometraj')} onUpgrade={()=>navigate('Abonament')}/></details>}
             {tab==='Întreținere'&&(emptyModule?<EmptyState module="maintenance" needsVehicle={needsVehicle} onAction={()=>needsVehicle?openVehicleForm():setModal({kind:'service'})}/>:<RacingMaintenance money={moneyDisplay} data={data} vehicleId={filter||primaryVehicleId||''} onVehicle={setFilter} today={nowDate} onOpen={record=>setModal({kind:'service',record})} onCreate={()=>setModal({kind:'service'})}/>)}
@@ -1178,6 +1174,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
         {tab === 'Garaj' && vehicleDetail && (
           <section className="ac-vehicle-profile" aria-label={language === 'en' ? 'Vehicle profile' : 'Profilul vehiculului'}>
             <button className="studio-text-button" type="button" onClick={() => navigate('Garaj')}>{language === 'en' ? '← Back to garage' : '← Înapoi în garaj'}</button>
+            {data.premium&&passportEnabled()&&activeCars.some(car=>car.id===vehicleDetail)&&<button type="button" className="ac-garage-passport" onClick={()=>navigate('Digital Passport','push',vehicleDetail)}><Files size={17}/> Digital Passport <ChevronRight size={16}/></button>}
             {data.vehicles.some(car => car.id === vehicleDetail) ? (
             <VehicleSheet
               money={moneyDisplay}
@@ -1207,6 +1204,8 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
             />) : <p role="status">{language === 'en' ? 'This vehicle is unavailable in your garage.' : 'Mașina nu este disponibilă în garajul tău.'}</p>}
           </section>
         )}
+            {tab==='Garaj' && !vehicleDetail && data.premium && passportEnabled() && activeCars.length>0&&
+              <button type="button" className="ac-garage-passport" onClick={()=>navigate('Digital Passport','push',primaryVehicleId)}><Files size={17}/> Digital Passport <ChevronRight size={16}/></button>}
             {tab === 'Garaj' && !vehicleDetail && !previewData && (signature27Qa() || signature30Enabled('family')) && accountId &&
               <FamilyGarage key={accountId} accountId={accountId} t={(ro,en)=>language==='en'?en:ro}/>}
             {tab === 'Garaj' && !vehicleDetail && (
@@ -1230,14 +1229,43 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                 onArchive={vehicle => { setError(''); setArchiveVehicleTarget(vehicle); }} onSelect={selectVehicle} onRefresh={refresh}
               />
             )}
-            {tab === 'Cheltuieli' && (emptyModule ? <EmptyState module="expenses" needsVehicle={needsVehicle} onAction={()=>needsVehicle?openVehicleForm():setModal({kind:'expense'})}/> : <FinanceCenter
-              onDelete={setDeleteRecordTarget} data={data} today={nowDate} primaryId={primaryVehicleId} preview={!!previewData} money={moneyDisplay} currency={currency}
+            {standalonePremium && <div className="ac-standalone-premium" data-workspace-ui>
+              <button type="button" className="ac-back-to-premium" onClick={()=>navigate('Premium')}>{language==='en'?'← Premium directory':'← Directorul Premium'}</button>
+              {data.premium && premiumModuleEntries(language,!!previewData).some(entry=>entry.enabled&&entry.name===tab) ? <>
+                {tab==='Digital Passport'&&<DigitalPassport key={data.profile.userId+':'+(vehicleDetail||'primary')} data={data} today={nowDate}
+                  currency={currency} preview={!!previewData} money={moneyDisplay} initialVehicleId={vehicleDetail}
+                  onVehicle={id=>navigate('Digital Passport','push',id)} onGarage={()=>navigate('Garaj')}
+                  onRecord={record=>setModal({kind:record.kind as 'document'|'service'|'expense',record})}/>}
+                {tab==='AutoCare Money'&&<MoneyWorkspace data={data} today={nowDate} primaryId={primaryVehicleId}
+                  preview={!!previewData} money={moneyDisplay} currency={currency} rate={currentRate}
+                  onAi={id=>navigate('AutoCare AI','push',id)} onRefresh={refresh}/>}
+                {tab==='AutoCare Scan'&&<AutoAiWorkspace scanOnly vehicles={activeCars} premium={data.premium} available={data.autoAssistantAvailable}
+                  vehicleId={selectActiveVehicle(activeCars,vehicleDetail??primaryVehicleId)?.id??''} onVehicle={id=>navigate('AutoCare Scan','push',id)}
+                  onAddVehicle={openVehicleForm} preview={!!previewData} onSaved={refresh}/>}
+                {tab==='AutoCare Predict'&&<div className="ac-premium-workspace">
+                  <label>{language==='en'?'Vehicle':'Vehicul'}<FilterSelect value={filter||primaryVehicleId} onChange={event=>setFilter(event.target.value)}>
+                    {activeCars.map(car=><option key={car.id} value={car.id}>{car.brand} {car.model}</option>)}
+                  </FilterSelect></label>
+                  <MaintenanceForecast data={data} records={data.records} vehicleId={filter||primaryVehicleId} preview={!!previewData}
+                    onUpdateMileage={()=>navigate('Kilometraj')} onUpgrade={()=>navigate('Abonament')}/>
+                </div>}
+                {tab==='Smart Alerts'&&!previewData&&accountId&&<PremiumSmartAlerts key={accountId} accountId={accountId} en={language==='en'} money={moneyDisplay}/>}
+                {tab==='Monthly Review'&&<PremiumDownloads monthlyOnly data={data} language={language} currency={currency} rate={currentRate}
+                  preview={!!previewData} navigate={navigate}/>}
+                {!previewData&&accountId&&<PremiumModule tab={tab} data={data} accountId={accountId} language={language} money={moneyDisplay}
+                  navigate={navigate} smartDriveAvailable={(androidApk||webSmartDriveQa)&&smartDriveEnabled}
+                  onRecord={record=>setModal({kind:record.kind as 'document'|'service'|'expense',record})}
+                  onAskVehicle={openVehicleAssistant}/>}
+              </> : <section className="ac-empty-premium"><h2>{language==='en'?'Workspace unavailable':'Spațiu indisponibil'}</h2><p>{language==='en'?'Explore the Premium modules available to your account.':'Explorează modulele Premium disponibile pentru contul tău.'}</p><button type="button" onClick={()=>navigate('Premium')}>AutoCare Premium</button></section>}
+            </div>}
+            {tab === 'Cheltuieli' && (needsVehicle ? <EmptyState module="expenses" needsVehicle={needsVehicle} onAction={()=>needsVehicle?openVehicleForm():setModal({kind:'expense'})}/> : <FinanceCenter
+              onDelete={setDeleteRecordTarget} data={data} today={nowDate} preview={!!previewData} money={moneyDisplay} currency={currency}
               onEdit={record => setModal({ kind: record.kind as 'document' | 'service' | 'expense', record })}
               onArchive={async record => {
                 await requestConfirmation(language === 'en' ? 'Archive this record and stop its reminders?' : 'Arhivezi înregistrarea și oprești alertele asociate?',async()=>{await act(() => api('records/' + record.id, 'DELETE'),undefined,true);});
               }}
               onRestore={record => { void act(() => api('records/' + record.id + '/restore', 'POST')); }}
-              onAi={id => navigate('AutoCare AI', 'push', id)} onRefresh={refresh}
+              onMoney={()=>navigate('AutoCare Money')}
             />)}
             {tab === 'Documente' && (emptyModule ? <EmptyState module="documents" needsVehicle={needsVehicle} onAction={()=>needsVehicle?openVehicleForm():setModal({kind:'document'})}/> : <DocumentVault onDelete={setDeleteRecordTarget} onRenewals={()=>navigate('RCA & Rovinietă')} data={drill?{...data,records:data.records.filter(r=>drill.ids.includes(r.id))}:data} vehicleId={filter} onVehicle={setFilter} preview={!!previewData} busy={busy}
               onEdit={record=>setModal({kind:'document',record})} onCreate={()=>setModal(activeCars.length?{kind:'document'}:{kind:'vehicle'})}
@@ -1780,11 +1808,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                 preview={!!previewData}
                 invoices={invoices}
                 navigate={navigate}
-                onAskVehicle={async (id,question)=>{
-                  if(!activeCars.some(car=>car.id===id))return;
-                  try {sessionStorage.setItem('autocare-ai-draft:'+id,question);}catch{/* The selected vehicle still opens. */}
-                  await navigate('AutoCare AI','push',id);
-                }}
+                onAskVehicle={openVehicleAssistant}
                 onRecord={record=>setModal({kind:record.kind as 'document'|'service'|'expense',record})}
                 busy={busy}
                 checkout={startCheckout}

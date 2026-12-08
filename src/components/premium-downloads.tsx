@@ -57,8 +57,8 @@ function readRecent(key: string): RecentReport[] {
   } catch { return []; }
 }
 
-export default function PremiumDownloads({data,language,currency,rate,preview,navigate,android=false}:{
-  data:Data; language:'ro'|'en'; currency:DisplayCurrency; rate?:ExchangeRate|null; preview:boolean; android?:boolean; navigate?:(tab:string)=>void;
+export default function PremiumDownloads({data,language,currency,rate,preview,navigate,android=false,monthlyOnly=false}:{
+  data:Data; language:'ro'|'en'; currency:DisplayCurrency; rate?:ExchangeRate|null; preview:boolean; android?:boolean; monthlyOnly?:boolean; navigate?:(tab:string)=>void;
 }){
   const en=language==='en';
   const t=(ro:string,english:string)=>en?english:ro;
@@ -168,13 +168,7 @@ export default function PremiumDownloads({data,language,currency,rate,preview,na
   const incompatible=detail?.id==='service'&&kind&&kind!=='service'||detail?.id==='documents'&&kind&&kind!=='document'||detail?.id==='mileage'&&(!!category||!!kind);
   const blocked=disabled||mileageNeedsVehicle||!!incompatible;
 
-  return <section className="rg-premium-downloads ed-reports signature-reports" data-workspace-ui>
-    <header className="signature-report-header">
-      <span className="signature-section-icon"><FileText size={23} aria-hidden="true"/></span>
-      <h2>{t('Rapoartele garajului','Garage reports')}</h2>
-      {cars.length>0&&<button className="ed-report-secondary" type="button" aria-pressed={view==='library'} onClick={()=>setView(view==='library'?'overview':'library')}><Library size={17}/>{t('Bibliotecă','Library')}</button>}
-    </header>
-    {monthlyReviewEnabled() && view==='overview' && cars.length>0 &&
+  const monthlyCard = monthlyReviewEnabled() && view==='overview' && cars.length>0 &&
       <section className="ed-report-card" aria-label={monthlyTitle}>
         <h3>{monthlyTitle}</h3>
         {monthlyReviewExtended()&&<MonthlyReviewSummary key={data.profile.userId+monthlyUrl}
@@ -184,7 +178,22 @@ export default function PremiumDownloads({data,language,currency,rate,preview,na
           <button type="button" disabled={preview||!!pending} onClick={()=>open(monthlyUrl,monthlyTitle)}><Eye size={16}/>{t('Previzualizează','Preview')}</button>
           <button type="button" disabled={disabled||!!pending} onClick={()=>void save('monthly-review',monthlyUrl,'pdf')}><Download size={16}/>{t('Descarcă raportul lunar','Download monthly review')}</button>
         </div>
-      </section>}
+      </section>;
+  if(monthlyOnly)return <section className="rg-premium-downloads signature-reports">
+    {cars.length?monthlyCard:<div className="ac-empty-premium"><CarFront size={22}/><h3>{t('Adaugă un vehicul','Add a vehicle')}</h3>
+      {navigate&&<button type="button" onClick={()=>navigate('Garaj')}>{t('Deschide Garajul','Open garage')}</button>}
+    </div>}
+    {message&&<p role="status">{message}</p>}{error&&<p role="alert">{error}</p>}
+    {previewSource&&<DocumentPreview source={previewSource} onClose={()=>setPreviewSource(null)}/>}
+  </section>;
+
+  return <section className="rg-premium-downloads ed-reports signature-reports" data-workspace-ui>
+    <header className="signature-report-header">
+      <span className="signature-section-icon"><FileText size={23} aria-hidden="true"/></span>
+      <h2>{t('Rapoartele garajului','Garage reports')}</h2>
+      {cars.length>0&&<button className="ed-report-secondary" type="button" aria-pressed={view==='library'} onClick={()=>setView(view==='library'?'overview':'library')}><Library size={17}/>{t('Bibliotecă','Library')}</button>}
+    </header>
+    {monthlyCard}
     {cars.length===0 ? <aside className="ed-report-card ed-report-empty">
       <CarFront size={26}/><h3>{t('Dosarul începe cu primul vehicul','Your dossier starts with a vehicle')}</h3>
       <p>{t('Adaugă un vehicul pentru a genera rapoarte.','Add a vehicle to generate reports.')}</p>

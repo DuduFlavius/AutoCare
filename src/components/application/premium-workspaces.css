@@ -1,0 +1,125 @@
+.ac-premium-workspace { display:grid;gap:14px;min-width:0 }
+.ac-premium-workspace :is(h2,h3,p) { margin:0 }
+.ac-premium-workspace button svg,.ac-expense-controls button svg { flex:none }
+.ac-premium-intro,.ac-expense-controls { display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:10px;min-width:0 }
+.ac-premium-intro>div { display:flex;align-items:center;gap:10px;color:var(--color-muted);padding-block:7px;min-width:0 }
+.ac-premium-intro>div svg { color:var(--color-primary);flex:none }
+.ac-premium-intro label { display:grid;gap:4px;min-width:0;max-width:100%;font-size:.76rem;color:var(--color-muted) }
+.ac-premium-intro label select { min-width:0;max-width:100% }
+.ac-premium-metrics { display:grid;grid-template-columns:1.28fr 1fr 1fr;gap:10px }
+.ac-premium-metrics article { display:grid;gap:5px;align-content:center;min-width:0;padding:clamp(12px,2vw,20px);border:1px solid var(--color-border);border-radius:16px;background:var(--surface-card) }
+.ac-premium-metrics article:first-child { background:linear-gradient(140deg,#123b46,#15556a);color:#fff;border-color:transparent }
+.ac-premium-metrics article span,.ac-premium-metrics article small { color:var(--color-muted);font-size:.76rem }
+.ac-premium-metrics article:first-child :is(span,small) { color:#d5e7eb }
+.ac-premium-metrics article strong { font-size:clamp(1rem,2.45vw,1.9rem);line-height:1.18;letter-spacing:-.04em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow-wrap:normal }
+.ac-premium-metrics span svg { vertical-align:middle }
+.ac-money-page .rg-money-projection,.ac-money-page .ac-finance-ai { padding:clamp(14px,2vw,23px) }
+.ac-money-page .ac-finance-ai button { justify-self:start }
+.ac-money-page .rg-money-projection dd { white-space:nowrap;font-size:clamp(.78rem,2vw,1.33rem);font-variant-numeric:tabular-nums }
+.ac-savings { display:grid;gap:12px;min-width:0 }
+.ac-savings-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px }
+.ac-savings-card,.ac-premium-panel,.ac-passport-sharing,.ac-empty-premium { display:grid;gap:12px;min-width:0;padding:clamp(14px,2vw,22px);border:1px solid var(--color-border);border-radius:17px;background:var(--surface-card) }
+.ac-savings-card header { display:flex;align-items:center;gap:10px;min-width:0 }
+.ac-savings-card h3 { overflow-wrap:anywhere;letter-spacing:-.025em;font-size:1.05rem }
+.ac-premium-icon { display:inline-grid;flex:none;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--color-primary-soft);color:var(--color-primary);vertical-align:middle }
+.ac-savings-card dl { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 }
+.ac-savings-card dt { color:var(--color-muted);font-size:.75rem }
+.ac-savings-card dd { margin:4px 0 0;font-size:clamp(.84rem,1.7vw,1.18rem);font-weight:730;font-variant-numeric:tabular-nums;white-space:nowrap }
+.ac-savings-card progress { width:100%;height:8px }
+.ac-savings-progress { display:flex;justify-content:space-between;gap:8px;align-items:center;color:var(--color-muted);font-size:.78rem }
+.ac-savings-progress b { color:var(--color-primary) }
+.ac-savings-card footer { display:flex;flex-wrap:wrap;gap:8px;margin-block-start:4px }
+.ac-savings-card footer button,.ac-money-link,.ac-garage-passport { display:inline-flex;align-items:center;gap:6px;max-width:100%;white-space:normal }
+.ac-garage-passport { margin-block:0 12px }
+.ac-empty-premium { justify-items:start }
+.ac-passport-identity { display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:16px;align-items:center;border-radius:19px;padding:clamp(15px,2.8vw,25px);background:linear-gradient(126deg,#102f39,#155266);color:#fff }
+.ac-passport-identity dl { display:flex;grid-row:2;grid-column:1/-1;flex-wrap:wrap;gap:10px 24px;margin:0;padding-top:12px;border-top:1px solid #ffffff3d }
+.ac-passport-identity dt { font-size:.75rem;color:#c1d9e2 }
+.ac-passport-identity dd { margin:4px 0 0;font-weight:650;overflow-wrap:anywhere }
+.ac-passport-identity small { grid-column:1/-1 }
+.ac-passport-identity .ac-passport-vehicle { display:flex;align-items:center;gap:12px;min-width:0 }
+.ac-passport-identity h2 { font-size:clamp(1.05rem,3vw,1.8rem);letter-spacing:-.035em;color:#fff }
+.ac-passport-identity p { color:#d4e5e9;font-size:.88rem }
+.ac-passport-symbol { display:grid;place-items:center;width:46px;height:46px;flex:none;color:#fff;background:#ffffff20;border-radius:12px }
+.ac-passport-grid { display:grid;align-items:start;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:12px }
+.ac-premium-panel h3 { display:flex;align-items:center;gap:8px;font-size:1rem }
+.ac-passport-access button { display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;text-align:start }
+.ac-passport-access button strong { color:var(--color-primary) }
+.ac-passport-list { list-style:none;padding:0;margin:0 }
+.ac-passport-list li { display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:9px;align-items:center;padding:9px 0;border-bottom:1px solid var(--color-border);overflow-wrap:anywhere }
+.ac-passport-list small { display:block;color:var(--color-muted) }
+.ac-passport-list time,.ac-passport-row-detail { text-align:end;font-size:.78rem }
+.ac-passport-row-detail span { color:var(--color-primary);font-weight:650 }
+.ac-passport-row-detail span[data-state="expired"] { color:var(--color-danger,#a33439) }
+html body .ac-workspace .ac-passport-list button.ac-record-title { display:block;min-height:0;padding:0;background:transparent;border:none;text-align:start;font-weight:700;color:var(--color-text);white-space:normal }
+.ac-passport-sharing { max-width:860px }
+.ac-passport-sharing fieldset { display:grid;gap:6px;min-width:0;margin:0;max-height:220px!important;background:var(--color-surface-muted);border-color:var(--color-border)!important }
+.ac-passport-sharing legend { padding-inline:7px;font-size:.83rem;font-weight:650 }
+.ac-passport-sharing form>button { justify-self:start }
+.ac-passport-sharing .check { font-size:.88rem }
+.ac-expense-filters { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;min-width:0 }
+.ac-expense-filters :is(input,select) { width:100% }
+.ac-expense-filters label.check { font-size:.83rem }
+.ac-expense-filters label.check input { width:auto }
+.ac-expense-chart { display:grid;gap:8px;padding:clamp(12px,2vw,20px);overflow:hidden }
+.ac-expense-plot-scroll { overflow-x:auto;min-width:0;scrollbar-width:thin;padding-block-end:3px }
+.ac-expense-plot-scroll .rg-signature-plot { margin-inline:0;color:#17677c }
+.ac-expense-plot-scroll .rg-signature-chart-dates span { white-space:nowrap;font-size:clamp(.55rem,1.6vw,.76rem) }
+.ac-expense-plot-scroll .rg-signature-chart-axis { white-space:nowrap;font-variant-numeric:tabular-nums }
+.ac-expense-legend { display:flex;flex-wrap:wrap;align-items:center;gap:6px }
+.ac-expense-legend i { width:8px;height:8px;border-radius:2px;background:#17677c }
+.ac-expense-chart + .ac-finance-categories { grid-template-columns:minmax(148px,.65fr) minmax(0,1.7fr);align-items:center }
+.ac-expense-chart + .ac-finance-categories .rg-signature-ring { width:min(190px,100%);margin-inline:auto }
+.ac-expense-chart + .ac-finance-categories .rg-signature-ring strong { max-width:none;white-space:nowrap;overflow-wrap:normal;font-size:clamp(.75rem,1.45vw,1rem);letter-spacing:-.04em }
+.ac-finance-categories .ac-category-list strong { max-width:none;white-space:nowrap;overflow-wrap:normal;font-variant-numeric:tabular-nums }
+.ac-expense-chart + .ac-finance-categories .ac-category-list { grid-template-columns:minmax(0,1fr) }
+.ac-finance-table td:nth-child(5) strong { white-space:nowrap;font-variant-numeric:tabular-nums }
+@media(prefers-reduced-motion:no-preference) {
+  .ac-expense-chart rect { transition:opacity .15s,fill .15s }
+  .ac-savings-card,.ac-premium-metrics article { animation:ac-premium-reveal .18s ease-out both }
+  @keyframes ac-premium-reveal { from { opacity:.65;transform:translateY(3px) } to { opacity:1;transform:none } }
+}
+@media(max-width:768px) {
+  .ac-premium-intro { align-items:start }
+  .ac-expense-filters { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .ac-premium-metrics { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .ac-premium-metrics article:first-child { grid-column:1/-1 }
+  .ac-passport-grid { grid-template-columns:minmax(0,1fr) }
+}
+@media(max-width:480px) {
+  .ac-premium-intro label { width:100% }
+  .ac-savings-grid,.ac-expense-chart + .ac-finance-categories { grid-template-columns:minmax(0,1fr) }
+  .ac-passport-identity { grid-template-columns:minmax(0,1fr);gap:10px }
+  .ac-passport-identity dl { grid-row:auto;grid-column:auto;gap:8px 13px }
+  .ac-passport-identity button { justify-self:start }
+  .ac-expense-controls { align-items:center }
+  .ac-expense-controls button.ac-money-link { padding-inline:8px;font-size:.8rem }
+  .ac-passport-list li { grid-template-columns:auto minmax(0,1fr) minmax(60px,.45fr) }
+  .ac-passport-page .signature-view-nav { flex-wrap:wrap }
+}
+.ac-standalone-premium { display:grid;gap:12px;min-width:0 }
+.ac-standalone-premium .ac-back-to-premium { justify-self:start }
+.ac-standalone-premium .ac-driver-panel { max-width:1100px }
+.ac-scan-workspace>section { display:grid;gap:12px;max-width:860px;padding:clamp(14px,2vw,22px) }
+.ac-scan-workspace :is(label,input,select){max-width:100%;min-width:0}
+.ac-scan-workspace .ac-ai-scan { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px }
+.ac-scan-workspace .ac-ai-scan>div,.ac-scan-workspace .ac-ai-scan>p { grid-column:1/-1 }
+.ac-scan-workspace .ac-ai-scan :is(label,input,select) { width:100% }
+.ac-directory-heading {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.ac-directory-heading input {width:min(100%,285px)}
+.ac-premium-directory > section {margin-top:14px}
+.ac-premium-directory > section h3 {margin:0 0 6px;font-size:.88rem;color:var(--color-muted)}
+.ac-standalone-premium .ac-driver-tool { max-width:1100px }
+.ac-premium-metrics .rg-premium-metric strong,.rg-passport-identity .ac-passport-symbol svg { color:#fff }
+.ac-premium-metrics .rg-premium-metric :is(span,small) { color:#d5e7eb }
+.ac-expense-analytics {display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start;gap:12px}
+.ac-expense-chart + .ac-finance-categories {grid-template-columns:minmax(0,1fr)}
+.ac-expense-chart + .ac-finance-categories .rg-signature-ring {width:min(155px,100%)}
+.ac-expense-chart .rg-signature-chart-drawing {height:clamp(136px,18vw,220px)}
+.ac-standalone-premium .ac-back-to-premium {min-height:32px;padding:4px 8px;border-color:transparent;background:transparent;color:var(--color-primary);font-size:.84rem}
+.ac-standalone-premium .signature-view-nav button[aria-pressed=true],
+.ac-finance .signature-view-nav button[aria-pressed=true] {border-color:var(--color-primary);color:var(--color-primary);background:var(--surface-card)}
+.ac-money-page .rg-money-projection h3 svg {vertical-align:middle;margin-inline-end:3px;color:var(--color-primary)}
+@media(max-width:980px) {
+  .ac-expense-analytics {grid-template-columns:minmax(0,1fr)}
+}

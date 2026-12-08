@@ -52,24 +52,24 @@ function requestErrorEnglish(message: string) {
 }
 const json = (method: string, body: unknown) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-export function AutoAiWorkspace({ vehicles, vehicleId, onVehicle, premium, pricing, available, preview, onSaved, onExit, records, timezone, onNavigate, onAddVehicle }: {
-  onAddVehicle?:()=>void; records?:DashboardData['records']; timezone?:string; onNavigate?:(tab:string)=>void;
+export function AutoAiWorkspace({ vehicles, vehicleId, onVehicle, premium, pricing, available, preview, onSaved, onExit, records, timezone, onNavigate, onAddVehicle, scanOnly=false }: {
+  scanOnly?:boolean; onAddVehicle?:()=>void; records?:DashboardData['records']; timezone?:string; onNavigate?:(tab:string)=>void;
   vehicles: Vehicle[]; vehicleId: string; onVehicle: (id: string) => void; premium: boolean;
   pricing?: Awaited<ReturnType<typeof dashboard>>['pricing']; available: boolean; preview: boolean; onSaved: () => Promise<void>; onExit?:()=>void;
 }) {
   const en = useApplicationLanguage() === 'en';
   const page = useRef<HTMLDivElement>(null);
-  const hasChat = premium && vehicles.length > 0;
+  const hasChat = !scanOnly && premium && vehicles.length > 0;
   const vehicle = vehicles.find(item => item.id === vehicleId);
   useChatViewport(page,hasChat,'--ai-page-height','data-compact-chat',420);
   return (
     <div ref={page} className="rg-ai-page ac-signature-intelligence" data-chat={hasChat || undefined} data-workspace-ui>
 
-      {!hasChat&&<header className="ac-ai-hero"><TitaniumWave /><span className="ac-ai-icon"><Sparkles size={25} /></span><div><small>AUTOCARE PREMIUM</small><h2>AutoCare AI</h2><p>{en ? 'Your personal automotive AI. Ask anything, naturally.' : 'Discută natural despre orice problemă auto. AI-ul cunoaște și istoricul mașinii tale.'}</p></div></header>}
+      {!hasChat&&!scanOnly&&<header className="ac-ai-hero"><TitaniumWave /><span className="ac-ai-icon"><Sparkles size={25} /></span><div><small>AUTOCARE PREMIUM</small><h2>AutoCare AI</h2><p>{en ? 'Your personal automotive AI. Ask anything, naturally.' : 'Discută natural despre orice problemă auto. AI-ul cunoaște și istoricul mașinii tale.'}</p></div></header>}
       {!premium ? <section className="card ac-ai-membership-gate" aria-labelledby="ai-membership-title"><span className="ac-ai-icon"><Sparkles size={30}/></span><h2 id="ai-membership-title">{en?'AutoCare AI — Your intelligent car assistant':'AutoCare AI — Asistentul tău auto inteligent'}</h2><p>{en?'AutoCare AI is exclusively available to Premium members. Activate Premium to understand your vehicle information and receive helpful recommendations.':'AutoCare AI este o funcție exclusivă pentru membrii Premium. Activează Premium pentru a înțelege mai ușor informațiile despre mașina ta și pentru recomandări utile.'}</p><ul><li>{en?'Understand recorded vehicle costs':'Înțelege costurile înregistrate ale mașinii'}</li><li>{en?'Prepare maintenance using your saved history':'Pregătește întreținerea folosind istoricul salvat'}</li><li>{en?'Extract document details and confirm before saving':'Extrage date din documente și confirmă înainte de salvare'}</li></ul><div className="ac-ai-gate-actions"><a className="button primary" href="/cont?tab=Premium">{en?'Activate Premium':'Activează Premium'} <ArrowUpRight size={15}/></a><a className="button" href="/cont?tab=Dashboard">{en?'Back to Dashboard':'Înapoi la Dashboard'}</a></div>{pricing&&<p className="small">{new Intl.NumberFormat(en?'en-GB':'ro-RO',{style:'currency',currency:pricing.currency}).format(pricing.monthlyBani/100)} {en?'/ month':'/ lună'}</p>}<p className="small muted">{en?'Already had Premium? Reactivate it to continue. Expiry does not automatically delete your chat history.':'Ai avut Premium? Reactivează-l pentru a continua. Expirarea nu șterge automat istoricul conversațiilor.'}</p></section>
         : !vehicles.length ? <EmptyState module="ai" needsVehicle onAction={onAddVehicle??(()=>window.location.assign('/cont?tab=Garaj'))}/>
         : <>
-          <AiConversation insights={records&&timezone&&onNavigate?(question=><AiVehicleInsights question={question} vehicle={vehicle} records={records} timezone={timezone} onNavigate={onNavigate}/>):undefined} vehiclePicker={<div className="ac-ai-vehicle-header"><label className="ac-ai-vehicle"><CarFront size={17} aria-hidden="true"/><span>{en ? 'Vehicle' : 'Vehicul'}</span>
+          <AiConversation scanOnly={scanOnly} insights={records&&timezone&&onNavigate?(question=><AiVehicleInsights question={question} vehicle={vehicle} records={records} timezone={timezone} onNavigate={onNavigate}/>):undefined} vehiclePicker={<div className="ac-ai-vehicle-header"><label className="ac-ai-vehicle"><CarFront size={17} aria-hidden="true"/><span>{en ? 'Vehicle' : 'Vehicul'}</span>
             <FilterSelect aria-label={en?'Vehicle for AutoCare AI':'Mașina pentru AutoCare AI'} value={vehicleId} onChange={event => onVehicle(event.target.value)}>
               {vehicles.map(vehicle => <option value={vehicle.id} key={vehicle.id}>{vehicle.brand} {vehicle.model} · {vehicle.plate}</option>)}
             </FilterSelect>
@@ -79,7 +79,7 @@ export function AutoAiWorkspace({ vehicles, vehicleId, onVehicle, premium, prici
   );
 }
 
-function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehiclePicker, insights }: { insights?:(question:string)=>ReactNode; vehiclePicker?:ReactNode; vehicleId: string; available: boolean; preview: boolean; onSaved: () => Promise<void>; onExit?:()=>void }) {
+function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehiclePicker, insights, scanOnly=false }: { scanOnly?:boolean; insights?:(question:string)=>ReactNode; vehiclePicker?:ReactNode; vehicleId: string; available: boolean; preview: boolean; onSaved: () => Promise<void>; onExit?:()=>void }) {
   const canChat = available || localChat;
   const language = useApplicationLanguage();
   const locale = useApplicationLocale();
@@ -96,7 +96,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
   const drawerOpen = historyOpen && !desktopHistory;
   const [toolsOpen, setToolsOpen] = useState(false);
   useEffect(() => {
-    if (localScan && new URLSearchParams(location.search).get('scan') === '1') setToolsOpen(true);
+    if (!scanOnly && localScan && new URLSearchParams(location.search).get('scan') === '1') setToolsOpen(true);
   }, []);
 
   const [activeConversation, setActiveConversation] = useState<string | null>(null);
@@ -204,6 +204,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
   });
 
   useEffect(() => {
+    if(scanOnly)return ()=>{action.current?.abort();};
     try { const draft = sessionStorage.getItem('autocare-ai-draft:' + vehicleId); if (draft) { setQuestion(draft.slice(0,600)); sessionStorage.removeItem('autocare-ai-draft:' + vehicleId); } } catch { /* Storage is optional. */ }
     if (preview) return;
     const refresh = () => { void loadHistory(); };
@@ -219,7 +220,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
       document.removeEventListener('visibilitychange', refresh);
       window.clearInterval(interval);
     };
-  }, [vehicleId, preview]);
+  }, [vehicleId, preview, scanOnly]);
 
   async function run(task: (signal: AbortSignal) => Promise<void>) {
     if (preview || action.current) return;
@@ -422,6 +423,45 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
     });
   }
 
+  const scanTools = <>
+        {scanAvailable && <section className="card"><h3><FileScan size={18} /> {t('Scanează un document', 'Scan a document')}</h3>
+          <p>{localScan ? t(`Acte, bonuri și facturi în format PDF, JPEG sau PNG, până la ${maxScanMb} MB. Extragerea rulează în AutoCare.`, `Documents, receipts and invoices in PDF, JPEG or PNG, up to ${maxScanMb} MB. Extraction runs in AutoCare.`) : t('PDF, JPEG sau PNG, maximum 2 MB. Fișierul ales este trimis furnizorului AI pentru extragere.', 'PDF, JPEG or PNG, maximum 2 MB. The selected file is sent to the AI provider for extraction.')}</p>
+          <input type="file" aria-label={t('Alege documentul pentru scanare', 'Select a document to scan')} accept="application/pdf,image/png,image/jpeg" disabled={preview || (!available && !localScan) || pending} onChange={event => {
+            const file = event.target.files?.[0]; event.target.value = ''; if (file) {setScanPreview(false);extract(file);}
+          }} />
+          {scanConfirmationEnabled() && <label>
+            {t('Fotografiază actul','Photograph the document')}
+            <input type="file" accept="image/jpeg,image/png" capture="environment" disabled={(!available && !localScan) || pending || preview} onChange={event=>{
+              const file=event.target.files?.[0];event.target.value='';if(file){setScanPreview(false);extract(file);}
+            }}/>
+          </label>}
+          {scan && scan.vehicleId === vehicleId && <form className="ac-ai-scan" onSubmit={saveScan}>
+            <p>{t('Verifică și corectează rezultatele înainte de salvare.', 'Review and correct the extracted fields before saving.')}</p>
+            {scanConfirmationEnabled() && <div>
+              <small data-user-content>{scan.file.name}</small>
+              <button type="button" onClick={()=>setScanPreview(true)}>{t('Vezi originalul','Preview the original')}</button>
+            </div>}
+            <fieldset disabled={localScan && pending} style={{display:'contents'}}>
+            <label>{t('Tip document', 'Document type')}<FilterSelect value={scan.category} onChange={e => setScan({ ...scan, category: e.target.value })}>{categories.map(category => <option key={category} value={category}>{en ? scanNames[category] ?? category : category}</option>)}</FilterSelect></label>
+            <label>{t('Număr document', 'Document number')}<input maxLength={120} value={scan.number} onChange={e => setScan({ ...scan, number: e.target.value })} /></label>
+            <label>{t('Data','Date')}<PremiumDateInput required={['Bon combustibil','Factură service'].includes(scan.category)} type="date" value={scan.date} onChange={e => setScan({ ...scan, date: e.target.value })} /></label>
+            <label>{t('Expirare', 'Expiry date')}<PremiumDateInput type="date" min={scan.date || undefined} required={scan.category === 'RCA'} value={scan.expiresAt} onChange={e => setScan({ ...scan, expiresAt: e.target.value })} /></label>
+            <label>{t('Cost în RON', 'Cost in RON')}<input required={['Bon combustibil','Factură service'].includes(scan.category)} type="number" min="0" max="1000000" step=".01" value={scan.amountRon} onChange={e => setScan({ ...scan, amountRon: e.target.value })} /></label>
+            {localScan && scan.category!=='Evidență kilometraj' && <label>{t('TVA în RON, dacă apare pe document','VAT in RON, if shown on the document')}<input type="number" min="0" max={scan.amountRon || '1000000'} step=".01" value={scan.vatRon??''} onChange={e=>setScan({...scan,vatRon:e.target.value})}/></label>}
+            {scan.category==='Bon combustibil' && <label>{t('Litri','Litres')}<input type="number" required min="0.001" max="2500" step=".001" value={scan.liters??''} onChange={e=>setScan({...scan,liters:e.target.value})}/></label>}
+            {(scan.category === 'Bon combustibil' || scan.category === 'Evidență kilometraj' || (localScan && scan.category === 'Factură service')) && <label>{t('Kilometraj','Odometer')}<input type="number" required={scan.category==='Evidență kilometraj'} min="0" max="9999999" step="1" value={scan.odometer??''} onChange={e=>setScan({...scan,odometer:e.target.value})}/></label>}
+            </fieldset>
+            <button className="primary" disabled={pending}>{t('Confirmă și salvează', 'Confirm and save')}</button>
+            <button type="button" disabled={pending} onClick={() => setScan(null)}>{t('Renunță', 'Cancel')}</button>
+          </form>}
+        </section>}
+        {scanPreview && scan && scan.vehicleId===vehicleId && <DocumentPreview
+          source={{file:scan.file,name:scan.file.name,mime:scan.file.type,kind:'original'}}
+          onClose={()=>setScanPreview(false)}/>}
+        <div aria-live="polite" className="ac-ai-feedback">{pending && <p>{t('Se procesează…', 'Processing…')}</p>}{notice && <p>{notice}</p>}{error && <p role="alert">{error}</p>}</div>
+  </>;
+  if(scanOnly)return <div className="ac-scan-workspace ac-premium-workspace">{vehiclePicker}{scanTools}</div>;
+
   const suggestions = [
     { icon: BarChart3, label: t('Analizează cheltuielile', 'Analyze my expenses'), question: t('Analizează cheltuielile mașinii mele și explică unde pot reduce costurile.', 'Analyze my vehicle expenses and explain where I could save.'), mode: 'finance' as Mode },
     { icon: CalendarDays, label: t('Următoarea revizie', 'Next maintenance'), question: t('Când trebuie să fac următoarea revizie, pe baza datelor salvate?', 'When is my next maintenance due, based on my saved records?'), mode: 'maintenance' as Mode },
@@ -595,41 +635,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
           ] as const).map(([mode, label]) => <button key={mode} type="button" disabled={preview || pending || loading} onClick={() => ask(label, mode)}>{label} <ArrowUpRight size={14} /></button>)}
           <a href="/cont?tab=Plan+%C3%AEntre%C8%9Binere&drive=points" className="button"><MapPin size={17} /> {t("Hartă și navigație","Map and navigation")}</a>
         </section>
-        {scanAvailable && <section className="card"><h3><FileScan size={18} /> {t('Scanează un document', 'Scan a document')}</h3>
-          <p>{localScan ? t(`Acte, bonuri și facturi în format PDF, JPEG sau PNG, până la ${maxScanMb} MB. Extragerea rulează în AutoCare.`, `Documents, receipts and invoices in PDF, JPEG or PNG, up to ${maxScanMb} MB. Extraction runs in AutoCare.`) : t('PDF, JPEG sau PNG, maximum 2 MB. Fișierul ales este trimis furnizorului AI pentru extragere.', 'PDF, JPEG or PNG, maximum 2 MB. The selected file is sent to the AI provider for extraction.')}</p>
-          <input type="file" aria-label={t('Alege documentul pentru scanare', 'Select a document to scan')} accept="application/pdf,image/png,image/jpeg" disabled={(!available && !localScan) || pending} onChange={event => {
-            const file = event.target.files?.[0]; event.target.value = ''; if (file) {setScanPreview(false);extract(file);}
-          }} />
-          {scanConfirmationEnabled() && <label>
-            {t('Fotografiază actul','Photograph the document')}
-            <input type="file" accept="image/jpeg,image/png" capture="environment" disabled={(!available && !localScan) || pending || preview} onChange={event=>{
-              const file=event.target.files?.[0];event.target.value='';if(file){setScanPreview(false);extract(file);}
-            }}/>
-          </label>}
-          {scan && scan.vehicleId === vehicleId && <form className="ac-ai-scan" onSubmit={saveScan}>
-            <p>{t('Verifică și corectează rezultatele înainte de salvare.', 'Review and correct the extracted fields before saving.')}</p>
-            {scanConfirmationEnabled() && <div>
-              <small data-user-content>{scan.file.name}</small>
-              <button type="button" onClick={()=>setScanPreview(true)}>{t('Vezi originalul','Preview the original')}</button>
-            </div>}
-            <fieldset disabled={localScan && pending} style={{display:'contents'}}>
-            <label>{t('Tip document', 'Document type')}<FilterSelect value={scan.category} onChange={e => setScan({ ...scan, category: e.target.value })}>{categories.map(category => <option key={category} value={category}>{en ? scanNames[category] ?? category : category}</option>)}</FilterSelect></label>
-            <label>{t('Număr document', 'Document number')}<input maxLength={120} value={scan.number} onChange={e => setScan({ ...scan, number: e.target.value })} /></label>
-            <label>{t('Data','Date')}<PremiumDateInput required={['Bon combustibil','Factură service'].includes(scan.category)} type="date" value={scan.date} onChange={e => setScan({ ...scan, date: e.target.value })} /></label>
-            <label>{t('Expirare', 'Expiry date')}<PremiumDateInput type="date" min={scan.date || undefined} required={scan.category === 'RCA'} value={scan.expiresAt} onChange={e => setScan({ ...scan, expiresAt: e.target.value })} /></label>
-            <label>{t('Cost în RON', 'Cost in RON')}<input required={['Bon combustibil','Factură service'].includes(scan.category)} type="number" min="0" max="1000000" step=".01" value={scan.amountRon} onChange={e => setScan({ ...scan, amountRon: e.target.value })} /></label>
-            {localScan && scan.category!=='Evidență kilometraj' && <label>{t('TVA în RON, dacă apare pe document','VAT in RON, if shown on the document')}<input type="number" min="0" max={scan.amountRon || '1000000'} step=".01" value={scan.vatRon??''} onChange={e=>setScan({...scan,vatRon:e.target.value})}/></label>}
-            {scan.category==='Bon combustibil' && <label>{t('Litri','Litres')}<input type="number" required min="0.001" max="2500" step=".001" value={scan.liters??''} onChange={e=>setScan({...scan,liters:e.target.value})}/></label>}
-            {(scan.category === 'Bon combustibil' || scan.category === 'Evidență kilometraj' || (localScan && scan.category === 'Factură service')) && <label>{t('Kilometraj','Odometer')}<input type="number" required={scan.category==='Evidență kilometraj'} min="0" max="9999999" step="1" value={scan.odometer??''} onChange={e=>setScan({...scan,odometer:e.target.value})}/></label>}
-            </fieldset>
-            <button className="primary" disabled={pending}>{t('Confirmă și salvează', 'Confirm and save')}</button>
-            <button type="button" disabled={pending} onClick={() => setScan(null)}>{t('Renunță', 'Cancel')}</button>
-          </form>}
-        </section>}
-        {scanPreview && scan && scan.vehicleId===vehicleId && <DocumentPreview
-          source={{file:scan.file,name:scan.file.name,mime:scan.file.type,kind:'original'}}
-          onClose={()=>setScanPreview(false)}/>}
-        <div aria-live="polite" className="ac-ai-feedback">{pending && <p>{t('Se procesează…', 'Processing…')}</p>}{notice && <p>{notice}</p>}{error && <p role="alert">{error}</p>}</div>
+        {scanTools}
       </aside>}
     </div>
   );

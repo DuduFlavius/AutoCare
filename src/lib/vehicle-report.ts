@@ -7,13 +7,13 @@ import { isPlannedService } from './planned-service';
 import { parseServiceDetails } from './service-details';
 
 export type { ReportRecord, ReportVehicle } from './report-analysis';
-type Options = {vehicles:ReportVehicle[];records:ReportRecord[];generatedAt:string;language?:'ro'|'en';title?:string;period?:string;finance?:boolean;variant?:ReportKind;asOf?:string;currency?:DisplayCurrency;exchangeRate?:ExchangeRate|null;from?:string;to?:string;timezone?:string;mileage?:ReportMileage[];upcoming?:ReportRecord[]};
+type Options = {vehicles:ReportVehicle[];records:ReportRecord[];generatedAt:string;language?:'ro'|'en';title?:string;period?:string;finance?:boolean;passport?:boolean;variant?:ReportKind;asOf?:string;currency?:DisplayCurrency;exchangeRate?:ExchangeRate|null;from?:string;to?:string;timezone?:string;mileage?:ReportMileage[];upcoming?:ReportRecord[]};
 
-export async function vehicleReport({vehicles,records,generatedAt,language='ro',title,period,finance=false,variant,
+export async function vehicleReport({vehicles,records,generatedAt,language='ro',title,period,finance=false,passport=false,variant,
   asOf=new Date().toISOString().slice(0,10),currency='RON',exchangeRate=null,from,to,timezone='Europe/Bucharest',mileage=[],upcoming=[]}:Options){
   const en=language==='en',t=(ro:string,english:string)=>en?english:ro,locale=en?'en-GB':'ro-RO';
   const type=variant??(finance?'finance':'journal');
-  const labels={
+  const labels=passport ? ['AutoCare Digital Passport',t('Identitatea și istoricul vehiculului','Vehicle identity and history')] : {
     service:[t('Fișa de service','Service report'),t('Istoricul intervențiilor și lucrările programate','Maintenance history and scheduled work')],
     finance:[t('Situația cheltuielilor','Expense report'),t('Analiza costurilor înregistrate pentru vehicule','Analysis of recorded vehicle expenses')],
     annual:[t('Dosarul garajului','Garage dossier'),t('Raport anual de administrare auto','Annual vehicle management report')],
@@ -31,7 +31,7 @@ export async function vehicleReport({vehicles,records,generatedAt,language='ro',
   const planned=[...new Map([...analysis.planned,...upcoming].filter(row=>row.kind==='service'&&!row.cancelled&&
     !parseServiceDetails(row.parts??'').completedBy).map(row=>[row.id??row.title,row])).values()].sort(byDate);
   const names=new Map(vehicles.map(car=>[car.id,vehicleName(car)]));
-  const hasContent=active.length>0||planned.length>0||(type==='annual'&&analysis.mileageByVehicle.some(item=>item.rows.length>0));
+  const hasContent=passport && vehicles.length>0 || active.length>0||planned.length>0||(type==='annual'&&analysis.mileageByVehicle.some(item=>item.rows.length>0));
   const L=await reportLayout({title:title??labels[0],subtitle:labels[1],edition:t('EDIȚIE DE RAPORT','REPORT EDITION'),generated:generatedAt,en,
     period:from||to?t('Perioada  ','Period  ')+[date(from),date(to)].join(' – '):period||t('Toate înregistrările selectate','All selected records'),
     cover:type==='annual'&&hasContent});
@@ -134,6 +134,14 @@ export async function vehicleReport({vehicles,records,generatedAt,language='ro',
     return L.finish();
   }
   if(currency==='EUR')L.paragraph(currencyRateLabel(language,exchangeRate));
+  if(passport) {
+    section('Identitatea vehiculului','Vehicle identity');
+    for(const car of vehicles){
+      L.paragraph(vehicleName(car),{strong:true});
+      L.paragraph([car.year,car.vin?'VIN '+car.vin:null,car.engine??(car.fuel?tx(car.fuel):null)].filter(Boolean).join(' · '));
+      L.paragraph(t('Kilometraj de bord  ','Odometer  ')+km(car.odometer));
+    }
+  }
   if(type==='finance'){
     financialOverview();
     ledger(recordedExpenses);

@@ -1,14 +1,14 @@
 'use client';
 
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {BusinessWorkspace} from './application/signature28-business';
-import {ReleaseTyreWorkspace, Signature28Workspace} from './application/signature28-workspace';
+import {Signature28Workspace} from './application/signature28-workspace';
 
-import { premiumWebRelease, signature232, signature27Qa, signature30Enabled, signature31Enabled, passportEnabled } from '@/lib/premium-release-flags';
+import { premiumWebRelease, signature232, signature27Qa, signature30Enabled, passportEnabled } from '@/lib/premium-release-flags';
 import {useBillingCurrency} from './use-billing-currency';
 import PublicPlanPrice from './public-plan-price';
 import PremiumSales from './premium-sales';
-import { PremiumIntelligenceHub } from './application/premium-intelligence-hub';
+import { PremiumIntelligenceHub, premiumModuleEntries } from './application/premium-intelligence-hub';
 import { SmartParkingQa } from './application/smart-parking-qa';
 import {FamilyTool, MechanicTool, TravelTool} from './application/signature27-tools';
 import {IncidentTools} from './application/signature27-incident';
@@ -265,7 +265,7 @@ export default function Membership({
   data: Data;
   preview?: boolean;
   smartDriveAvailable?:boolean;
-  navigate: (tab: string) => boolean|void|Promise<boolean|void>;
+  navigate: (tab: string, historyMode?:'push'|'none', vehicle?:string|null) => boolean|void|Promise<boolean|void>;
   onAskVehicle: (vehicleId:string,question:string) => void;
   onRecord: (record: Data['records'][number]) => void;
   busy: boolean;
@@ -281,17 +281,24 @@ export default function Membership({
   }>;
 }) {
   const locale = useApplicationLocale();
-  const [passportVehicle, setPassportVehicle] = useState<{id:string; request:number}>();
   const legacyQa = !preview && signature27Qa();
   const accountId = data.profile?.userId;
   const enabled = (module: Parameters<typeof signature30Enabled>[0]) => !preview && (legacyQa || signature30Enabled(module));
-  const driverTools = legacyQa || enabled('family') || enabled('business') ||
-    (data.premium && ((!preview && signature31Enabled('mechanic')) || enabled('travel') || enabled('parking') || enabled('tyre') || enabled('accident')));
-  const advancedTools = !preview && data.premium &&
-    (['market','fuel','recall','service','battery','obd'] as const).some(signature31Enabled);
+  const driverTools = legacyQa || !data.premium && (enabled('family') || enabled('business'));
+  useEffect(()=>{
+    if(legacyQa||!data.premium||!premiumWebRelease())return;
+    const aliases:Record<string,string>={
+      '#premium-mechanic-folder':'Digital Passport','#signature27-family':'AutoCare Family','#signature27-travel':'AutoCare Travel',
+      '#smart-parking-qa':'Smart Parking','#signature30-tyre':'Tire Manager','#signature28-business':'AutoCare Business',
+      '#signature27-accident':'Accident Assist','#signature27-cloud':'AutoCare Cloud','#signature27-mechanic':'Mechanic AI',
+      '#signature31-market':'AutoCare Market Value','#signature31-fuel':'AutoCare Fuel Finder','#signature31-recall':'AutoCare Recall Monitor',
+      '#signature31-service':'AutoCare Service Finder','#signature31-battery':'AutoCare Battery Monitor','#signature31-obd':'AutoCare OBD Connect',
+    };
+    const tab=aliases[window.location.hash];
+    if(tab&&premiumModuleEntries(language,preview).some(entry=>entry.enabled&&entry.name===tab))void navigate(tab);
+  },[legacyQa,data.premium,language,preview,navigate]);
   function openIncidentPassport(vehicleId:string) {
-    setPassportVehicle(previous => ({id:vehicleId,request:(previous?.request ?? 0)+1}));
-    document.getElementById('premium-mechanic-folder')?.scrollIntoView();
+    navigate('Digital Passport','push',vehicleId);
   }
   const t = (ro: string, en: string) => language === 'en' ? en : ro;
   const accessUntil=Math.max(new Date(data.premiumAccess.paidUntil||0).getTime(),...data.premiumAccess.manual.map(g=>g.expiresAt?new Date(g.expiresAt).getTime():0));
@@ -357,7 +364,7 @@ export default function Membership({
       {data.premium && (premiumWebRelease() || signature232()) ? !legacyQa && <PremiumIntelligenceHub language={language} navigate={navigate} preview={preview}/> : (
       data.premium && <nav aria-label={language==='en'?'Premium shortcuts':'Acces rapid Premium'} data-workspace-ui className="card" style={{display:'flex',gap:12,flexWrap:'wrap',padding:16}}><a className="button" href="#premium-budgets">{language==='en'?'Maintenance budgets':'Bugetele lucrărilor'}</a><a className="button" href="#premium-mechanic-folder">{language==='en'?'Mechanic folder':'Dosar pentru mecanic'}</a><a className="button" href="#premium-reports">{language==='en'?'PDF and CSV reports':'Rapoarte PDF și CSV'}</a></nav>
       )}
-      {(legacyQa || advancedTools) && data.profile?.userId && <Signature28Workspace data={data} legacyQa={legacyQa}
+      {legacyQa && data.profile?.userId && <Signature28Workspace data={data} legacyQa={legacyQa}
         key={data.profile.userId} accountId={data.profile.userId} language={language ?? 'ro'} t={t} money={money}
         navigate={navigate} onRecord={onRecord} onAskVehicle={onAskVehicle}/>}
       {data.premium ? (
@@ -366,15 +373,14 @@ export default function Membership({
         <PremiumSales language={language} attachmentLimit={data.planLimits.attachments} onChoosePlan={() => navigate('Abonament')} />
       )}
       <PremiumWorkspace data={data} language={language} navigate={navigate} onRecord={onRecord} />
-      {data.premium && <PremiumCareTools key={accountId + '/' + (passportVehicle?.request ?? 0)} initialVehicleId={passportVehicle?.id} money={money} data={data} language={language} preview={preview} onRecord={onRecord}/> }
+      {data.premium && <PremiumCareTools key={accountId} display={passportEnabled()?'budgets':'both'} money={money} data={data} language={language} preview={preview} onRecord={onRecord}/> }
       {data.premium && <div id="premium-reports" style={{scrollMarginTop:90}}><PremiumDownloads data={data} language={language} currency={currency} preview={preview} navigate={navigate} /></div>}
       {accountId && driverTools && <div className="ac-driver-grid" key={accountId}>
         {enabled('family') && <FamilyTool data={data} accountId={accountId} t={t}/>}
-        {data.premium && <>
-          {(legacyQa || signature31Enabled('mechanic')) && <MechanicTool data={data} t={t} navigate={navigate} onAskVehicle={onAskVehicle}/>}
+        {data.premium && legacyQa && <>
+          {legacyQa && <MechanicTool data={data} t={t} navigate={navigate} onAskVehicle={onAskVehicle}/>}
           {enabled('travel') && <TravelTool data={data} accountId={accountId} t={t} money={money} navigate={navigate} smartDriveAvailable={smartDriveAvailable}/>}
           {enabled('parking') && <SmartParkingQa accountId={accountId} language={language}/>}
-          {!legacyQa && enabled('tyre') && <ReleaseTyreWorkspace data={data} accountId={accountId} t={t} language={language} onRecord={onRecord}/>}
           {enabled('accident') && <IncidentTools data={data} accountId={accountId} t={t} cloudEnabled={enabled('cloud')}
             onPassport={passportEnabled() ? openIncidentPassport : undefined}/>}
         </>}

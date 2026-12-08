@@ -5,6 +5,9 @@ export const savingsSchema = z.object({
   repair:bucket,
   goal:bucket.extend({title:z.string().trim().max(80)}),
 }).strict();
+const patchBucket = bucket.partial().refine(value=>Object.keys(value).length>0);
+const goalPatch = bucket.extend({title:z.string().trim().max(80)}).partial().refine(value=>Object.keys(value).length>0);
+export const savingsPatchSchema = z.union([z.object({repair:patchBucket}).strict(), z.object({goal:goalPatch}).strict()]);
 export type VehicleSavings = z.infer<typeof savingsSchema>;
 export const emptySavings:VehicleSavings = {
   repair:{savedBani:0,targetBani:0},

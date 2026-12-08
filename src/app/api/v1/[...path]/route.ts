@@ -5,7 +5,7 @@ import {publishedFuelPrices} from '@/lib/fuel-price-source';
 import {encryptedVaultSchema, vaultKey} from '@/lib/signature27-vault';
 import * as family from '@/lib/signature27-family';
 import {scanFileLimit} from '@/lib/scan-fields';
-import { premiumWebRelease, scanEnabled, scanConfirmationEnabled, localScanEnabled, smartAlertsEnabled, monthlyReviewEnabled, monthlyReviewExtended, signature30ServerEnabled, signature31ServerEnabled, signature232, moneyEnabled, moneyExtended, signature27Qa } from '@/lib/premium-release-flags';
+import { premiumWebRelease, scanEnabled, scanConfirmationEnabled, localScanEnabled, smartAlertsEnabled, monthlyReviewEnabled, monthlyReviewExtended, signature30ServerEnabled, signature31ServerEnabled, signature232, passportEnabled, moneyEnabled, moneyExtended, signature27Qa } from '@/lib/premium-release-flags';
 import {premiumSmartAlerts, smartAlertPreferencesSchema, updatePremiumSmartAlerts} from '@/lib/premium-smart-alerts';
 import {supportAppDestination} from '@/lib/app-links';
 import {automationSettings,saveAutomationSettings} from '@/lib/mail-lifecycle';
@@ -68,7 +68,7 @@ import {vehicleReport} from '@/lib/vehicle-report';
 import {reportKinds} from '@/lib/report-analysis';
 import {latestExchangeRate} from '@/lib/exchange-rate-server';
 import {accountDisplayCurrency} from '@/lib/display-currency';
-import {emptySavings,savingsKey,savingsSchema} from '@/lib/finance-savings';
+import {emptySavings,savingsKey,savingsPatchSchema,savingsSchema} from '@/lib/finance-savings';
 import {currencyPreference,currencyPreferenceKey} from '@/lib/exchange-rate';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -647,7 +647,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       ]).parse(await body(req));
       return json(await updatePremiumSmartAlerts(uid,today,action));
     }
-    if (route === 'finance/savings' && (method === 'GET' || method === 'PUT')) {
+    if (route === 'finance/savings' && (method === 'GET' || method === 'PUT' || method === 'PATCH')) {
       if (!moneyExtended()) throw new svc.AppError(404, 'Funcție indisponibilă.');
       if (!await svc.premium(uid)) throw new svc.AppError(403, 'Premium necesar.');
       const vehicleId=uuid.parse(new URL(req.url).searchParams.get('vehicleId'));
@@ -659,6 +659,18 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
         const value=savingsSchema.parse(await body(req));
         await db().insert(s.settings).values({key,value}).onConflictDoUpdate({target:s.settings.key,set:{value}});
         return json(value);
+      }
+      if (method==='PATCH') {
+        await rate(uid,'finance-savings',20);
+        const patch=savingsPatchSchema.parse(await body(req));
+        const bucket='goal' in patch?'goal':'repair';
+        const changes='goal' in patch?patch.goal:patch.repair;
+        const initial={...emptySavings,[bucket]:{...emptySavings[bucket],...changes}};
+        const [saved]=await db().insert(s.settings).values({key,value:initial})
+          .onConflictDoUpdate({target:s.settings.key,set:{
+            value:sql`jsonb_set(${s.settings.value}, ARRAY[${bucket}::text], (${s.settings.value}->${bucket}::text) || ${JSON.stringify(changes)}::jsonb)`,
+          }}).returning({value:s.settings.value});
+        return json(savingsSchema.parse(saved.value));
       }
       const [row]=await db().select({value:s.settings.value}).from(s.settings).where(eq(s.settings.key,key));
       return json(row ? savingsSchema.parse(row.value) : emptySavings);
@@ -1235,6 +1247,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       const filters = z
         .object({
           report: z.enum(reportKinds).optional(),
+          passport: z.literal('1').optional(),
           kind: z.enum(['document', 'service', 'expense']).optional(),
           language: z.enum(['ro','en']).optional(),
           currency: z.enum(['RON','EUR']).optional(),
@@ -1257,8 +1270,11 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       const today = localDate(new Date(), data.profile.timezone);
       const report = filters.report ?? (filters.finance || filters.kind==='expense' ? 'finance'
         : filters.kind==='service' ? 'service' : filters.kind==='document' ? 'documents' : 'journal');
+      if(filters.passport && (!passportEnabled() || format!=='pdf' || report!=='annual' || !filters.vehicleId))
+        throw new svc.AppError(404,'Dosar indisponibil.');
       const reportCars = data.vehicles.filter(vehicle =>
         (!filters.vehicleId || vehicle.id === filters.vehicleId) && (filters.vehicleScope !== 'active' || !vehicle.archived));
+      if(filters.passport && !reportCars.length)throw new svc.AppError(404,'Dosar indisponibil.');
       const allowed = new Set(reportCars.map(vehicle=>vehicle.id));
       const eligible = data.records.filter(row=>allowed.has(row.vehicleId));
       const kind = filters.kind ?? (report==='service'?'service':report==='documents'?'document':undefined);
@@ -1308,7 +1324,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
           currency==='EUR' ? latestExchangeRate() : null,
         ]);
         const pdf = await vehicleReport({
-          vehicles: reportCars, records: selected, variant:report,
+          vehicles: reportCars, records: selected, variant:report, passport:!!filters.passport,
           generatedAt: new Date().toLocaleDateString(en ? 'en-GB' : 'ro-RO', { timeZone: data.profile.timezone }),
           timezone:data.profile.timezone, language, currency, exchangeRate, mileage, upcoming,
           asOf: today, from:filters.from,to:filters.to,
@@ -1317,7 +1333,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
         return new Response(pdf, {
           headers: {
             'Content-Type': 'application/pdf',
-            'Content-Disposition': (params.get('view')==='1'?'inline':'attachment')+'; filename="'+filenames[report]+'"',
+            'Content-Disposition': (params.get('view')==='1'?'inline':'attachment')+'; filename="'+(filters.passport?'autocare-digital-passport.pdf':filenames[report])+'"',
             'Cache-Control': 'no-store',
           },
         });

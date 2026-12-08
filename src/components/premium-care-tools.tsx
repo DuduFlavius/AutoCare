@@ -22,14 +22,17 @@ export default function PremiumCareTools({
   preview,
   onRecord,
   initialVehicleId,
+  display = 'both',
 }: {
   data: Data;
   language: 'ro' | 'en';
   money: (bani: number) => string;
   preview: boolean;
   initialVehicleId?:string;
+  display?:'both'|'budgets'|'share';
   onRecord?: (record: Data['records'][number]) => void;
 }) {
+  const showShare=display!=='budgets';
   const shareFields = passportExtended();
   const passport = passportEnabled();
   const en = language === 'en',
@@ -56,11 +59,11 @@ export default function PremiumCareTools({
         parseServiceDetails(r.parts || '').budgetEstimat !== undefined,
     );
   useEffect(() => {
-    if (preview) return;
+    if (preview || !showShare) return;
     let cancelled = false;
     fetch('/api/v1/mechanic-shares', { cache: 'no-store' })
       .then(async (r) => {
-        if (!r.ok) throw Error('Nu se pot încărca dosarele.');
+        if (!r.ok) throw Error(en?'Could not load sharing links.':'Nu se pot încărca linkurile.');
         return r.json();
       })
       .then((rows) => {
@@ -72,7 +75,7 @@ export default function PremiumCareTools({
     return () => {
       cancelled = true;
     };
-  }, [preview]);
+  }, [preview, showShare, en]);
   async function request(path: string, method: string, body?: unknown) {
     if (preview)
       throw Error(
@@ -80,7 +83,7 @@ export default function PremiumCareTools({
       );
     const res = await fetch('/api/v1/' + path, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-AutoCare-Account':data.profile.userId },
       body: body ? JSON.stringify(body) : undefined,
     });
     const result = await res.json();
@@ -105,7 +108,7 @@ export default function PremiumCareTools({
   }
   return (
     <div className="stack" data-workspace-ui>
-      <section className="card" id="premium-budgets" style={{ scrollMarginTop: 90 }}>
+      {display!=='share' && <section className="card" id="premium-budgets" style={{ scrollMarginTop: 90 }}>
         <h3>{en ? 'Maintenance budgets' : 'Bugetele lucrărilor'}</h3>
         <p>
           {en
@@ -149,10 +152,10 @@ export default function PremiumCareTools({
         ) : (
           <p>{en ? 'No estimates saved yet.' : 'Nu ai bugete estimate salvate încă.'}</p>
         )}
-      </section>
-      <section className="card" id="premium-mechanic-folder" style={{ scrollMarginTop: 90 }}>
-        <h3>{passport ? en ? 'Digital vehicle passport' : 'Pașaport digital auto' : en ? 'Temporary mechanic folder' : 'Dosar temporar pentru mecanic'}</h3>
-        {passport && <button type="button" disabled={!vehicle||preview||busy} onClick={()=>void savePassport()}>
+      </section>}
+      {showShare && <section className={display==='share'?'ac-passport-sharing':'card'} id="premium-mechanic-folder" style={{ scrollMarginTop: 90 }}>
+        <h3>{display==='share' ? en?'Secure sharing':'Distribuire securizată' : passport ? en ? 'Digital vehicle passport' : 'Pașaport digital auto' : en ? 'Temporary mechanic folder' : 'Dosar temporar pentru mecanic'}</h3>
+        {passport && display==='both' && <button type="button" disabled={!vehicle||preview||busy} onClick={()=>void savePassport()}>
           {en ? 'Download your vehicle dossier' : 'Descarcă dosarul vehiculului'}
         </button>}
         <p>
@@ -185,7 +188,7 @@ export default function PremiumCareTools({
                   id: out.id,
                   expiresAt: out.expiresAt,
                   revoked: false,
-                  vehicle: cars.find((v) => v.id === vehicle)?.plate,
+                  vehicle: cars.filter(v=>v.id===vehicle).map(v=>[v.brand,v.model,...(plate?[v.plate]:[])].join(' · '))[0],
                   recordCount: ids.length,
                 },
                 ...old,
@@ -197,7 +200,7 @@ export default function PremiumCareTools({
             }
           }}
         >
-          <label>
+          {display==='both' && <label>
             {en ? 'Vehicle' : 'Mașină'}
             <FilterSelect
               value={vehicle}
@@ -212,7 +215,7 @@ export default function PremiumCareTools({
                 </option>
               ))}
             </FilterSelect>
-          </label>
+          </label>}
           <fieldset
             style={{
               maxHeight: 300,
@@ -226,10 +229,11 @@ export default function PremiumCareTools({
               {en ? 'Choose records (maximum 100)' : 'Alege înregistrările (maximum 100)'}
             </legend>
             {records.map((r) => (
-              <label className="check" key={r.id} style={{ padding: '8px 0' }}>
+              <label className="check" key={r.id}>
                 <input
                   type="checkbox"
                   checked={ids.includes(r.id)}
+                  disabled={!ids.includes(r.id)&&ids.length>=100}
                   onChange={(e) =>
                     setIds((old) =>
                       e.target.checked ? [...old, r.id] : old.filter((id) => id !== r.id),
@@ -266,7 +270,7 @@ export default function PremiumCareTools({
           </label>
           {passport && <label className="check"><input type="checkbox" checked={plate} onChange={event=>setPlate(event.target.checked)}/>
             {en ? 'Include the registration plate' : 'Include numărul de înmatriculare'}</label>}
-          <button disabled={busy || !ids.length || ids.length > 100} type="submit">
+          <button disabled={preview || busy || !ids.length || ids.length > 100} type="submit">
             {busy
               ? en
                 ? 'Creating…'
@@ -297,7 +301,7 @@ export default function PremiumCareTools({
             </label>
           )}
         </form>
-        <h4>{en ? 'Manage links' : 'Gestionează linkurile'}</h4>
+        <h4>{en ? 'Sharing links for your garage' : 'Linkuri de partajare din garaj'}</h4>
         {links.length ? (
           links.map((row) => (
             <div
@@ -324,9 +328,9 @@ export default function PremiumCareTools({
                       ? 'Active'
                       : 'Activ'}
               </span>
-              {!row.revoked && (
+              {!row.revoked && new Date(row.expiresAt)>new Date() && (
                 <button
-                  disabled={busy}
+                  disabled={busy || preview}
                   type="button"
                   onClick={async () => {
                     setBusy(true);
@@ -352,7 +356,7 @@ export default function PremiumCareTools({
         ) : (
           <p>{en ? 'No links created.' : 'Nu ai creat linkuri.'}</p>
         )}
-      </section>
+      </section>}
     </div>
   );
 }

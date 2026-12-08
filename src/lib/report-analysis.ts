@@ -6,7 +6,7 @@ import { isPlannedService } from './planned-service';
 export const reportKinds = ['service','finance','annual','documents','journal'] as const;
 export type ReportKind = typeof reportKinds[number];
 export type ReportMileage = MileageReading & { vehicleId:string };
-export type ReportVehicle = {id:string;brand:string;model:string;plate:string;odometer:number};
+export type ReportVehicle = {id:string;brand:string;model:string;plate:string;odometer:number;vin?:string|null;year?:number;engine?:string|null;fuel?:string};
 export type ReportRecord = {id?:string;vehicleId:string;kind:string;title:string;category:string;date:string|null;expiresAt:string|null;nextKm:number|null;odometer:number|null;amountBani:number;amountKnown:boolean;provider:string|null;notes:string|null;parts:string|null;cancelled?:boolean;createdAt?:string|Date};
 export const vehicleName = (car:ReportVehicle)=>[car.brand,car.model,car.plate].filter(Boolean).join(' · ');
 
