@@ -10,7 +10,7 @@
     }
   ],
   "framework": "nextjs",
-  "buildCommand": "node scripts/check-stripe-eur.mjs && npm run build",
+  "buildCommand": "node scripts/check-stripe-eur.mjs && node --import tsx scripts/qa-preview-accounts.ts && npm run build",
   "functions": {
     "src/app/api/v1/auto-assistant/stream/route.ts": {
       "supportsCancellation": true
