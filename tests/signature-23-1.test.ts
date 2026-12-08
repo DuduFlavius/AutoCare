@@ -472,3 +472,25 @@ test('restricted Web release enables only the three selected modules despite leg
     });
   }
 });
+
+test('Monthly Review excludes archived documents and maintenance deadlines', async () => {
+  const owner = accounts.get('owner')!;
+  const now = new Date('2027-01-19T12:00:00Z');
+  const due = '2027-01-29';
+  const month = previousReportMonth(now, 'Europe/Bucharest');
+  const rows = [
+    { kind: 'document', category: 'ITP', title: 'Archived inspection' },
+    { kind: 'service', category: 'Revizie', title: 'Archived service' },
+  ];
+  await db().insert(schema.records).values(rows.map(row => ({
+    ...row, id: crypto.randomUUID(), userId: owner.id, vehicleId: owner.vehicleId,
+    date: '2026-09-10', expiresAt: due, cancelled: true,
+  })));
+  await db().insert(schema.records).values({
+    id: crypto.randomUUID(), userId: owner.id, vehicleId: owner.vehicleId,
+    kind: 'document', category: 'ITP', title: 'Active inspection', date: '2026-09-10', expiresAt: due,
+  });
+  const report = await monthlyVehicleReport(owner.id, month, 'en', now);
+  assert.equal(report?.facts?.find(row => row.label === 'Documents expiring in 30 days')?.value, '1');
+  assert.equal(report?.facts?.some(row => row.label === 'Upcoming maintenance'), false);
+});

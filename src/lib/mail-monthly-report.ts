@@ -1,5 +1,5 @@
 import { signature232 } from '@/lib/premium-release-flags';
-import { and, eq, gte, lt, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, lt, or, sql } from 'drizzle-orm';
 import { db } from './db';
 import * as s from './schema';
 import { localDate } from './config';
@@ -56,9 +56,14 @@ export async function monthlyVehicleReport(uid: string, month: string, language:
   const [records,trips,budgetRows] = await Promise.all([
     db().select({ record:s.records, odometer:s.vehicles.odometer }).from(s.records)
       .innerJoin(s.vehicles,and(eq(s.vehicles.id,s.records.vehicleId),eq(s.vehicles.userId,uid),eq(s.vehicles.archived,false)))
-      .where(and(eq(s.records.userId,uid),eq(s.records.cancelled,false),sql`
-        (${s.records.date} >= ${historyStart+'-01'} AND ${s.records.date} < ${next+'-01'})
-        OR ${s.records.kind} IN ('service','document')`)),
+      .where(and(
+        eq(s.records.userId,uid),
+        eq(s.records.cancelled,false),
+        or(
+          and(gte(s.records.date,historyStart+'-01'),lt(s.records.date,next+'-01')),
+          inArray(s.records.kind,['service','document']),
+        ),
+      )),
     db().select({ vehicleId:s.gpsTrips.vehicleId, distance:sql<number>`coalesce(sum(${s.gpsTrips.distanceMeters}),0)::float8`, count:sql<number>`count(*)::int` })
       .from(s.gpsTrips)
       .innerJoin(s.vehicles,and(eq(s.vehicles.id,s.gpsTrips.vehicleId),eq(s.vehicles.userId,uid),eq(s.vehicles.archived,false)))
