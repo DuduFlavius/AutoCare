@@ -522,6 +522,8 @@ test('Smart Alerts replace old deadlines and respect preferences and cancellatio
     calculatePremiumSmartAlerts([car],rows,'2026-12-08',{preferences,dismissed},new Map(),{});
   assert.deepEqual(calculate([document,document,service]).map(alert=>alert.kind).sort(),['document','maintenance']);
   assert.equal(calculate([service])[0].remainingKm,200);
+  assert.equal(calculate([document])[0].inDeadlineCenter,true);
+  assert.equal(calculate([service])[0].inDeadlineCenter,false);
   assert.equal(calculate([document,{...document,revision:2,expiresAt:'2027-03-10'}]).length,0);
   assert.equal(calculate([document,{...document,revision:2,cancelled:true}]).length,0);
   assert.equal(calculate([document,service],{...prefs,documents:false,maintenance:false}).length,0);

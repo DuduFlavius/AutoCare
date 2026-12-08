@@ -23,7 +23,7 @@ type AlertRecord = FinanceEntry & {title:string; expiresAt?:string|null; nextKm?
 type Vehicle = {id:string; brand:string; model:string; archived:boolean; odometer?:number};
 export type SmartAlert = {
   id:string; kind:'spring'|'autumn'|'goal'|'repair'|'unusual'|'budget'|'document'|'maintenance';
-  vehicleId:string; vehicle:string; date:string; amountBani?:number; subject?:string; remainingKm?:number; dueDate?:string;
+  vehicleId:string; vehicle:string; date:string; amountBani?:number; subject?:string; remainingKm?:number; dueDate?:string; inDeadlineCenter?:boolean;
 };
 
 export function calculatePremiumSmartAlerts(
@@ -62,6 +62,7 @@ export function calculatePremiumSmartAlerts(
       if ((!date || date > through) && (remainingKm === undefined || remainingKm > 500)) continue;
       add('deadline:'+row.id+':'+(row.revision??0),{
         kind:isDocument?'document':'maintenance',date:date??today,dueDate:date??undefined,subject:row.title,remainingKm,
+        inDeadlineCenter:!!date && date===row.expiresAt && (remainingKm===undefined || remainingKm>500),
       });
     }
     if (season && saved.preferences.seasonal && !rows.some(row=>row.kind==='service' &&

@@ -40,6 +40,7 @@ export function PremiumSmartAlerts({accountId,en,money}:{
     } catch {setError(true);}
     finally {setBusy(false);}
   }
+  const alerts=result?.alerts.filter(item=>!item.inDeadlineCenter)??[];
   const labels={
     document:t('Termen document','Document deadline'),
     maintenance:t('Termen întreținere','Maintenance due'),
@@ -52,11 +53,11 @@ export function PremiumSmartAlerts({accountId,en,money}:{
   };
   return <section className="card autocare-notifications" aria-labelledby="smart-alerts-heading" data-workspace-ui>
     <h3 id="smart-alerts-heading"><BellRing size={18} aria-hidden="true"/> AutoCare Smart Alerts</h3>
-    <p>{t('Alerte în aplicație pentru documente, întreținere, anvelope și bugete.','In-app alerts for documents, maintenance, tyres and budgets.')}</p>
+    <p>{t('Alerte pentru kilometraj, anvelope, economii și bugete. Termenele documentelor și ale lucrărilor sunt afișate în Centrul de termene.','Alerts for mileage, tyres, savings and budgets. Document and service dates appear in the deadlines center.')}</p>
     {error&&<p role="alert">{t('Alertele nu au putut fi actualizate.', 'Alerts could not be updated.')} <button type="button" onClick={()=>setReload(value=>value+1)}>{t('Reîncearcă','Retry')}</button></p>}
     {result ? (
       <div className="autocare-notifications-list">
-        {result.alerts.length ? result.alerts.map(item=><article key={item.id} className="ac-alert-row">
+        {alerts.length ? alerts.map(item=><article key={item.id} className="ac-alert-row">
           <BellRing size={17} aria-hidden="true"/>
           <div className="autocare-notification-content"><strong>{labels[item.kind]}</strong>
             <small data-user-content>{[item.vehicle,item.subject,
