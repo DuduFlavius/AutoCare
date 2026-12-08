@@ -143,6 +143,23 @@ export function TravelTool({data, accountId, t, money}: {data: SignatureData; ac
   const today = localDate(new Date(), data.profile?.timezone ?? 'Europe/Bucharest');
   const docs = ['RCA', 'ITP', 'Rovinietă'];
 
+  function setDeparture(point: Coordinate & {accuracy: number}) {
+    setStatus('');
+    setRoute(null);
+    setResults([]);
+    setStart(point);
+  }
+
+  function manualDeparture(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const latitude = Number(fields.get('latitude'));
+    const longitude = Number(fields.get('longitude'));
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+        Math.abs(latitude) > 85 || Math.abs(longitude) > 180) return;
+    setDeparture({latitude, longitude, accuracy: 0});
+  }
+
   function locate() {
     setStatus('');
     if (!navigator.geolocation) {setStatus('location'); return;}
@@ -150,9 +167,7 @@ export function TravelTool({data, accountId, t, money}: {data: SignatureData; ac
     navigator.geolocation.getCurrentPosition(({coords}) => {
       setBusy(false);
       if (coords.accuracy > 500) {setStatus('location'); return;}
-      setRoute(null);
-      setResults([]);
-      setStart({latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy});
+      setDeparture({latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy});
     }, () => {setBusy(false); setStatus('location');}, {timeout: 12000, enableHighAccuracy: true});
   }
 
@@ -190,6 +205,15 @@ export function TravelTool({data, accountId, t, money}: {data: SignatureData; ac
       <CarSelect cars={data.vehicles} value={vehicle} change={setVehicle} t={t}/>
       <button className="button" type="button" onClick={locate} disabled={busy}>{start ? t('Actualizează plecarea', 'Update starting point') : t('Pleacă din locația mea', 'Start from my location')}</button>
     </div>
+    <details>
+      <summary>{t('Introdu coordonatele de plecare', 'Enter starting coordinates')}</summary>
+      <form className="ac-driver-form" onSubmit={manualDeparture}>
+        <label>{t('Latitudine', 'Latitude')}<input name="latitude" type="number" step="any" min="-85" max="85" required/></label>
+        <label>{t('Longitudine', 'Longitude')}<input name="longitude" type="number" step="any" min="-180" max="180" required/></label>
+        <button className="button" disabled={busy}>{t('Setează plecarea', 'Set starting point')}</button>
+      </form>
+    </details>
+    {start && <p role="status">{t('Plecare', 'Start')} · {start.latitude.toFixed(5)}, {start.longitude.toFixed(5)}</p>}
     {vehicle && <ul className="ac-driver-list" aria-label={t('Documentele vehiculului', 'Vehicle documents')}>{docs.map(category => {
       const doc = homeDocument(data.records, vehicle, category, today);
       return <li key={category}><span>{category === 'Rovinietă' ? t('Rovinietă', 'Romanian vignette') : category}</span>
