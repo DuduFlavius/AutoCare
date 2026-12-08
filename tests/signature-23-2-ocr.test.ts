@@ -63,8 +63,8 @@ test('Signature 26.1 OCR corpus covers rotated receipts, VAT, vehicle papers, od
   const corpus:{name:string;lines:string[];expected:Partial<ScanFields>;angle?:number;blur?:number}[]=[
     {name:'sideways fuel JPEG',angle:90,lines:['BON FISCAL','MOTORINA','DATA: 05.11.2026','VOLUM: 24,50 L','TOTAL: 185,00 RON','TVA: 29,54 RON'],
       expected:{category:'Bon combustibil',date:'2026-11-05',amountRon:185,liters:24.5,vatRon:29.54}},
-    {name:'slightly skewed service invoice',angle:-3,lines:['FACTURA SERVICE AUTO','NR FACTURA: SV-804','DATA EMITERII: 17.11.2026','TOTAL DE PLATA: 1.240,50 RON','TOTAL TVA: 198,06 RON'],
-      expected:{category:'Factură service',number:'SV-804',date:'2026-11-17',vatRon:198.06,amountRon:1240.5}},
+    {name:'slightly skewed service invoice',angle:-3,lines:['FACTURA SERVICE AUTO','NR FACTURA: SV-804','DATA EMITERII: 17.11.2026','TOTAL DE PLATA: 1.240,50 RON','TOTAL TVA: 198,06 RON','KILOMETRAJ: 172.540 KM'],
+      expected:{category:'Factură service',number:'SV-804',date:'2026-11-17',vatRon:198.06,amountRon:1240.5,odometer:172540}},
     {name:'ITP date',lines:['INSPECTIE TEHNICA PERIODICA','VALABIL PANA LA: 28.12.2027'],
       expected:{category:'ITP',expiresAt:'2027-12-28',amountRon:null}},
     {name:'incomplete registration',lines:['CERTIFICAT DE INMATRICULARE','NR DOCUMENT: TT-298'],

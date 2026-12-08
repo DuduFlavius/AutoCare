@@ -39,7 +39,7 @@ export function matchingMonthlyCostPerKm(costs: { vehicleId: string; amountBani:
   return Math.round(costs.reduce((sum,row)=>sum+row.amountBani,0)/km);
 }
 
-export async function monthlyVehicleReport(uid: string, month: string, language: 'ro'|'en', now: Date, options?: {currency: DisplayCurrency; rate: ExchangeRate|null}): Promise<TemplateInput|null> {
+export async function monthlyVehicleReport(uid: string, month: string, language: 'ro'|'en', now: Date, options?: {currency: DisplayCurrency; rate: ExchangeRate|null; vehicleId?: string}): Promise<TemplateInput|null> {
   const [profile] = await db().select({ timezone:s.profiles.timezone }).from(s.profiles).where(eq(s.profiles.userId,uid));
   const zone = profile?.timezone ?? 'Europe/Bucharest';
   if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month) || month !== previousReportMonth(now, zone)) return null;
@@ -53,11 +53,13 @@ export async function monthlyVehicleReport(uid: string, month: string, language:
   const next = shiftMonth(month,1);
   const horizon = new Date(today+'T12:00:00Z');
   horizon.setUTCDate(horizon.getUTCDate()+30);
+  const vehicleScope = options?.vehicleId ? eq(s.vehicles.id, options.vehicleId) : undefined;
   const [records,trips,budgetRows] = await Promise.all([
     db().select({ record:s.records, odometer:s.vehicles.odometer }).from(s.records)
       .innerJoin(s.vehicles,and(eq(s.vehicles.id,s.records.vehicleId),eq(s.vehicles.userId,uid),eq(s.vehicles.archived,false)))
       .where(and(
         eq(s.records.userId,uid),
+        vehicleScope,
         eq(s.records.cancelled,false),
         or(
           and(gte(s.records.date,historyStart+'-01'),lt(s.records.date,next+'-01')),
@@ -67,7 +69,7 @@ export async function monthlyVehicleReport(uid: string, month: string, language:
     db().select({ vehicleId:s.gpsTrips.vehicleId, distance:sql<number>`coalesce(sum(${s.gpsTrips.distanceMeters}),0)::float8`, count:sql<number>`count(*)::int` })
       .from(s.gpsTrips)
       .innerJoin(s.vehicles,and(eq(s.vehicles.id,s.gpsTrips.vehicleId),eq(s.vehicles.userId,uid),eq(s.vehicles.archived,false)))
-      .where(and(eq(s.gpsTrips.userId,uid),
+      .where(and(eq(s.gpsTrips.userId,uid),vehicleScope,
         gte(sql`(${s.gpsTrips.startedAt} at time zone ${zone})::date`,month+'-01'),
         lt(sql`(${s.gpsTrips.startedAt} at time zone ${zone})::date`,next+'-01'))).groupBy(s.gpsTrips.vehicleId),
     db().select({value:s.settings.value}).from(s.settings).where(eq(s.settings.key,financeBudgetKey(uid))),

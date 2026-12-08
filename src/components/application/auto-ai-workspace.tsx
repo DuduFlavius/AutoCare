@@ -392,7 +392,10 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
           form.set('liters',scan.liters ?? '');
           form.set('odometer',scan.odometer ?? '');
         }
-        if (localScan && scan.category === 'Factură service') form.set('kind','service');
+        if (localScan && scan.category === 'Factură service') {
+          form.set('kind','service');
+          form.set('odometer',scan.odometer ?? '');
+        }
         if (localScan && scan.category === 'Evidență kilometraj') {
           form.set('kind','odometer');
           form.set('odometer',scan.odometer ?? '');
@@ -611,7 +614,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
             <label>{t('Cost în RON', 'Cost in RON')}<input required={['Bon combustibil','Factură service'].includes(scan.category)} type="number" min="0" max="1000000" step=".01" value={scan.amountRon} onChange={e => setScan({ ...scan, amountRon: e.target.value })} /></label>
             {localScan && scan.category!=='Evidență kilometraj' && <label>{t('TVA în RON, dacă apare pe document','VAT in RON, if shown on the document')}<input type="number" min="0" max={scan.amountRon || '1000000'} step=".01" value={scan.vatRon??''} onChange={e=>setScan({...scan,vatRon:e.target.value})}/></label>}
             {scan.category==='Bon combustibil' && <label>{t('Litri','Litres')}<input type="number" required min="0.001" max="2500" step=".001" value={scan.liters??''} onChange={e=>setScan({...scan,liters:e.target.value})}/></label>}
-            {['Bon combustibil','Evidență kilometraj'].includes(scan.category) && <label>{t('Kilometraj','Odometer')}<input type="number" required={scan.category==='Evidență kilometraj'} min="0" max="9999999" step="1" value={scan.odometer??''} onChange={e=>setScan({...scan,odometer:e.target.value})}/></label>}
+            {(scan.category === 'Bon combustibil' || scan.category === 'Evidență kilometraj' || (localScan && scan.category === 'Factură service')) && <label>{t('Kilometraj','Odometer')}<input type="number" required={scan.category==='Evidență kilometraj'} min="0" max="9999999" step="1" value={scan.odometer??''} onChange={e=>setScan({...scan,odometer:e.target.value})}/></label>}
             </fieldset>
             <button className="primary" disabled={pending}>{t('Confirmă și salvează', 'Confirm and save')}</button>
             <button type="button" disabled={pending} onClick={() => setScan(null)}>{t('Renunță', 'Cancel')}</button>

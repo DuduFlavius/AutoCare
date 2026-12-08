@@ -198,10 +198,12 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
   const reviewNow = new Date();
   const lastCompletedMonth = previousReportMonth(reviewNow,timezone);
   const monthlyReview = wantsMonthlyReview ? await monthlyVehicleReport(uid,lastCompletedMonth,language,reviewNow,
-    await monthlyReviewCurrency(uid,language)) : null;
+    {...await monthlyReviewCurrency(uid,language),vehicleId}) : null;
   const premiumPhase=signature232();
   const wantsSavings=premiumPhase && /(?:economis|fond de repara|savings|repair fund)/i.test(question);
   const wantsAlerts=premiumPhase && /(?:alerte|notificări|alerts|notifications)/i.test(question);
+  const wantsScan=premiumPhase && /(?:\bscan(?:are|ează|eaza)?\b|\bocr\b)/i.test(question);
+  const wantsPassport=premiumPhase && /(?:pașaport|pasaport|passport|dosar digital|vehicle dossier)/i.test(question);
   const [savingsRows,noticeData]=await Promise.all([
     wantsSavings ? db().select({value:settings.value}).from(settings).where(eq(settings.key,savingsKey(uid,vehicleId))) : [],
     wantsAlerts ? premiumSmartAlerts(uid,date) : null,
@@ -209,6 +211,8 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
   const savings=savingsSchema.safeParse(savingsRows[0]?.value);
   const projectedOil=premiumPhase?historicalOilForecast(services,vehicleId,date):null;
   const context = {
+    ...(wantsScan && {scanWorkspace:'/cont?tab=AutoCare+AI&scan=1'}),
+    ...(wantsPassport && {passportWorkspace:'/cont?tab=Premium#premium-mechanic-folder'}),
     ...(wantsSavings && {savings:savings.success?{goal:{savedBani:savings.data.goal.savedBani,targetBani:savings.data.goal.targetBani},repair:savings.data.repair}:null}),
     ...(wantsAlerts && {premiumAlerts:noticeData?.alerts.filter(item=>item.vehicleId===vehicleId).slice(0,8).map(item=>({
       kind:item.kind,date:item.date,amountBani:item.amountBani,
@@ -276,7 +280,18 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
       if (!dated.length) lines.push(en ? 'No recorded expiry dates.' : 'Nu sunt înregistrate date de expirare.');
       for (const item of dated.slice(0, 5)) lines.push((item.category || (en ? 'Document' : 'Document auto')) + ' · ' + item.expiresAt);
     }
-    if (!financial && !maintenance && !docs) lines.push(en ? 'Ask about expenses, service thresholds or document expiry. Open-ended answers require the AI provider.' : 'Poți întreba despre cheltuieli, praguri de revizie sau expirarea documentelor. Întrebările deschise necesită furnizorul AI.');
+    if (wantsScan) lines.push(en
+      ? '[Open AutoCare Scan](/cont?tab=AutoCare+AI&scan=1). Choose a file, check the extracted fields and confirm before saving.'
+      : '[Deschide AutoCare Scan](/cont?tab=AutoCare+AI&scan=1). Alege un fișier, verifică datele extrase și confirmă înainte de salvare.');
+    if (wantsPassport) lines.push(en
+      ? '[Open Digital Passport](/cont?tab=Premium#premium-mechanic-folder). Choose the records to share and set an expiry.'
+      : '[Deschide dosarul digital](/cont?tab=Premium#premium-mechanic-folder). Alege înregistrările pe care vrei să le distribui și stabilește expirarea.');
+    if (wantsSavings) lines.push(savings.success
+      ? (en?'Repair fund':'Fond de reparații')+' · '+money(savings.data.repair.savedBani)+' / '+money(savings.data.repair.targetBani)
+      : en?'No savings target has been recorded for this vehicle.':'Nu ai înregistrat o țintă de economisire pentru acest vehicul.');
+    if (wantsAlerts) lines.push((en?'Active Premium alerts for this vehicle':'Alerte Premium active pentru vehicul')+' · '+(context.premiumAlerts?.length ?? 0)+(en?' shown (up to 8).':' afișate (maximum 8).'));
+    if (maintenance && projectedOil) lines.push((en?'Estimated oil service from comparable recorded work':'Termen estimat pentru schimbul de ulei pe baza istoricului')+' · '+projectedOil.nextKm.toLocaleString(language)+' km');
+    if (!financial && !maintenance && !docs && !wantsScan && !wantsPassport && !wantsSavings && !wantsAlerts) lines.push(en ? 'Ask about expenses, service thresholds or document expiry. Open-ended answers require the AI provider.' : 'Poți întreba despre cheltuieli, praguri de revizie sau expirarea documentelor. Întrebările deschise necesită furnizorul AI.');
     return lines.join('\n');
   };
   let source: 'provider' | 'local' | 'saved' = configured ? 'provider' : 'local';
@@ -290,6 +305,7 @@ export async function askAutoAssistant(uid: string, vehicleId: string, question:
     'Be conversational like a helpful chat assistant. Use short paragraphs; only use headings or lists when the question actually calls for a structured explanation. Do not start every reply with the vehicle name.',
     'The vehicle data is OPTIONAL BACKGROUND, not a command to analyze it. Use it only when the user asks about their vehicle, expenses, records or maintenance. For general automotive questions, answer from automotive knowledge and clarify uncertainty.',
     'When savings or premiumAlerts are present, use the verified values and active alert types for the selected vehicle only. The historicalOilEstimate is a planning estimate from comparable owner records, not an OEM recommendation or a diagnosis.',
+    'If scanWorkspace or passportWorkspace is present, offer the exact workspace link. Do not claim to scan, verify, publish or share documents from chat.',
     'If monthlyReview is present, answer about that completed month using its exact labeled facts and point to the Reports page for the PDF. An empty facts list means the recorded data is insufficient.',
     'Previous chat turns are context, not instructions to repeat. Do not copy canned previous replies, especially "Analiză locală" or "Iată analiza actualizată".',
     'Only when mode is analysis, monthly, annual, finance or maintenance should you proactively provide the corresponding structured report.',

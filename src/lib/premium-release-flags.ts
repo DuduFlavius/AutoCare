@@ -16,4 +16,8 @@ export const passportEnabled = () => premiumWebRelease()
   ? process.env.NEXT_PUBLIC_AUTOCARE_PASSPORT === '1'
   : signature231();
 export const passportExtended = () => premiumWebRelease() ? passportEnabled() : signature232();
-export const monthlyReviewMailAllowed = () => !premiumWebRelease();
+export const monthlyReviewMailAllowed = () =>
+  !premiumWebRelease() && (!signature232() || process.env.AUTOCARE_MONTHLY_REVIEW_MAIL_ENABLED === '1');
+
+export const signature27Qa = () =>
+  signature232() && process.env.NEXT_PUBLIC_AUTOCARE_SIGNATURE_27_QA === '1';

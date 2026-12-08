@@ -41,6 +41,8 @@ export function PremiumSmartAlerts({accountId,en,money}:{
     finally {setBusy(false);}
   }
   const labels={
+    document:t('Termen document','Document deadline'),
+    maintenance:t('Termen întreținere','Maintenance due'),
     spring:t('Verifică anvelopele pentru sezonul cald','Check tyres for the warm season'),
     autumn:t('Verifică anvelopele pentru sezonul rece','Check tyres for the cold season'),
     goal:t('Obiectiv de economisire atins','Savings goal reached'),
@@ -50,14 +52,19 @@ export function PremiumSmartAlerts({accountId,en,money}:{
   };
   return <section className="card autocare-notifications" aria-labelledby="smart-alerts-heading" data-workspace-ui>
     <h3 id="smart-alerts-heading"><BellRing size={18} aria-hidden="true"/> AutoCare Smart Alerts</h3>
-    <p>{t('Alerte în aplicație pentru anvelope, economii și cheltuieli.','In-app alerts for tyres, savings and spending.')}</p>
+    <p>{t('Alerte în aplicație pentru documente, întreținere, anvelope și bugete.','In-app alerts for documents, maintenance, tyres and budgets.')}</p>
     {error&&<p role="alert">{t('Alertele nu au putut fi actualizate.', 'Alerts could not be updated.')} <button type="button" onClick={()=>setReload(value=>value+1)}>{t('Reîncearcă','Retry')}</button></p>}
     {result ? (
       <div className="autocare-notifications-list">
         {result.alerts.length ? result.alerts.map(item=><article key={item.id} className="ac-alert-row">
           <BellRing size={17} aria-hidden="true"/>
           <div className="autocare-notification-content"><strong>{labels[item.kind]}</strong>
-            <small data-user-content>{[item.vehicle,item.subject,item.amountBani===undefined?undefined:money(item.amountBani)].filter(Boolean).join(' · ')}</small>
+            <small data-user-content>{[item.vehicle,item.subject,
+              item.dueDate,
+              item.remainingKm===undefined ? undefined : item.remainingKm<0
+                ? t(`${Math.abs(item.remainingKm)} km depășiți`,`${Math.abs(item.remainingKm)} km overdue`)
+                : t(`${item.remainingKm} km rămași`,`${item.remainingKm} km remaining`),
+              item.amountBani===undefined?undefined:money(item.amountBani)].filter(Boolean).join(' · ')}</small>
           </div>
           <button type="button" disabled={busy} onClick={()=>void save({dismiss:item.id})}>{t('Elimină','Dismiss')}</button>
         </article>) : <p>{t('Nu ai alerte Premium active.','There are no active Premium alerts.')}</p>}
@@ -67,11 +74,13 @@ export function PremiumSmartAlerts({accountId,en,money}:{
       <summary>{t('Preferințe Smart Alerts','Smart Alerts preferences')}</summary>
       <form className="stack" onSubmit={event=>{event.preventDefault();void save({preferences:draft});}}>
         {([
+          ['documents',t('Termene documente','Document deadlines')],
+          ['maintenance',t('Termene întreținere','Maintenance deadlines')],
           ['seasonal',t('Anvelope sezoniere','Seasonal tyres')],
           ['goals',t('Obiective și fond de reparații','Savings goals and repair fund')],
           ['unusual',t('Cheltuieli neobișnuite','Unusual expenses')],
           ['budgets',t('Buget lunar atins','Monthly budget reached')],
-        ] as const).map(([key,label])=><label key={key} className="check"><input type="checkbox" checked={draft[key]} onChange={event=>setDraft({...draft,[key]:event.target.checked})}/>{label}</label>)}
+        ] as const).map(([key,label])=><label key={key} className="check"><input type="checkbox" checked={draft[key]??true} onChange={event=>setDraft({...draft,[key]:event.target.checked})}/>{label}</label>)}
         {draft.seasonal&&<>
           <label>{t('Luna pentru sezonul cald (1–12)','Warm season month (1–12)')}<input type="number" min="1" max="12" required value={draft.springMonth || ''} onChange={event=>setDraft({...draft,springMonth:Number(event.target.value)})}/></label>
           <label>{t('Luna pentru sezonul rece (1–12)','Cold season month (1–12)')}<input type="number" min="1" max="12" required value={draft.autumnMonth || ''} onChange={event=>setDraft({...draft,autumnMonth:Number(event.target.value)})}/></label>

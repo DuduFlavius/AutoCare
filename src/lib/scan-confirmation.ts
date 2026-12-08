@@ -97,7 +97,7 @@ export async function confirmAutoDocument(uid: string, input: unknown, original:
     }
     await tx.insert(schema.records).values({...record,id,userId:uid,parts:appendVat(record.parts),amountBani:record.amountKnown ? record.amountBani : 0,
       ...(kind === 'fuel' ? {kind:'expense',category:'Combustibil',odometer:odometer??null,
-        parts:appendVat(writeFuelFill('',{liters:liters!,full:false}))} : kind === 'service' ? {kind:'service',category:'Service'} : kind === 'odometer' ? {odometer:odometer!,date:record.date||today} : {}),
+        parts:appendVat(writeFuelFill('',{liters:liters!,full:false}))} : kind === 'service' ? {kind:'service',category:'Service',odometer:odometer??null} : kind === 'odometer' ? {odometer:odometer!,date:record.date||today} : {}),
     });
     await tx.insert(schema.files).values({id:crypto.randomUUID(),userId:uid,recordId:id,name,mime,data,size:original.bytes.length});
     if (fields.length) await tx.insert(schema.settings).values({key:scanProvenanceKey(uid,id),value:fields});

@@ -4,11 +4,14 @@ import {db} from './db';
 import * as schema from './schema';
 import {financeBudgetKey, financeOverview, financeSignals, type FinanceEntry} from './finance-overview';
 import {savingsKey, savingsSchema, type VehicleSavings} from './finance-savings';
-import {isPlannedService} from './planned-service';
+import {calendarRecordDate, isPlannedService} from './planned-service';
+
+import {parseServiceDetails} from './service-details';
 
 const month = z.number().int().min(1).max(12);
 export const smartAlertPreferencesSchema = z.object({
   seasonal:z.boolean(), goals:z.boolean(), unusual:z.boolean(), budgets:z.boolean(),
+  documents:z.boolean().optional(), maintenance:z.boolean().optional(),
   springMonth:month, autumnMonth:month,
 }).strict().refine(value=>value.springMonth!==value.autumnMonth);
 type Preferences = z.infer<typeof smartAlertPreferencesSchema>;
@@ -16,11 +19,11 @@ const defaults:Preferences = {seasonal:true,goals:true,unusual:true,budgets:true
 const savedSchema = z.object({preferences:smartAlertPreferencesSchema,dismissed:z.array(z.string().max(180)).max(150)});
 type Saved = z.infer<typeof savedSchema>;
 export const premiumSmartAlertKey = (uid:string)=>'premium-smart-alerts:'+uid;
-type AlertRecord = FinanceEntry & { title:string };
-type Vehicle = {id:string; brand:string; model:string; archived:boolean};
+type AlertRecord = FinanceEntry & {title:string; expiresAt?:string|null; nextKm?:number|null};
+type Vehicle = {id:string; brand:string; model:string; archived:boolean; odometer?:number};
 export type SmartAlert = {
-  id:string; kind:'spring'|'autumn'|'goal'|'repair'|'unusual'|'budget';
-  vehicleId:string; vehicle:string; date:string; amountBani?:number; subject?:string;
+  id:string; kind:'spring'|'autumn'|'goal'|'repair'|'unusual'|'budget'|'document'|'maintenance';
+  vehicleId:string; vehicle:string; date:string; amountBani?:number; subject?:string; remainingKm?:number; dueDate?:string;
 };
 
 export function calculatePremiumSmartAlerts(
@@ -29,6 +32,9 @@ export function calculatePremiumSmartAlerts(
 ):SmartAlert[] {
   const out:SmartAlert[]=[];
   const excluded=new Set(saved.dismissed);
+  const horizon = new Date(today+'T12:00:00Z');
+  horizon.setUTCDate(horizon.getUTCDate()+30);
+  const through = horizon.toISOString().slice(0,10);
   const localMonth=today.slice(0,7);
   const season = Number(today.slice(5,7))===saved.preferences.springMonth ? 'spring'
     : Number(today.slice(5,7))===saved.preferences.autumnMonth ? 'autumn' : null;
@@ -44,6 +50,20 @@ export function calculatePremiumSmartAlerts(
     const add=(id:string,data:Omit<SmartAlert,'id'|'vehicle'|'vehicleId'>)=>{
       if (!excluded.has(id)) out.push({id,vehicleId:car.id,vehicle,...data});
     };
+    for (const row of unique.values()) {
+      if (row.cancelled || row.vehicleId !== car.id) continue;
+      const isDocument = row.kind === 'document' && saved.preferences.documents !== false;
+      const isMaintenance = row.kind === 'service' && saved.preferences.maintenance !== false
+        && !parseServiceDetails(row.parts ?? '').completedBy;
+      if (!isDocument && !isMaintenance) continue;
+      const date = calendarRecordDate(row,today);
+      const remainingKm = isMaintenance && row.nextKm != null && car.odometer != null
+        ? row.nextKm-car.odometer : undefined;
+      if ((!date || date > through) && (remainingKm === undefined || remainingKm > 500)) continue;
+      add('deadline:'+row.id+':'+(row.revision??0),{
+        kind:isDocument?'document':'maintenance',date:date??today,dueDate:date??undefined,subject:row.title,remainingKm,
+      });
+    }
     if (season && saved.preferences.seasonal && !rows.some(row=>row.kind==='service' &&
         row.date?.startsWith(localMonth) && !isPlannedService(row,today) &&
         /\b(?:schimb|montaj|replacement|swap)\b/i.test(row.title) &&
@@ -78,7 +98,7 @@ async function currentAlerts(uid:string,today:string,storage:Pick<ReturnType<typ
   const budgetKey=financeBudgetKey(uid);
   const keys=[stateKey,budgetKey,...cars.map(car=>savingsKey(uid,car.id))];
   const [records,settings]=await Promise.all([
-    storage.select().from(schema.records).where(and(eq(schema.records.userId,uid),eq(schema.records.cancelled,false))),
+    storage.select().from(schema.records).where(eq(schema.records.userId,uid)),
     storage.select().from(schema.settings).where(inArray(schema.settings.key,keys)),
   ]);
   const values=new Map(settings.map(row=>[row.key,row.value]));

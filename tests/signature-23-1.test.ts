@@ -1,3 +1,4 @@
+import {tireMaintenanceHistory} from '../src/lib/driver-assistant-qa';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -289,7 +290,7 @@ test('Signature 26 confirms fuel and odometer against the selected vehicle and k
     pdf.addPage().drawText(kind);
     const form=new FormData();
     form.set('file',new Blob([Buffer.from(await pdf.save())],{type:'application/pdf'}),kind+'.pdf');
-    form.set('record',JSON.stringify({vehicleId,kind:'document',category,title:category,date,amountKnown:kind==='fuel',amountBani:kind==='fuel'?18500:0}));
+    form.set('record',JSON.stringify({vehicleId,kind:'document',category,title:category,date,amountKnown:kind==='fuel'||kind==='service',amountBani:kind==='fuel'?18500:kind==='service'?23000:0}));
     form.set('kind',kind);
     for(const [key,value] of Object.entries(fields)) form.set(key,value);
     return api('owner','auto-assistant/scan/confirm','POST',form);
@@ -306,6 +307,14 @@ test('Signature 26 confirms fuel and odometer against the selected vehicle and k
   assert.match(expense.parts??'',/24\.5/);
   assert.match(expense.parts??'',/AutoCareScannedVat:2954/);
   assert.equal((await db().select().from(schema.files).where(eq(schema.files.recordId,id))).length,1);
+  const invoice = await send('Factură service','service',{odometer:'16500'});
+  assert.equal(invoice.status,201);
+  const serviceId = (await invoice.json()).id;
+  const [service] = await db().select().from(schema.records).where(eq(schema.records.id,serviceId));
+  assert.equal(service.odometer,16500);
+  assert.equal(service.amountBani,23000);
+  assert.equal((await db().select().from(schema.files).where(eq(schema.files.recordId,serviceId))).length,1);
+  assert.equal((await db().select().from(schema.vehicles).where(eq(schema.vehicles.id,vehicleId)))[0].odometer,17000);
   assert.equal((await send('Evidență kilometraj','odometer',{odometer:'16000'})).status,400);
   assert.equal((await send('Evidență kilometraj','odometer',{odometer:'17200'})).status,201);
   const [reading]=await db().select().from(schema.mileageReadings).where(eq(schema.mileageReadings.vehicleId,vehicleId));
@@ -493,4 +502,45 @@ test('Monthly Review excludes archived documents and maintenance deadlines', asy
   const report = await monthlyVehicleReport(owner.id, month, 'en', now);
   assert.equal(report?.facts?.find(row => row.label === 'Documents expiring in 30 days')?.value, '1');
   assert.equal(report?.facts?.some(row => row.label === 'Upcoming maintenance'), false);
+});
+
+test('Smart Alerts replace old deadlines and respect preferences and cancellation',()=>{
+  const car={id:'a',brand:'Dacia',model:'Logan',archived:false,odometer:10500};
+  const prefs={seasonal:false,goals:false,unusual:false,budgets:false,springMonth:4,autumnMonth:10};
+  const document={id:'doc',vehicleId:'a',category:'ITP',kind:'document',date:null,expiresAt:'2026-12-10',
+    title:'ITP',cancelled:false,amountBani:0,odometer:null,revision:1};
+  const service={...document,id:'service',category:'Revizie',kind:'service',expiresAt:null,nextKm:10700,revision:1};
+  const calculate=(rows:Parameters<typeof calculatePremiumSmartAlerts>[1],preferences:Parameters<typeof calculatePremiumSmartAlerts>[3]['preferences']=prefs,dismissed:string[]=[]) =>
+    calculatePremiumSmartAlerts([car],rows,'2026-12-08',{preferences,dismissed},new Map(),{});
+  assert.deepEqual(calculate([document,document,service]).map(alert=>alert.kind).sort(),['document','maintenance']);
+  assert.equal(calculate([service])[0].remainingKm,200);
+  assert.equal(calculate([document,{...document,revision:2,expiresAt:'2027-03-10'}]).length,0);
+  assert.equal(calculate([document,{...document,revision:2,cancelled:true}]).length,0);
+  assert.equal(calculate([document,service],{...prefs,documents:false,maintenance:false}).length,0);
+  assert.equal(calculate([document],prefs,['deadline:doc:1']).length,0);
+});
+
+test('vehicle-specific Monthly Review excludes the other vehicles even for the same owner',async()=>{
+  const owner=accounts.get('owner')!;
+  const vehicleId=crypto.randomUUID();
+  await db().insert(schema.vehicles).values({id:vehicleId,userId:owner.id,brand:'QA',model:'Secondary',
+    plate:'QA-263',year:2024,fuel:'Benzină',odometer:20000});
+  const now=new Date('2019-06-08T12:00:00Z');
+  for (const [id,amountBani] of [[owner.vehicleId,4123],[vehicleId,91777]] as const) {
+    await db().insert(schema.records).values({id:crypto.randomUUID(),userId:owner.id,vehicleId:id,kind:'expense',
+      category:'Service',title:'QA 26.3',date:'2019-05-02',amountKnown:true,amountBani});
+  }
+  const lookup=(id:string)=>monthlyVehicleReport(owner.id,'2019-05','en',now,{currency:'RON',rate:null,vehicleId:id});
+  const expense=(report:Awaited<ReturnType<typeof lookup>>)=>report?.facts?.find(row=>row.label==='Recorded expenses')?.value;
+  assert.match(expense(await lookup(owner.vehicleId))??'',/41\.23/);
+  assert.match(expense(await lookup(vehicleId))??'',/917\.77/);
+  assert.equal(await lookup(accounts.get('other')!.vehicleId),null);
+});
+
+test('Tire Manager includes only completed work for the selected vehicle',()=>{
+  const row={id:'a',vehicleId:'car',kind:'service',category:'Anvelope',title:'Montaj anvelope',
+    date:'2026-12-01',cancelled:false,odometer:21000,amountBani:0};
+  const items=[row,{...row,id:'foreign',vehicleId:'other'},{...row,id:'scheduled',date:'2026-12-22'},
+    {...row,id:'deleted',cancelled:true},{...row,id:'other-service',category:'Frâne'}];
+  assert.deepEqual(tireMaintenanceHistory(items,'car','2026-12-08'),[row]);
 });

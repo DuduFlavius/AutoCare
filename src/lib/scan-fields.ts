@@ -69,5 +69,5 @@ export function scanFieldsFromText(text: string): ScanFields {
     amountRon,
     ...(vatRon !== null && amountRon !== null && vatRon<=amountRon ? {vatRon}: {}),
     ...(fuel && liters !== null && liters > 0 && liters <= 2500 ? {liters} : {}),
-    ...((fuel || category === 'Evidență kilometraj') && odometer !== null && odometer <= 9_999_999 ? {odometer} : {})};
+    ...((fuel || service || category === 'Evidență kilometraj') && odometer !== null && odometer <= 9_999_999 ? {odometer} : {})};
 }
