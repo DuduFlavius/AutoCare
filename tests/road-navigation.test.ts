@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { navigationProgress, routeCameraPath, routeDisplayFix, type DrivingRoute, type RoadStep } from '../src/lib/road-navigation';
+import { maneuverVoiceStage, navigationProgress, routeCameraPath, routeDisplayFix, type DrivingRoute, type RoadStep } from '../src/lib/road-navigation';
 import { findRoadDestinations } from '../src/lib/road-geocoding';
 import { parseAutoPoints } from '../src/lib/auto-points';
 
@@ -89,4 +89,14 @@ test('camera follows an actual 90-degree corner without cutting it, drawing extr
   assert.equal(routeCameraPath(from, to, a, { ...b, route }), null);
   assert.equal(routeCameraPath(from, to, a, { ...b, index: 3 }), null);
   assert.equal(routeCameraPath({ ...from, latitude: 45.0001 }, to, a, b), null);
+});
+
+test('maneuver voice timings adapt to speed and reject unreliable road matches', () => {
+  assert.equal(maneuverVoiceStage(240, 8, 24), 'advance');
+  assert.equal(maneuverVoiceStage(240, 8, 4), null);
+  assert.equal(maneuverVoiceStage(75, 8, 24), 'immediate');
+  assert.equal(maneuverVoiceStage(75, 8, 4), 'advance');
+  assert.equal(maneuverVoiceStage(30, 8, null), 'immediate');
+  assert.equal(maneuverVoiceStage(30, 46, 12), null);
+  assert.equal(maneuverVoiceStage(Number.NaN, 8, 12), null);
 });

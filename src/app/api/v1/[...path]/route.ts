@@ -1,5 +1,7 @@
+import {encryptedVaultSchema, vaultKey} from '@/lib/signature27-vault';
+import * as family from '@/lib/signature27-family';
 import {scanFileLimit} from '@/lib/scan-fields';
-import { signature231, signature232, moneyEnabled, moneyExtended } from '@/lib/premium-release-flags';
+import { signature231, signature232, moneyEnabled, moneyExtended, signature27Qa } from '@/lib/premium-release-flags';
 import {premiumSmartAlerts, smartAlertPreferencesSchema, updatePremiumSmartAlerts} from '@/lib/premium-smart-alerts';
 import {supportAppDestination} from '@/lib/app-links';
 import {automationSettings,saveAutomationSettings} from '@/lib/mail-lifecycle';
@@ -189,6 +191,52 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       const background = method === 'GET' || ['read', 'typing', 'presence'].includes(path.at(-1) ?? '');
       await rate(uid, background ? 'support-background' : 'support-write', background ? 160 : 40);
     } else await rate(uid);
+    if (route === 'signature27/vault') {
+      if (process.env.VERCEL_ENV !== 'preview' || !signature27Qa())
+        return json({error: 'NOT_FOUND'}, 404);
+      const key = vaultKey(uid);
+      if (method === 'GET') {
+        const [row] = await db().select({value: s.settings.value}).from(s.settings).where(eq(s.settings.key, key));
+        return json(row?.value ?? null);
+      }
+      if (method === 'PUT') {
+        if (!await svc.premium(uid)) return json({error: 'PREMIUM_REQUIRED'}, 403);
+        await rate(uid, 'signature27-vault', 5);
+        const value = encryptedVaultSchema.parse(JSON.parse(Buffer.from(await bounded(req, 2700000)).toString('utf8')));
+        await db().insert(s.settings).values({key, value})
+          .onConflictDoUpdate({target: s.settings.key, set: {value}});
+        return json({ok: true});
+      }
+      if (method === 'DELETE') {
+        await db().delete(s.settings).where(eq(s.settings.key, key));
+        return json({ok: true});
+      }
+      return json({error: 'NOT_FOUND'}, 404);
+    }
+    if (path[0] === 'signature27' && path[1] === 'family') {
+      if (process.env.VERCEL_ENV !== 'preview' || !signature27Qa())
+        return json({error: 'NOT_FOUND'}, 404);
+      if (path.length === 2 && method === 'GET') return json(await family.listFamilyGrants(uid));
+      if (path.length === 2 && method === 'POST') {
+        if (!await svc.premium(uid)) return json({error: 'PREMIUM_REQUIRED'}, 403);
+        await rate(uid, 'family-invite', 5);
+        const input = z.object({vehicleId: uuid, email: z.string().trim().toLowerCase().email().max(254)}).strict()
+          .parse(await body(req));
+        await family.inviteFamilyMember(uid, input.vehicleId, input.email);
+        return json({ok: true}, 201);
+      }
+      if (path.length === 3 && /^[0-9a-f]{64}$/.test(path[2])) {
+        if (method === 'POST') {
+          await family.acceptFamilyInvitation(uid, path[2]);
+          return json({ok: true});
+        }
+        if (method === 'DELETE') {
+          await family.removeFamilyGrant(uid, path[2]);
+          return json({ok: true});
+        }
+      }
+      return json({error: 'NOT_FOUND'}, 404);
+    }
     if(path[0]==='feedback'){
       const params=new URL(req.url).searchParams;
       const publish=(result:{noticeIds:string[]})=>{if(result.noticeIds.length)after(()=>feedback.deliverFeedbackNotices(result.noticeIds).catch(()=>console.error(JSON.stringify({event:'feedback_notification_failed'}))));};

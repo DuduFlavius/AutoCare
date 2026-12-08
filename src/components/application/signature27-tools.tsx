@@ -1,0 +1,218 @@
+'use client';
+
+import {useEffect, useState, type FormEvent, type ReactNode} from 'react';
+import {CircleHelp, Route, Users} from 'lucide-react';
+import type {dashboard} from '@/lib/service';
+import type {Coordinate, DrivingRoute} from '@/lib/road-navigation';
+import type {parseRoadDestinations} from '@/lib/road-provider-data';
+import {homeDocument} from '@/lib/application-home';
+import {localDate} from '@/lib/config';
+import {isPlannedService} from '@/lib/planned-service';
+
+export type SignatureData = Awaited<ReturnType<typeof dashboard>>;
+export type Translate = (ro: string, en: string) => string;
+
+export function ToolPanel({id, title, icon, children}: {id: string; title: string; icon: ReactNode; children: ReactNode}) {
+  return <section className="card stack ac-driver-tool" aria-labelledby={id} data-workspace-ui>
+    <h3 id={id}>{icon}{title}</h3>
+    {children}
+  </section>;
+}
+
+export function CarSelect({cars, value, change, t}: {
+  cars: SignatureData['vehicles']; value: string; change: (id: string) => void; t: Translate;
+}) {
+  return <label>{t('Vehicul', 'Vehicle')}<select value={value} onChange={event => change(event.target.value)} required>
+    <option value="">{t('Alege vehiculul', 'Select a vehicle')}</option>
+    {cars.filter(car => !car.archived).map(car => <option key={car.id} value={car.id}>{car.brand} {car.model}</option>)}
+  </select></label>;
+}
+
+export async function signatureRequest<T>(accountId: string, path: string, {method = 'GET', body, signal}: {
+  method?: string; body?: unknown; signal?: AbortSignal;
+} = {}): Promise<T> {
+  const response = await fetch('/api/v1/' + path, {
+    method, signal, cache: 'no-store',
+    headers: {'x-autocare-account': accountId, ...(body ? {'Content-Type': 'application/json'} : {})},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json();
+}
+
+type Grant = {id: string; role: 'owner' | 'guest'; state: 'pending' | 'active'; brand: string | null; model: string | null; guestEmail: string | null};
+export function FamilyTool({data, accountId, t}: {data: SignatureData; accountId: string; t: Translate}) {
+  const [grants, setGrants] = useState<Grant[]>([]);
+  const [vehicle, setVehicle] = useState('');
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [status, setStatus] = useState('');
+  const endpoint = 'signature27/family';
+
+  useEffect(() => {
+    const controller = new AbortController();
+    signatureRequest<Grant[]>(accountId, endpoint, {signal: controller.signal}).then(rows => {
+      if (!controller.signal.aborted) setGrants(rows);
+    }).catch(() => {
+      if (!controller.signal.aborted) setStatus('unavailable');
+    });
+    return () => controller.abort();
+  }, [accountId, refresh]);
+
+  async function mutate(method: string, id?: string) {
+    setBusy(true);
+    setStatus('');
+    try {
+      await signatureRequest(accountId, endpoint + (id ? '/' + id : ''), {
+        method, body: id ? undefined : {vehicleId: vehicle, email},
+      });
+      if (!id) setEmail('');
+      setRefresh(value => value + 1);
+      setStatus('saved');
+    } catch {setStatus('error');}
+    finally {setBusy(false);}
+  }
+
+  return <ToolPanel id="signature27-family" icon={<Users size={20}/>} title="AutoCare Family">
+    <p>{t('Invită un cont verificat din AutoCare. Membrul vede aici marca și modelul, după acceptare. Documentele și fișierele rămân private.',
+      'Invite a verified AutoCare account. Members can see the make and model here after accepting. Documents and files remain private.')}</p>
+    {data.premium && <form className="ac-driver-form" onSubmit={event => {event.preventDefault(); void mutate('POST');}}>
+      <CarSelect cars={data.vehicles} value={vehicle} change={setVehicle} t={t}/>
+      <label>{t('Emailul membrului', 'Member email')}<input type="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)}/></label>
+      <button className="button primary" disabled={busy}>{t('Creează invitația', 'Create invitation')}</button>
+    </form>}
+    <ul className="ac-driver-list">{grants.map(grant => <li key={grant.id}>
+      <span>{grant.role === 'guest' && grant.state === 'pending' ? t('Invitație pentru un vehicul', 'Vehicle invitation') : grant.brand + ' ' + grant.model}
+        {grant.guestEmail && <> · {grant.guestEmail}</>}
+        {grant.state === 'pending' && <> · {t('În așteptare', 'Pending')}</>}</span>
+      <div className="row">
+        {grant.role === 'guest' && grant.state === 'pending' && <button type="button" disabled={busy} onClick={() => mutate('POST', grant.id)}>{t('Acceptă', 'Accept')}</button>}
+        <button type="button" disabled={busy} onClick={() => mutate('DELETE', grant.id)}>{grant.role === 'owner' ? t('Revocă', 'Revoke') : t('Elimină', 'Remove')}</button>
+      </div>
+    </li>)}</ul>
+    <button className="button" type="button" disabled={busy} onClick={() => {setStatus(''); setRefresh(value => value + 1);}}>{t('Reîncarcă invitațiile', 'Refresh invitations')}</button>
+    {status && <p role="status">{status === 'saved' ? t('Modificare salvată.', 'Change saved.') :
+      status === 'error' ? t('Acțiunea nu a reușit. Verifică vehiculul și contul destinatar.', 'The action failed. Check the vehicle and recipient account.') :
+      t('Lista invitațiilor este indisponibilă.', 'Invitations are unavailable.')}</p>}
+  </ToolPanel>;
+}
+
+export function MechanicTool({data, t, navigate}: {data: SignatureData; t: Translate; navigate: (tab: string) => void}) {
+  const [vehicle, setVehicle] = useState('');
+  const [area, setArea] = useState('service');
+  const car = data.vehicles.find(row => row.id === vehicle && !row.archived);
+  const today = localDate(new Date(), data.profile?.timezone ?? 'Europe/Bucharest');
+  const history = data.records.filter(row => car && row.vehicleId === car.id && !row.cancelled &&
+    row.kind === 'service' && row.date && row.date <= today && !isPlannedService(row, today))
+    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')).slice(0, 5);
+  const notes = {
+    service: t('Notează când apare problema, cât durează și dacă a început după o lucrare. Compară cu istoricul de mai jos.', 'Note when the problem occurs, how long it lasts, and whether it followed recent work. Compare with the history below.'),
+    noise: t('Notează dacă zgomotul apare la rece, la virare sau odată cu viteza. O înregistrare făcută în siguranță poate ajuta service-ul.', 'Note whether the noise occurs on a cold start, when turning, or with speed. A recording made safely can help the workshop.'),
+    warning: t('Identifică simbolul exact în manualul vehiculului înainte să decizi dacă poți continua deplasarea.', 'Identify the exact symbol in the owner’s manual before deciding whether you can continue driving.'),
+  };
+  return <ToolPanel id="signature27-mechanic" icon={<CircleHelp size={20}/>} title="Mechanic AI">
+    <p>{t('Verificare locală a simptomului și a istoricului salvat.', 'Local symptom checklist and saved maintenance history.')}</p>
+    <div className="ac-driver-form">
+      <CarSelect cars={data.vehicles} value={vehicle} change={setVehicle} t={t}/>
+      <label>{t('Simptom', 'Symptom')}<select value={area} onChange={event => setArea(event.target.value)}>
+        <option value="service">{t('Comportament neobișnuit', 'Unusual behaviour')}</option>
+        <option value="noise">{t('Zgomot sau vibrații', 'Noise or vibration')}</option>
+        <option value="warning">{t('Martor de bord', 'Dashboard warning')}</option>
+      </select></label>
+    </div>
+    {car && <><p>{notes[area as keyof typeof notes]}</p>
+      {history.length ? <ul className="ac-driver-list">{history.map(row => <li key={row.id}><strong>{row.title}</strong><time dateTime={row.date ?? undefined}>{row.date}</time></li>)}</ul> :
+        <p>{t('Vehiculul nu are lucrări înregistrate.', 'No maintenance has been recorded for this vehicle.')}</p>}
+      <button className="button" type="button" onClick={() => navigate('Întreținere')}>{t('Deschide întreținerea', 'Open maintenance')}</button>
+    </>}
+  </ToolPanel>;
+}
+
+type Destination = ReturnType<typeof parseRoadDestinations>[number];
+export function TravelTool({data, accountId, t, money}: {data: SignatureData; accountId: string; t: Translate; money: (bani: number) => string}) {
+  const [vehicle, setVehicle] = useState('');
+  const [query, setQuery] = useState('');
+  const [start, setStart] = useState<(Coordinate & {accuracy: number}) | null>(null);
+  const [results, setResults] = useState<Destination[]>([]);
+  const [route, setRoute] = useState<{destination: Destination; geometry: DrivingRoute} | null>(null);
+  const [consumption, setConsumption] = useState('');
+  const [fuelPrice, setFuelPrice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+  const today = localDate(new Date(), data.profile?.timezone ?? 'Europe/Bucharest');
+  const docs = ['RCA', 'ITP', 'Rovinietă'];
+
+  function locate() {
+    setStatus('');
+    if (!navigator.geolocation) {setStatus('location'); return;}
+    setBusy(true);
+    navigator.geolocation.getCurrentPosition(({coords}) => {
+      setBusy(false);
+      if (coords.accuracy > 500) {setStatus('location'); return;}
+      setRoute(null);
+      setResults([]);
+      setStart({latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy});
+    }, () => {setBusy(false); setStatus('location');}, {timeout: 12000, enableHighAccuracy: true});
+  }
+
+  async function search(event: FormEvent) {
+    event.preventDefault();
+    if (!start) return;
+    setBusy(true);
+    setStatus('');
+    setRoute(null);
+    setResults([]);
+    try {
+      const destinations = await signatureRequest<Destination[]>(accountId, 'smartdrive/destinations', {method: 'POST', body: {...start, query: query.trim()}});
+      setResults(destinations);
+      if (!destinations.length) setStatus('empty');
+    } catch {setStatus('provider');}
+    finally {setBusy(false);}
+  }
+
+  async function plan(destination: Destination) {
+    if (!start) return;
+    setBusy(true);
+    setStatus('');
+    setRoute(null);
+    try {
+      const [geometry] = await signatureRequest<DrivingRoute[]>(accountId, 'smartdrive/directions', {method: 'POST',
+        body: {start, end: destination, accuracy: start.accuracy}});
+      if (geometry) setRoute({destination, geometry});
+      else setStatus('empty');
+    } catch {setStatus('provider');}
+    finally {setBusy(false);}
+  }
+
+  return <ToolPanel id="signature27-travel" icon={<Route size={20}/>} title="AutoCare Travel">
+    <div className="ac-driver-form">
+      <CarSelect cars={data.vehicles} value={vehicle} change={setVehicle} t={t}/>
+      <button className="button" type="button" onClick={locate} disabled={busy}>{start ? t('Actualizează plecarea', 'Update starting point') : t('Pleacă din locația mea', 'Start from my location')}</button>
+    </div>
+    {vehicle && <ul className="ac-driver-list" aria-label={t('Documentele vehiculului', 'Vehicle documents')}>{docs.map(category => {
+      const doc = homeDocument(data.records, vehicle, category, today);
+      return <li key={category}><span>{category === 'Rovinietă' ? t('Rovinietă', 'Romanian vignette') : category}</span>
+        <span>{doc?.expiresAt ?? t('Fără expirare înregistrată', 'No expiry date recorded')}</span></li>;
+    })}</ul>}
+    <form className="ac-driver-form" onSubmit={search}>
+      <label>{t('Destinație', 'Destination')}<input required minLength={3} maxLength={160} value={query} onChange={event => {setQuery(event.target.value); setResults([]); setRoute(null);}} disabled={busy}/></label>
+      <button className="button primary" disabled={!start || busy}>{t('Caută destinația', 'Search destinations')}</button>
+    </form>
+    {results.length > 0 && <ul className="ac-driver-list">{results.map(destination => <li key={destination.name + destination.latitude + destination.longitude}>
+      <button className="button" type="button" disabled={busy} onClick={() => plan(destination)}>{destination.name} {destination.details}</button>
+    </li>)}</ul>}
+    {route && <>
+      <strong>{route.destination.name} · {(route.geometry.distance / 1000).toLocaleString(t('ro-RO','en-GB'), {maximumFractionDigits: 1})} km · {Math.ceil(route.geometry.duration / 60)} min</strong>
+      <div className="ac-driver-form">
+        <label>{t('Consum mediu (l/100 km)', 'Average consumption (l/100 km)')}<input type="number" step=".1" min="0.1" max="100" value={consumption} onChange={event => setConsumption(event.target.value)}/></label>
+        <label>{t('Preț pe litru (RON)', 'Price per litre (RON)')}<input type="number" step=".01" min=".01" max="1000" value={fuelPrice} onChange={event => setFuelPrice(event.target.value)}/></label>
+      </div>
+      {+consumption > 0 && +consumption <= 100 && +fuelPrice > 0 && +fuelPrice <= 1000 &&
+        <p>{t('Combustibil estimat', 'Estimated fuel cost')} · {money(Math.round(route.geometry.distance / 1000 * +consumption * +fuelPrice))}</p>}
+    </>}
+    {status && <p role="status">{status === 'empty' ? t('Nu s-au găsit rezultate.', 'No results found.') :
+      status === 'location' ? t('Poziția nu este disponibilă sau suficient de precisă.', 'A sufficiently accurate location is unavailable.') :
+      t('Furnizorul de hărți este indisponibil.', 'The routing provider is unavailable.')}</p>}
+  </ToolPanel>;
+}

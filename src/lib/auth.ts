@@ -1,3 +1,4 @@
+import {vaultKey} from './signature27-vault';
 import { aiFlagsKey, aiTitlesKey } from './ai-conversations';
 import {accountPreferencesKey} from './account-preferences';
 import {registrationLanguage} from './mail-language';
@@ -123,6 +124,11 @@ function makeAuth() {
           await sendMail(user.email,content.subject,content.text,createHash('sha256').update(url).digest('hex'),content,{userId:user.id,template:'administrative'});
         },
         afterDelete: async (user,request) => {
+          if (process.env.VERCEL_ENV === 'preview') {
+            const {clearFamilyGrants} = await import('./signature27-family');
+            await clearFamilyGrants(user.id);
+            await db().delete(schema.settings).where(eq(schema.settings.key, vaultKey(user.id)));
+          }
           await db().delete(schema.settings).where(like(schema.settings.key,'security-email-change:'+user.id+':%'));
           await db().delete(schema.settings).where(like(schema.settings.key,'scan-provenance:'+user.id+':%'));
           await db().delete(schema.settings).where(like(schema.settings.key,'finance-savings:'+user.id+':%'));

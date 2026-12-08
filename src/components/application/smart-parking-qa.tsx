@@ -84,6 +84,10 @@ export function SmartParkingQa({accountId,language}:{accountId:string; language:
         {pending ? t('Se caută locația…','Finding location…') : spot ? t('Actualizează locul','Update saved spot') : t('Marchează locul','Mark parking spot')}
       </button>
       {spot && <>
+        <a className="button" rel="noopener noreferrer" target="_blank"
+          href={'https://www.openstreetmap.org/?mlat=' + spot.latitude.toFixed(5) + '&mlon=' + spot.longitude.toFixed(5) + '#map=18/' + spot.latitude.toFixed(5) + '/' + spot.longitude.toFixed(5)}>
+          {t('Vezi locul pe hartă','View spot on map')}
+        </a>
         <button type="button" className="button" onClick={async () => {
           try {await navigator.clipboard.writeText(coordinates);setStatus('copied');}
           catch {setStatus('copy');}

@@ -7,7 +7,7 @@ import { MapPin,Volume2,VolumeX,ChevronDown,X,SlidersHorizontal,ArrowLeft,Locate
 import { useEffect, useLayoutEffect, useMemo, useRef, useState,type ReactNode } from 'react';
 import { autoPointCategories, defaultAutoPointsArea, type AutoPoint, type MapArea } from '@/lib/auto-points';
 import { browserGPSFix, latestGPSFix, segmentMeters, type GPSFix } from '@/lib/gps-tracking';
-import { guidanceFix, initialGuidanceObservation, navigationProgress, observeGuidance, rerouteDue, routeDisplayFix, type Coordinate, type DrivingRoute, type RouteCameraMatch } from '@/lib/road-navigation';
+import { guidanceFix, initialGuidanceObservation, maneuverVoiceStage, navigationProgress, observeGuidance, rerouteDue, routeDisplayFix, type Coordinate, type DrivingRoute, type RouteCameraMatch } from '@/lib/road-navigation';
 import {parseSavedDestinations,rememberDestination,destinationIdentity,type SavedDestination} from '@/lib/drive-destinations';
 import {useRoadSpeed} from './use-road-speed';
 import {gpsSignal,gpsTelemetry} from '@/lib/gps-status';
@@ -75,7 +75,6 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
   const [mapClock,setMapClock]=useState(()=>Date.now());
   const ownsClock=session?.now===undefined;
   const now=session?.now??mapClock;
-  const spoken=useRef('');
   useEffect(()=>{if(!visible||!ownsClock)return;setMapClock(Date.now());const timer=setInterval(()=>setMapClock(Date.now()),2000);return()=>clearInterval(timer);},[visible,ownsClock]);
   const [background, setBackground] = useState<'idle' | 'active' | 'upgrade' | 'blocked'>('idle');
   const wantsNavigation = useRef(false);
@@ -170,7 +169,6 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
       const value=await driveRouting.directions(start,end,Math.round(start.accuracy),controller.signal);
       if (controller.signal.aborted) return;
       setRoutes(value);
-      spoken.current = '';
       setAlternative(0);
       setStepIndex(0);
       observations.current = initialGuidanceObservation;
@@ -198,7 +196,6 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
     setArrived(false);
     guidanceAnchor.current = null;
     setOffRoute(false);
-    spoken.current='';
     setStepIndex(0);
     setNavigating(false);
     setDestination(null);
@@ -366,14 +363,26 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
     window.speechSynthesis.speak(utterance);
   };
   const voiceText=progress?.next?[turnText(progress.next.maneuver,english),progress.next.name].filter(Boolean).join(' · '):'';
-  useEffect(()=>{
-    if(androidApk||preview||audioMode!=='full'||!navigating||!progress||progress.untilTurn>300||progress.gap>45||!voiceText||!('speechSynthesis' in window))return;
-    const key=progress.index+':'+voiceText;if(spoken.current===key)return;
-    spoken.current=key;speak(voiceText);
-
-  },[androidApk,preview,audioMode,navigating,progress?.index,progress?.untilTurn,progress?.gap,voiceText,english]);
+  const voiceStage = progress ? maneuverVoiceStage(progress.untilTurn, progress.gap, precisePosition?.speed ?? null) : null;
+  const lastWebPrompt = useRef<{route: DrivingRoute; step: number; stage: string; language: string} | null>(null);
   useEffect(() => {
-    if ((audioMode === 'off' || !navigating) && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (androidApk || preview || audioMode !== 'full' || !navigating || !route || !voiceStage || !voiceText) return;
+    if (!('speechSynthesis' in window) || !progress) return;
+    const language = english ? 'en-GB' : 'ro-RO';
+    const previous = lastWebPrompt.current;
+    if (previous?.route === route && previous.step === progress.index && previous.language === language &&
+        (previous.stage === voiceStage || previous.stage === 'immediate')) return;
+    lastWebPrompt.current = {route, step: progress.index, stage: voiceStage, language};
+    const distance = Math.ceil(progress.untilTurn / 10) * 10;
+    speak(voiceStage === 'advance'
+      ? (english ? 'In ' + distance + ' metres, ' : 'Peste ' + distance + ' de metri, ') + voiceText
+      : voiceText);
+  }, [androidApk, preview, audioMode, navigating, route, progress, voiceStage, voiceText, english]);
+  useEffect(() => {
+    if (audioMode !== 'full' || !navigating) {
+      lastWebPrompt.current = null;
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
   }, [audioMode, navigating]);
   useEffect(() => {
     if (!navigating || preview) return;
@@ -458,7 +467,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
           title={audioMode === 'off' ? t('Silențios', 'Muted') : audioMode === 'alerts' ? t('Doar alerte', 'Alerts only') : t('Ghidare vocală', 'Voice guidance')}
           onClick={() => {
             const next = audioMode === 'off' ? 'full' : audioMode === 'full' ? 'alerts' : 'off';
-            currentAudio.current = next; setAudioMode(next); setVoiceError(''); spoken.current = '';
+            currentAudio.current = next; setAudioMode(next); setVoiceError('');
             if (!preview) try { localStorage.setItem(audioKey, next); } catch { /* Keep this session's selection. */ }
           }}>
           {audioMode === 'off' ? <VolumeX size={22}/> : <Volume2 size={22}/>}

@@ -1,11 +1,15 @@
 'use client';
 
+import {BatteryMonitorQa} from './application/battery-monitor-qa';
+
 import { signature232, signature27Qa } from '@/lib/premium-release-flags';
 import {useBillingCurrency} from './use-billing-currency';
 import PublicPlanPrice from './public-plan-price';
 import PremiumSales from './premium-sales';
 import { PremiumIntelligenceHub } from './application/premium-intelligence-hub';
 import { SmartParkingQa } from './application/smart-parking-qa';
+import {FamilyTool, MechanicTool, TravelTool} from './application/signature27-tools';
+import {IncidentTools} from './application/signature27-incident';
 import { TireManagerQa } from './application/tire-manager-qa';
 import PremiumCareTools from './premium-care-tools';
 import PremiumDownloads from './premium-downloads';
@@ -272,6 +276,7 @@ export default function Membership({
   }>;
 }) {
   const locale = useApplicationLocale();
+  const t = (ro: string, en: string) => language === 'en' ? en : ro;
   const accessUntil=Math.max(new Date(data.premiumAccess.paidUntil||0).getTime(),...data.premiumAccess.manual.map(g=>g.expiresAt?new Date(g.expiresAt).getTime():0));
   return (
     <div className="membership-workspace studio-membership">
@@ -343,10 +348,17 @@ export default function Membership({
       <PremiumWorkspace data={data} language={language} navigate={navigate} onRecord={onRecord} />
       {data.premium && <PremiumCareTools money={money} data={data} language={language} preview={preview} onRecord={onRecord}/> }
       {data.premium && <div id="premium-reports" style={{scrollMarginTop:90}}><PremiumDownloads data={data} language={language} currency={currency} preview={preview} navigate={navigate} /></div>}
-      {data.premium && !preview && signature27Qa() && <>
-        <TireManagerQa data={data} language={language}/>
-        {data.profile?.userId && <SmartParkingQa key={data.profile.userId} accountId={data.profile.userId} language={language}/>}
-      </>}
+      {!preview && signature27Qa() && data.profile?.userId && <div className="ac-driver-grid" key={data.profile.userId}>
+        <FamilyTool data={data} accountId={data.profile.userId} t={t}/>
+        {data.premium && <>
+          <MechanicTool data={data} t={t} navigate={navigate}/>
+          <TravelTool data={data} accountId={data.profile.userId} t={t} money={money}/>
+          <SmartParkingQa accountId={data.profile.userId} language={language ?? 'ro'}/>
+          <TireManagerQa data={data} onRecord={onRecord} language={language ?? 'ro'}/>
+          <BatteryMonitorQa data={data} onRecord={onRecord} t={t}/>
+          <IncidentTools data={data} accountId={data.profile.userId} t={t}/>
+        </>}
+      </div>}
       <section className="card" id="premium-plans" data-workspace-ui><h3>{language==='en'?'Subscription and renewal':'Abonament și prelungire'}</h3><p>{language==='en'?'Manage your paid period, plans and invoices on the dedicated subscription page.':'Gestionează perioada achitată, planurile și facturile pe pagina separată de abonament.'}</p><button type="button" onClick={()=>navigate('Abonament')}>{language==='en'?'Open subscription':'Deschide abonamentul'}</button></section>
     </div>
   );

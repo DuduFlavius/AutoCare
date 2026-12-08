@@ -151,6 +151,15 @@ export function rerouteDue(observation: typeof initialGuidanceObservation, now: 
     observation.timestamp - observation.offRouteSince >= 3500 && now - previousAttempt >= 30000;
 }
 
+export function maneuverVoiceStage(distance: number, gap: number, speed: number | null) {
+  if (!Number.isFinite(distance) || distance < 0 || !Number.isFinite(gap) || gap > 45 || gap < 0)
+    return null;
+  const metresPerSecond = Number.isFinite(speed) ? Math.max(0, speed ?? 0) : 0;
+  const immediate = Math.max(35, Math.min(115, metresPerSecond * 4));
+  const advance = Math.max(110, Math.min(300, metresPerSecond * 14));
+  return distance <= immediate ? 'immediate' : distance <= advance ? 'advance' : null;
+}
+
 /** Adjust the presentation only. Deviation detection and trip recording use the raw fix. */
 export function routeDisplayFix<T extends Coordinate & { accuracy: number; speed?: number | null; heading?: number | null }>(
   fix: T, match: ReturnType<typeof navigationProgress>, currentStep: number,

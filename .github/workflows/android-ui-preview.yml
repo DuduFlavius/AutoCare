@@ -45,6 +45,31 @@ jobs:
           JS
           cd mobile
           npx cap sync android
+      - name: Configure Firebase for the Signature QA package
+        if: github.ref_name == 'feature/signature-26-qa-followup'
+        env:
+          AUTOCARE_FIREBASE_QA_CONFIG: ${{ secrets.AUTOCARE_FIREBASE_QA_CONFIG_BASE64 }}
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const value = process.env.AUTOCARE_FIREBASE_QA_CONFIG;
+          if (!value) {
+            console.log('Firebase QA configuration is absent. Building without FCM delivery.');
+            process.exit(0);
+          }
+          const config = JSON.parse(Buffer.from(value, 'base64').toString('utf8'));
+          const clients = config.client ?? [];
+          const packageNames = clients.map(client => client.client_info?.android_client_info?.package_name);
+          if (!packageNames.includes('ro.autocare.garage.signature263.qa') ||
+              packageNames.includes('ro.autocare.garage')) {
+            throw new Error('Firebase configuration must be exclusive to the QA package.');
+          }
+          const production = JSON.parse(fs.readFileSync('mobile/firebase/google-services.production.json', 'utf8'));
+          if (!config.project_info?.project_id || config.project_info.project_id === production.project_info.project_id) {
+            throw new Error('Firebase QA must use a separate project.');
+          }
+          fs.writeFileSync('mobile/android/app/google-services.json', JSON.stringify(config), {mode: 0o600});
+          JS
       - name: Build preview APK and run Android checks
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
