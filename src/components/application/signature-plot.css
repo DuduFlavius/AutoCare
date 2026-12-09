@@ -115,3 +115,28 @@ html body .rg-signature-plot .rg-signature-chart-slider {
 @media (prefers-reduced-motion: reduce) {
   .rg-signature-ring .rg-chart-slice {transition:none}
 }
+.rg-signature-plot {
+  --plot-ink:color-mix(in srgb,var(--color-primary-ink,#136675) 78%,var(--color-text));
+  --plot-grid:color-mix(in srgb,var(--color-border) 84%,transparent);
+  gap:9px;
+}
+.rg-signature-plot[data-accent=cost] {--plot-ink:color-mix(in srgb,#187f99 73%,var(--color-text))}
+.rg-signature-plot[data-accent=distance] {--plot-ink:color-mix(in srgb,#4b79bd 74%,var(--color-text))}
+.rg-signature-plot[data-accent=fuel] {--plot-ink:color-mix(in srgb,#856abd 74%,var(--color-text))}
+.rg-signature-chart-gridline {stroke:var(--plot-grid)}
+.rg-signature-plot .rg-signature-chart-readout {padding:8px 11px;background:var(--color-surface-muted);border:1px solid var(--color-border);border-radius:11px}
+.rg-signature-chart-drawing .rg-chart-tooltip {top:7px;max-inline-size:min(158px,100%);background:#0b2839;border:1px solid #477686}
+.rg-chart-tooltip small {color:#b4d7e4;font-size:.67rem}
+.rg-chart-controls {display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto;gap:4px;align-items:center}
+.rg-chart-controls button {display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;min-width:44px}
+.rg-chart-controls .rg-chart-values-trigger {font-size:.76rem;padding-inline:5px}
+.rg-chart-values:not([hidden]) {display:block;max-height:17rem;overflow:auto;overscroll-behavior:contain;border:1px solid var(--color-border);border-radius:10px}
+.rg-chart-values table {width:100%;border-collapse:collapse;font-size:.8rem;font-variant-numeric:tabular-nums}
+.rg-chart-values caption {padding:7px;text-align:start;font-weight:650}
+.rg-chart-values th,.rg-chart-values td {text-align:start;padding:5px 8px;border-block-start:1px solid var(--color-border);overflow-wrap:anywhere}
+.rg-signature-plot[data-compact=true] .rg-signature-chart-drawing {height:clamp(125px,18vw,200px)}
+.rg-signature-plot[data-compact=true] .rg-chart-controls {grid-template-columns:44px minmax(0,1fr) 44px}
+@media (prefers-reduced-motion:no-preference) {
+ .rg-signature-chart-drawing svg {animation:rg-chart-arrive .25s ease-out}
+ @keyframes rg-chart-arrive {from{opacity:.55}to{opacity:1}}
+}

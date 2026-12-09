@@ -3,6 +3,8 @@ import {useEffect,useState} from 'react';
 import {CalendarDays,ChartNoAxesCombined} from 'lucide-react';
 import type {TemplateInput} from '@/lib/email-templates';
 import styles from './premium-experiences.module.css';
+import {formatDisplayMoney} from '@/lib/exchange-rate';
+import {SignaturePlot} from './signature-plot';
 
 type Report = {month:string;report:TemplateInput};
 export default function MonthlyReviewSummary({url,en,preview,eager=false}:{url:string;en:boolean;preview:boolean;eager?:boolean}) {
@@ -37,7 +39,14 @@ export default function MonthlyReviewSummary({url,en,preview,eager=false}:{url:s
   return <div className={styles.monthly}>
     <header className={styles.hero}><CalendarDays size={23}/><div><h3>{monthLabel}</h3>{report.preheader&&<p>{report.preheader}</p>}</div></header>
     <dl className={styles.metrics}>{report.facts?.map(fact=><div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>
-    {trend.length>0&&<figure className={styles.trend}>
+    {report.trendCurrency&&trend.length>0&&trend.every(item=>typeof item.amountBani==='number')?
+      <section className="ac-signature-panel">
+        <h4>{t('Comparația cheltuielilor înregistrate','Recorded spending comparison')}</h4>
+        <SignaturePlot title={t('Cheltuieli lunare','Monthly spending')} mode="bar" accent="cost" roundedAxis compact
+          points={trend.map(item=>({key:item.label,label:item.label,value:item.amountBani??null}))}
+          empty={t('Nu există cheltuieli comparabile.','No comparable expenses.')} selectLabel={t('Alege luna','Select month')}
+          format={formatDisplayMoney(en?'en-GB':'ro-RO',report.trendCurrency.currency,report.trendCurrency.rate)}/>
+      </section>:trend.length>0&&<figure className={styles.trend}>
       <figcaption>{t('Comparația cheltuielilor înregistrate','Recorded spending comparison')}</figcaption>
       {trend.map(item=><div key={item.label}>
         <label><span>{item.label}</span><strong>{item.value}</strong>

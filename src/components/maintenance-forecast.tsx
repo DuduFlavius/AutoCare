@@ -11,7 +11,7 @@ import {isPlannedService} from '@/lib/planned-service';
 import {localDate} from '@/lib/config';
 import {historicalOilForecast} from '@/lib/predict-history';
 import { maintenanceTargets } from '@/lib/maintenance-schedule';
-import { useApplicationLanguage } from './application-locale';
+import { useApplicationLanguage,useApplicationLocale } from './application-locale';
 import type { dashboard } from '@/lib/service';
 type Data = Awaited<ReturnType<typeof dashboard>>;
 export default function MaintenanceForecast({
@@ -21,14 +21,17 @@ export default function MaintenanceForecast({
   onUpdateMileage,
   onUpgrade,
   vehicleId,
+  dashboard=false,
 }: {
   data: Data;
   records: Data['records'];
   preview: boolean;
   vehicleId?: string;
+  dashboard?:boolean;
   onUpdateMileage?: () => void;
   onUpgrade?: () => void;
 }) {
+  const locale=useApplicationLocale();
   const en = useApplicationLanguage() === 'en',
     [selected, setSelected] = useState('');
   const cars = data.vehicles.filter((v) => !v.archived);
@@ -66,14 +69,21 @@ export default function MaintenanceForecast({
   const fromHistory=predictive ? historicalOilForecast(carRecords,car.id,today) : null;
   return (
     <section className="card ac-all-maintenance-forecast" data-workspace-ui>
-      <header>
+      {dashboard?<section className="ac-signature-panel" aria-label={en?'Maintenance overview':'Rezumat întreținere'}>
+        <h3 data-user-content>{car.brand} {car.model}</h3>
+        <dl className="ac-signature-kpis">
+          <div><dt>{en?'Recorded mileage':'Kilometraj înregistrat'}</dt><dd>{car.odometer.toLocaleString(locale)} km</dd></div>
+          <div><dt>{en?'Saved thresholds':'Praguri salvate'}</dt><dd>{services.filter(service=>service.nextKm!==null||service.expiresAt).length}</dd></div>
+          <div><dt>{en?'Forecasts from history':'Estimări din istoric'}</dt><dd>{fromHistory?1:0}</dd></div>
+        </dl>
+      </section>:<header>
         <h3>{en ? 'Maintenance · days & mileage' : 'Întreținere · zile și kilometri'}</h3>
         <p className="micro">
           {en
             ? 'For every saved service threshold, using confirmed mileage.'
             : 'Pentru fiecare prag salvat, pe baza kilometrajului confirmat.'}
         </p>
-      </header>
+      </header>}
       {cars.length > 1 && !vehicleId && (
         <label>
           {en ? 'Vehicle' : 'Mașină'}
@@ -94,6 +104,7 @@ export default function MaintenanceForecast({
           preview={preview}
           timezone={data.profile.timezone}
           onUpdateMileage={onUpdateMileage}
+          dashboard={dashboard}
         />
       ) : (
         <p className="micro">

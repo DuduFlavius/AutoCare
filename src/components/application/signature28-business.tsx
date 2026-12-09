@@ -1,7 +1,9 @@
 'use client';
 
 import {useEffect, useState, type FormEvent} from 'react';
-import {Building2} from 'lucide-react';
+import {Building2,CarFront,Download,Pencil,Plus,Users} from 'lucide-react';
+import {SignatureActions,SignatureDialog} from '../signature-form';
+import {SignaturePlot} from './signature-plot';
 import type {fleetReport,FleetInput} from '@/lib/signature28-business';
 import {signatureRequest, ToolPanel, type SignatureData, type Translate} from './signature27-tools';
 
@@ -12,6 +14,8 @@ const path = 'signature28/business';
 
 export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;accountId:string;t:Translate;money:(bani:number)=>string}) {
   const [list,setList] = useState<Fleet[]>([]);
+  const [editor,setEditor]=useState(false);
+  const [loading,setLoading]=useState(true);
   const [selected,setSelected] = useState('');
   const [draft,setDraft] = useState<FleetInput>(blank);
   const [report,setReport] = useState<Awaited<ReturnType<typeof fleetReport>>|null>(null);
@@ -23,8 +27,12 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
   useEffect(()=>{
     const controller = new AbortController();
     signatureRequest<Fleet[]>(accountId,path,{signal:controller.signal}).then(rows=>{
-      if (!controller.signal.aborted) setList(rows);
-    }).catch(()=>{if (!controller.signal.aborted) setStatus('unavailable');});
+      if (!controller.signal.aborted) {
+        setList(rows);
+        setSelected(current=>current&&rows.some(row=>row.id===current)?current:rows[0]?.id??'');
+      }
+    }).catch(()=>{if (!controller.signal.aborted) setStatus('unavailable');})
+      .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
     return ()=>controller.abort();
   },[accountId,version]);
 
@@ -57,6 +65,7 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
       setSelected(result.id);
       setVersion(value=>value+1);
       setStatus('saved');
+      setEditor(false);
     } catch {setStatus('unavailable');}
     finally {setBusy(false);}
   }
@@ -64,28 +73,52 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
     setDraft(value=>({...value,drivers:value.drivers.map((driver,at)=>index===at?apply(driver):driver)}));
   }
 
+  const costs=report?.cars.flatMap(car=>car.totalBani===null?[]:[{key:car.id,label:car.brand+' '+car.model,value:car.totalBani,detail:car.plate}])??[];
+  const documentCount=report?.cars.reduce((sum,car)=>sum+car.documents.length,0);
   return <ToolPanel id="signature28-business" title="AutoCare Business" icon={<Building2 size={20}/>}>
-    <label>{t('Organizație','Organisation')}<select value={selected} disabled={busy} onChange={event=>{
-      setReport(null);setDraft(blank());setStatus('');setSelected(event.target.value);
-    }}>
-      <option value="">{data.premium?t('Flotă nouă','New fleet'):t('Selectează flota','Select a fleet')}</option>
-      {list.map(row=><option key={row.id} value={row.id}>{row.name} · {row.role==='owner'?t('Administrator','Owner'):t('Șofer','Driver')}</option>)}
-    </select></label>
-    {!!selected && <button type="button" disabled={busy} onClick={()=>{setStatus('');setVersion(value=>value+1);}}>{t('Actualizează flota','Refresh fleet')}</button>}
-    {report && <>
-      <h4>{report.name} · {report.role==='owner'?t('Administrator','Owner'):t('Șofer','Driver')}</h4>
-      {report.role==='owner' && <>
-        <strong>{t('Total cheltuieli flotă','Total fleet expenses')} · {money(report.cars.reduce((sum,car)=>sum+(car.totalBani??0),0))}</strong>
-        <a className="button" href={'/api/v1/'+path+'/'+report.id+'/csv'}>{t('Descarcă raportul CSV','Download CSV report')}</a>
-      </>}
-      <ul className="ac-driver-list">{report.cars.map(car=><li key={car.id}>
-        <div><strong>{car.brand} {car.model}</strong> · {car.plate}
-          <ul>{car.documents.map((doc,index)=><li key={doc.title+doc.expiresAt+index}>{doc.title} · <time dateTime={doc.expiresAt}>{doc.expiresAt}</time></li>)}</ul>
+    <div className="ac-signature-business-grid">
+      <section className="ac-signature-panel" aria-label={t('Organizații','Organisations')}>
+        <div className="ac-signature-panel-header"><h4>{t('Organizații','Organisations')}</h4>
+          {data.premium&&<button type="button" disabled={busy||loading} onClick={()=>{setSelected('');setReport(null);setDraft(blank());setStatus('');setEditor(true);}}><Plus size={16}/> {t('Flotă nouă','New fleet')}</button>}
         </div>
-        {car.totalBani!==null && <strong>{money(car.totalBani)}</strong>}
-      </li>)}</ul>
-    </>}
-    {data.premium && (!selected || report?.configuration) && <form className="stack" onSubmit={save}>
+        {list.map(row=><button type="button" key={row.id} aria-pressed={selected===row.id} disabled={busy} onClick={()=>{
+          if(selected===row.id)return;
+          setReport(null);setDraft(blank());setStatus('');setSelected(row.id);
+        }}><Building2 size={16}/> {row.name} · {row.role==='owner'?t('Administrator','Owner'):t('Șofer','Driver')}</button>)}
+        {!list.length&&<p role="status">{loading?t('Se încarcă flotele…','Loading fleets…'):t('Nu ai flote disponibile.','No fleets available.')}</p>}
+      </section>
+      {report?<section className="ac-signature-panel" aria-label={report.name}>
+        <header className="ac-signature-panel-header"><h4 data-user-content>{report.name}</h4>
+          <div className="ac-signature-actions">
+            {report.configuration&&data.premium&&<button type="button" onClick={()=>{setStatus('');setEditor(true);}}><Pencil size={15}/> {t('Configurează','Configure')}</button>}
+            {report.role==='owner'&&<a className="button" href={'/api/v1/'+path+'/'+report.id+'/csv'}><Download size={15}/> CSV</a>}
+          </div>
+        </header>
+        <dl className="ac-signature-kpis">
+          <div><dt><CarFront size={15}/> {t('Vehicule vizibile','Visible vehicles')}</dt><dd>{report.cars.length}</dd></div>
+          <div><dt>{t('Termene documente','Document deadlines')}</dt><dd>{documentCount}</dd></div>
+          {report.configuration&&<div><dt><Users size={15}/> {t('Șoferi','Drivers')}</dt><dd>{report.configuration.drivers.length}</dd></div>}
+          {report.role==='owner'&&<div><dt>{t('Cheltuieli flotă','Fleet costs')}</dt><dd>{money(costs.reduce((sum,car)=>sum+car.value,0))}</dd></div>}
+        </dl>
+        {report.role==='owner'&&costs.length>1&&<SignaturePlot title={t('Costuri pe vehicul','Costs by vehicle')} format={money} mode="bar"
+          accent="cost" points={costs} empty={t('Nu sunt costuri înregistrate.','No recorded costs.')} selectLabel={t('Alege vehiculul din grafic','Choose a vehicle in the chart')}/>}
+        <ul className="ac-driver-list">{report.cars.map(car=><li key={car.id}>
+          <div><strong>{car.brand} {car.model}</strong> · {car.plate}
+            {car.documents.length>0&&<details><summary>{t('Documente','Documents')} · {car.documents.length}</summary>
+              <ul>{car.documents.map((doc,index)=><li key={doc.title+doc.expiresAt+index}>{doc.title} · <time dateTime={doc.expiresAt}>{doc.expiresAt}</time></li>)}</ul>
+            </details>}
+          </div>{car.totalBani!==null&&<strong>{money(car.totalBani)}</strong>}
+        </li>)}</ul>
+      </section>:<section className="ac-signature-panel">
+        <h4>{selected?t('Rezumatul flotei','Fleet overview'):t('Flote și permisiuni','Fleets and permissions')}</h4>
+        <p role="status">{selected&&status!=='unavailable'?t('Se încarcă flota…','Loading fleet…'):t('Șoferii văd numai vehiculele atribuite și termenele documentelor.','Drivers see only assigned vehicles and document deadlines.')}</p>
+      </section>}
+    </div>
+    {status==='unavailable'&&<p role="alert">{t('Cererea nu a reușit.','The request failed.')} <button type="button" onClick={()=>{setStatus('');setLoading(true);setVersion(value=>value+1);}}>{t('Reîncearcă','Retry')}</button></p>}
+    {status==='saved'&&<p role="status">{t('Flota a fost salvată.','Fleet saved.')}</p>}
+    {editor&&data.premium&&(!selected||report?.configuration)&&<SignatureDialog title={selected?t('Configurează flota','Configure fleet'):t('Flotă nouă','New fleet')}
+      icon={Building2} busy={busy} onClose={()=>{if(!busy)setEditor(false);}}>
+      <form className="sf-form" onSubmit={save}><div className="sf-body"><div className="sf2-group"><div className="sf2-group-content">
       <label>{t('Numele flotei','Fleet name')}<input minLength={2} maxLength={100} required value={draft.name}
         onChange={event=>setDraft({...draft,name:event.target.value})}/></label>
       <fieldset><legend>{t('Vehicule în flotă','Fleet vehicles')}</legend>
@@ -104,16 +137,13 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
         <button type="button" onClick={()=>setDraft(value=>({...value,drivers:value.drivers.filter((_,at)=>at!==index)}))}>
           {t('Elimină accesul șoferului','Remove driver access')}</button>
       </fieldset>)}
-      <div className="row">
         <button type="button" disabled={!draft.vehicleIds.length||draft.drivers.length>=15}
           onClick={()=>setDraft(value=>({...value,drivers:[...value.drivers,{email:'',vehicleIds:[]}]}))}>
           {t('Adaugă șofer','Add driver')}</button>
-        <button className="button primary" disabled={busy||!draft.vehicleIds.length||draft.drivers.some(row=>!row.vehicleIds.length)}>
-          {selected?t('Salvează flota și permisiunile','Save fleet and permissions'):t('Creează flota','Create fleet')}</button>
-      </div>
-      <p>{t('Șoferii văd numai vehiculele atribuite și termenele documentelor.','Drivers see only assigned vehicles and document deadlines.')}</p>
-    </form>}
-    {status && <p role="status">{status==='saved'?t('Flota a fost salvată.','Fleet saved.'):
-      t('Cererea nu a reușit. Verifică permisiunile și reîncarcă flota.','Request failed. Check permissions and reload the fleet.')}</p>}
+        {status==='unavailable'&&<p role="alert">{t('Flota nu a fost salvată. Verifică datele și reîncearcă.','Could not save your fleet. Review the details and retry.')}</p>}
+      </div></div></div><SignatureActions busy={busy} disabled={!draft.vehicleIds.length||draft.drivers.some(row=>!row.vehicleIds.length)}
+        label={selected?t('Salvează flota','Save fleet'):t('Creează flota','Create fleet')} onCancel={()=>setEditor(false)}/>
+      </form>
+    </SignatureDialog>}
   </ToolPanel>;
 }

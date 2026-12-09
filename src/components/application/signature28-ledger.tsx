@@ -376,19 +376,48 @@ export function ObdConnect({ledger,t,ask,car}:{ledger:Ledger;t:Translate;ask:()=
 export function TyreMeasurements({ledger,t,history}:{ledger:Ledger;t:Translate;history:ReactNode}) {
   const positions = {'front-left':t('Față stânga','Front left'),'front-right':t('Față dreapta','Front right'),
     'rear-left':t('Spate stânga','Rear left'),'rear-right':t('Spate dreapta','Rear right')};
-  const rows = ledger.rows.filter(row=>row.kind==='tyre');
+  const rows = ledger.rows.filter(row=>row.kind==='tyre').sort((a,b)=>b.date.localeCompare(a.date)||b.recordedAt.localeCompare(a.recordedAt));
+  const [selected,setSelected]=useState<keyof typeof positions>('front-left');
+  const locale=t('ro-RO','en-GB');
+  const source=rows.filter(row=>row.position===selected).slice(0,12).reverse();
+  const depth=new Intl.NumberFormat(locale,{maximumFractionDigits:1});
+  const day=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeZone:'UTC'});
+  const displayDate=(value:string)=>day.format(new Date(value+'T12:00:00Z'));
   return <ToolPanel id="signature28-tyres" title="Tire Manager" icon={<CircleDot size={20}/>}>
-    {history}
-    <h4><ClipboardCheck size={16}/> {t('Uzură măsurată','Measured tread wear')}</h4>
-    <EntryForm ledger={ledger} t={t} onSave={form=>({kind:'tyre',date:field(form,'date'),depth:numeric(form,'depth'),
+    <div className="ac-signature-tyres-layout">
+      <section className="ac-signature-panel">
+        <h4><ClipboardCheck size={16}/> {t('Profil pe poziții','Tread by position')}</h4>
+        <div className="ac-signature-tyre-corners" role="group" aria-label={t('Alege poziția roții','Select wheel position')}>
+          {(Object.keys(positions) as (keyof typeof positions)[]).map(position=>{
+            const reading=rows.find(row=>row.position===position);
+            return <div key={position} data-measurement={reading?'recorded':'missing'}>
+              <button type="button" aria-pressed={selected===position} onClick={()=>setSelected(position)}><CircleDot size={17}/> {positions[position]}</button>
+              <b>{reading?depth.format(reading.depth)+' mm':'—'}</b>
+              <small>{reading?displayDate(reading.date):t('Fără măsurătoare','No measurement')}</small>
+            </div>;
+          })}
+        </div>
+      </section>
+      <section className="ac-signature-panel">
+        <h4>{positions[selected]}</h4>
+        <SignaturePlot key={selected} title={positions[selected]} mode="bar" accent="operations" compact
+          points={source.map(row=>({key:row.id,label:displayDate(row.date),value:row.depth,detail:row.mileage.toLocaleString(locale)+' km'}))}
+          format={value=>depth.format(value)+' mm'} selectLabel={t('Alege măsurătoarea','Select measurement')}
+          empty={t('Nu există măsurători la această roată.','No measurements for this wheel.')}/>
+      </section>
+    </div>
+    <EntryForm ledger={ledger} t={t} title={t('Înregistrează uzura','Record tread wear')} onSave={form=>({kind:'tyre',date:field(form,'date'),depth:numeric(form,'depth'),
       position:field(form,'position') as keyof typeof positions,mileage:numeric(form,'mileage')})}>
       <label>{t('Poziție','Position')}<FilterSelect name="position">{Object.entries(positions).map(([id,label])=><option key={id} value={id}>{label}</option>)}</FilterSelect></label>
       <label>{t('Adâncime profil (mm)','Tread depth (mm)')}<input name="depth" type="number" min="0" max="30" step=".1" required/></label>
       <label>{t('Kilometraj','Odometer')}<input name="mileage" type="number" min="0" max="3000000" required/></label>
     </EntryForm>
-    <ul className="ac-driver-list">{rows.map(row=><li key={row.id}>
-      <span>{row.date} · {positions[row.position]} · {row.depth} mm · {row.mileage} km</span>
-      <RemoveEntry id={row.id} ledger={ledger} t={t}/>
-    </li>)}</ul>
+    {rows.length>0&&<details className="ac-signature-panel"><summary>{t('Toate măsurătorile','All measurements')} · {rows.length}</summary>
+      <ul className="ac-driver-list">{rows.map(row=><li key={row.id}>
+        <span>{displayDate(row.date)} · {positions[row.position]} · {depth.format(row.depth)} mm · {row.mileage.toLocaleString(locale)} km</span>
+        <RemoveEntry id={row.id} ledger={ledger} t={t}/>
+      </li>)}</ul>
+    </details>}
+    {history}
   </ToolPanel>;
 }

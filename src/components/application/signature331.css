@@ -1,0 +1,121 @@
+.ac-signature-workspace-bar {
+  --signature-tone: #23657a;
+  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:7px;
+  min-inline-size:0;padding:7px 9px;border:1px solid var(--color-border);border-radius:14px;
+  background:color-mix(in srgb,var(--surface-card,var(--color-surface)) 94%,var(--signature-tone));
+  box-shadow:0 6px 20px #0617240a
+}
+.ac-signature-workspace-bar[data-tone=map] {--signature-tone:#127b8d}
+.ac-signature-workspace-bar[data-tone=finance] {--signature-tone:#456794}
+.ac-signature-workspace-bar[data-tone=diagnosis] {--signature-tone:#315587}
+.ac-signature-workspace-bar[data-tone=care] {--signature-tone:#2b7469}
+.ac-signature-workspace-bar[data-tone=safety] {--signature-tone:#865932}
+.ac-signature-directory-button {display:inline-flex;align-items:center;gap:7px;text-align:start}
+.ac-signature-current {display:flex;align-items:center;gap:6px;min-inline-size:0;max-inline-size:min(100%,21rem)}
+.ac-signature-module-icon {display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:10px;color:#edfbff;background:linear-gradient(140deg,#12354c,var(--signature-tone))}
+.ac-signature-current .ac-filter-select {min-inline-size:0;max-inline-size:100%}
+.ac-signature-workspace-bar button:focus-visible {outline:2px solid var(--color-primary);outline-offset:2px}
+.ac-signature-panel {display:grid;gap:12px;min-width:0;padding:clamp(10px,2vw,20px);border:1px solid var(--color-border);background:var(--surface-card);border-radius:16px}
+.ac-signature-panel h4,.ac-signature-panel p {margin:0}
+.ac-signature-panel-header {display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}
+.ac-signature-kpis {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px;margin:0}
+.ac-signature-kpis>div {display:grid;align-content:start;gap:5px;min-width:0;border:1px solid var(--color-border);padding:11px;border-radius:12px;background:var(--color-surface-muted)}
+.ac-signature-kpis dt {color:var(--color-muted);font-size:.77rem}
+.ac-signature-kpis dd {margin:0;font-variant-numeric:tabular-nums;font-weight:720;overflow-wrap:anywhere}
+.ac-signature-panel .ac-signature-actions {display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.ac-signature-drive-nav {background:linear-gradient(125deg,#0b2238,#133e50);border:1px solid #396379;border-radius:16px;padding:8px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+html body #workspace-main .ac-signature-drive-nav button {
+  display:flex;align-items:center;justify-content:center;gap:7px;text-align:center;min-height:44px;min-width:0;white-space:normal;
+  background:transparent;color:#e5f4fb;border:1px solid transparent
+}
+html body #workspace-main .ac-signature-drive-nav button[aria-pressed=true] {background:#216075;color:#fff;border-color:#72afbf}
+.ac-signature-drive-nav button svg {flex:none}
+.mileage-planner[data-signature-drive=true]:not([data-live-map=true]) .ac-signature-drive-nav {margin-bottom:10px}
+.ac-signature-tyres-layout {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start;gap:12px}
+.ac-signature-tyre-corners {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ac-signature-tyre-corners > div {border:1px solid var(--color-border);border-radius:12px;padding:10px;display:grid;gap:4px;min-width:0}
+.ac-signature-tyre-corners b {font-size:clamp(1rem,3vw,1.5rem);font-variant-numeric:tabular-nums}
+.ac-signature-tyre-corners small {color:var(--color-muted)}
+.ac-signature-tyre-corners svg {color:var(--color-primary)}
+.ac-signature-tyre-corners [data-measurement=missing] b {color:var(--color-muted)}
+.ac-signature-business-grid {display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:10px;align-items:start}
+.ac-signature-business-grid>section {min-width:0}
+.ac-signature-business-grid [role=status] {color:var(--color-muted)}
+@media(max-width:780px){
+  .ac-signature-tyres-layout,.ac-signature-business-grid {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:600px){
+  .ac-signature-workspace-bar {gap:4px;padding:5px}
+  .ac-signature-directory-button {font-size:.74rem;min-height:44px}
+  .ac-signature-current {flex:1 1 124px;justify-content:end}
+  .ac-signature-module-icon {display:none}
+  .ac-signature-drive-nav {padding:5px}
+  html body #workspace-main .ac-signature-drive-nav button {font-size:.73rem;gap:4px;padding-inline:3px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .ac-signature-workspace-bar {animation:ac-signature-arrive .18s ease-out both}
+  .ac-signature-drive-nav button,.ac-signature-tyre-corners>div {transition:background-color .16s ease,border-color .16s ease}
+  @keyframes ac-signature-arrive {from{opacity:.7;translate:0 3px}to{opacity:1;translate:0 0}}
+}
+.ac-discovery .ac-discovery-toolbar {grid-template-columns:minmax(0,1fr) max-content;align-items:end}
+.ac-discovery .ac-discovery-toolbar>button {white-space:normal;min-inline-size:0}
+.ac-discovery .ac-discovery-toolbar>p {grid-column:1/-1}
+.ac-signature-map-filters {min-width:0;padding:7px;border:1px solid var(--color-border);border-radius:11px;background:var(--color-surface-muted)}
+.ac-signature-map-filters summary {display:flex;cursor:pointer;align-items:center;justify-content:space-between;gap:6px;min-height:36px;font-weight:690}
+.ac-signature-map-filters summary span {font-weight:550;font-size:.73rem;color:var(--color-muted);text-align:end}
+.ac-signature-map-filters[open] .ac-finder-filters {margin-top:5px}
+.ac-signature-map-filters .ac-finder-filters>.ac-finder-inline>* {flex:1}
+.ac-standalone-premium:has(.ac-discovery) .ac-driver-tool {max-width:1380px}
+.ac-standalone-premium:has(.ac-discovery) .ac-driver-tool {padding:clamp(7px,1vw,14px)}
+.ac-standalone-premium:has(.ac-discovery) .ac-module-vehicle {max-width:20rem}
+.ac-signature-tyre-corners button {display:flex;gap:5px;align-items:center;white-space:normal;text-align:start}
+.ac-signature-tyre-corners button[aria-pressed=true],.ac-signature-actions button[aria-pressed=true],.ac-signature-business-grid button[aria-pressed=true] {
+  outline:2px solid var(--color-primary);outline-offset:-2px;background:var(--color-primary-soft)
+}
+@media(max-width:600px){
+  .ac-discovery .ac-discovery-toolbar {grid-template-columns:minmax(0,1fr)}
+  .ac-discovery .ac-discovery-toolbar>button {justify-self:start}
+}
+/* Keep map controls and panels below the software keyboard using dynamic viewport units. */
+html body #workspace-main .rg-smartdrive-map[data-native-fullscreen=false] .rg-navigation-canvas {isolation:isolate;border-radius:16px}
+html body #workspace-main .rg-smartdrive-map .sd-destination-toolbar {max-inline-size:min(calc(100% - 24px),34rem)}
+html body #workspace-main .sd-destination-settings {min-width:44px;min-height:44px}
+html body #workspace-main .ac-signature-drive-nav + div .ac-drive-live-content {min-inline-size:0}
+@media(max-width:600px){
+  html body #workspace-main .rg-smartdrive-map[data-typing=true] .rg-navigation-layout {scroll-margin-block-end:env(safe-area-inset-bottom)}
+}
+@media(prefers-color-scheme:dark) {
+  :root:has(.ac-standalone-premium,.mileage-planner[data-signature-drive=true]) {
+    color-scheme:dark;
+    --brand-ink:#e7f2fa;
+    --brand-muted:#a8becd;
+    --brand-pearl:#0c1a28;
+    --brand-ice:#182e41;
+    --graphite:#152738;
+    --steel:#304b5e;
+    --color-card:#142738;
+    --color-surface-muted:#1a3043;
+    --color-bg:#0c1a28;
+    --workspace-canvas:#0c1a28;
+    --surface-card:#142738;
+    --surface-raised:#20374a;
+    --color-border:#2b475a;
+    --color-border-strong:#547186;
+    --color-primary:#75c5d5;
+    --color-button:#17627a;
+    --color-primary-ink:#9cdaea;
+    --color-primary-soft:#234659;
+    --color-success-ink:#9ae2c1;
+    --color-success-soft:#183c38;
+    --color-warning-ink:#ffd087;
+    --color-warning-soft:#493b25;
+    --color-danger-ink:#ffb8bf;
+    --color-danger-soft:#482d3b;
+  }
+  html:has(.ac-standalone-premium,.mileage-planner[data-signature-drive=true]) body :is(.ac-premium-dialog,.ac-filter-select-menu,.ac-action-popover) {
+    background:var(--surface-raised);color:var(--color-text);border-color:var(--color-border);color-scheme:dark
+  }
+  html body #workspace-main .ac-standalone-premium .rg-signature-plot {--plot-ink:#83d9e8}
+  html body #workspace-main .ac-standalone-premium .ac-finder-search {background:var(--surface-raised);color:var(--color-text)}
+  html body #workspace-main .ac-standalone-premium .ac-discovery-result-icon {background:#25475a;color:#a6e4ee}
+}

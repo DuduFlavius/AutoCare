@@ -135,7 +135,7 @@ export async function monthlyVehicleReport(uid: string, month: string, language:
   const title = (period:string) => new Intl.DateTimeFormat(locale,{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(period+'-01T12:00:00Z'));
   const trend = current.length && previous.length ? [before,month].map((period,i)=>{
     const amount = total(i ? current : previous);
-    return {label:title(period),value:money(amount),width:amount*100/Math.max(1,total(current),total(previous))};
+    return {label:title(period),value:money(amount),amountBani:amount,width:amount*100/Math.max(1,total(current),total(previous))};
   }) : [];
   const recommendations:string[]=[];
   if (extended && monthlyBudget>0 && total(current)>monthlyBudget) {
@@ -151,7 +151,7 @@ export async function monthlyVehicleReport(uid: string, month: string, language:
   return {
     subject:t('AutoCare — Raport auto pentru ','AutoCare — Vehicle report for ')+title(month),
     message:[baseMessage,...recommendations].join('\n\n'),
-    ctaPath:'/cont?tab=Rapoarte', facts, trend,
+    ctaPath:'/cont?tab=Rapoarte', facts, trend, trendCurrency:{currency:options?.currency??'RON',rate},
     ...(options?.currency === 'EUR' && {preheader:currencyRateLabel(language,rate)}),
   };
 }

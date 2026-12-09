@@ -39,6 +39,7 @@ import './application/mobile-reference.css';
 import './application/workspace-frame.css';
 import './application/maintenance-timeline.css';
 import { premiumModuleEntries } from './application/premium-intelligence-hub';
+import {SignatureWorkspaceToolbar} from './application/signature-workspace-toolbar';
 import { PremiumModule } from './application/premium-module';
 import { DigitalPassport } from './application/digital-passport';
 import { MoneyWorkspace } from './application/money-workspace';
@@ -311,7 +312,7 @@ function MileagePlanner({ data, preview, onUpdated, onError, mileageOnly = false
     finally { setSaving(false); }
   }
   return (
-    <section className="mileage-planner" data-live-map={!mileageOnly&&driveView==='live'}>
+    <section className="mileage-planner" data-signature-drive={!mileageOnly} data-live-map={!mileageOnly&&driveView==='live'}>
       <div className="mileage-planner-heading">
         <div><span className="eyebrow">AUTOCARE · PLANIFICARE</span><h2>{mileageOnly ? 'Kilometrajul mașinilor' : 'SmartDrive GPS'}</h2>
           <p>{mileageOnly ? 'Calcule bazate pe kilometrajul introdus și termenele salvate în istoricul mașinii.' : 'Înregistrează traseul și sincronizează distanța cu întreținerea la salvare.'}</p></div>
@@ -320,18 +321,17 @@ function MileagePlanner({ data, preview, onUpdated, onError, mileageOnly = false
       {!cars.length && <div className="card"><p>Adaugă prima mașină în Garaj pentru a urmări întreținerea.</p></div>}
       {!mileageOnly && (
         <>
-          <details className="ac-smartdrive-view-menu"><summary>SmartDrive · {locale.startsWith('en')?'Menu':'Meniu'}</summary><div className="ac-smartdrive-views" role="group" aria-label="SmartDrive">
+          <nav className="ac-signature-drive-nav" aria-label="SmartDrive">
             <button type="button" aria-pressed={driveView === 'live'} onClick={() => setDriveView('live')}>
-              <Route size={17}/> {locale.startsWith('en') ? 'Live Drive Map' : 'Hartă în timp real'}
+              <Route size={17}/> {locale.startsWith('en') ? 'Drive map' : 'Hartă'}
             </button>
             <button type="button" aria-pressed={driveView === 'history'} onClick={() => setDriveView('history')}>
-              <History size={17}/> {locale.startsWith('en') ? 'Trip History' : 'Istoric trasee'}
+              <History size={17}/> {locale.startsWith('en') ? 'Trip history' : 'Istoric'}
             </button>
             <button type="button" aria-pressed={driveView === 'bluetooth'} onClick={() => setDriveView('bluetooth')}>
               <Bluetooth size={17}/> Bluetooth
             </button>
-          </div>
-          </details><div hidden={driveView !== 'live' && driveView !== 'bluetooth'}>
+          </nav><div hidden={driveView !== 'live' && driveView !== 'bluetooth'}>
             <SmartDriveTrip onExit={onExit} onView={setDriveView} key={data.profile.userId} ownerId={data.profile.userId} preview={preview} onSaved={onUpdated} vehicles={cars} bluetoothOnly={driveView === 'bluetooth'} bluetoothVisible={driveView === 'bluetooth' && driveVisible} liveVisible={driveView === 'live' && driveVisible}/>
           </div>
 
@@ -383,7 +383,7 @@ function MileagePlanner({ data, preview, onUpdated, onError, mileageOnly = false
   );
 }
 
-export default function Dashboard({ name: initialName, accountId, previewData, initialTab='Dashboard', initialVehicle, initialDrive, initialRecord, initialThread, smartDriveEnabled=true }: { smartDriveEnabled?:boolean; name: string; accountId?: string; previewData?: Data; initialTab?:string; initialDrive?: string; initialVehicle?: string; initialRecord?:string; initialThread?:string }) {
+export default function Dashboard({ name: initialName, accountId, previewData, initialTab='Dashboard', initialVehicle, initialDrive, initialRecord, initialThread, smartDriveEnabled=true, localDriveVisualQa=false }: { smartDriveEnabled?:boolean; localDriveVisualQa?:boolean; name: string; accountId?: string; previewData?: Data; initialTab?:string; initialDrive?: string; initialVehicle?: string; initialRecord?:string; initialThread?:string }) {
   const api = useCallback(
     (path: string, method = 'GET', payload?: unknown) => workspaceApi(path, method, payload, accountId),
     [accountId],
@@ -445,7 +445,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     setAndroidApk(native);
     if(native)setSettingsPanel('overview');
   },[]);
-  const webSmartDriveQa=signature27Qa()&&!previewData;
+  const webSmartDriveQa=(signature27Qa()||localDriveVisualQa)&&!previewData;
   const [smartDriveOpened,setSmartDriveOpened]=useState(normalizeWorkspaceTab(initialTab)==='Plan întreținere');
   useEffect(()=>{if(tab==='Plan întreținere')setSmartDriveOpened(true)},[tab]);
   const dashboardRequest = useRef(0);
@@ -1232,7 +1232,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
               />
             )}
             {standalonePremium && <div className="ac-standalone-premium" data-workspace-ui>
-              <button type="button" className="ac-back-to-premium" onClick={()=>navigate('Premium')}>{language==='en'?'← Premium directory':'← Directorul Premium'}</button>
+              <SignatureWorkspaceToolbar tab={tab} language={language} preview={!!previewData} premium={data.premium} navigate={navigate}/>
               {data.premium && premiumModuleEntries(language,!!previewData).some(entry=>entry.enabled&&entry.name===tab) ? <>
                 {tab==='Digital Passport'&&<DigitalPassport key={data.profile.userId+':'+(vehicleDetail||'primary')} data={data} today={nowDate}
                   currency={currency} preview={!!previewData} money={moneyDisplay} initialVehicleId={vehicleDetail}
@@ -1248,7 +1248,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                   <label>{language==='en'?'Vehicle':'Vehicul'}<FilterSelect value={filter||primaryVehicleId} onChange={event=>setFilter(event.target.value)}>
                     {activeCars.map(car=><option key={car.id} value={car.id}>{car.brand} {car.model}</option>)}
                   </FilterSelect></label>
-                  <MaintenanceForecast data={data} records={data.records} vehicleId={filter||primaryVehicleId} preview={!!previewData}
+                  <MaintenanceForecast dashboard data={data} records={data.records} vehicleId={filter||primaryVehicleId} preview={!!previewData}
                     onUpdateMileage={()=>navigate('Kilometraj')} onUpgrade={()=>navigate('Abonament')}/>
                 </div>}
                 {tab==='Smart Alerts'&&!previewData&&accountId&&<PremiumSmartAlerts overview key={accountId} accountId={accountId} en={language==='en'} money={moneyDisplay}/>}

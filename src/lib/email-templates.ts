@@ -166,7 +166,8 @@ export type TemplateInput = {
   design?: StudioDesign;
   previewTheme?: 'light'|'dark';
   facts?: Array<{ label:string; value:string }>;
-  trend?: Array<{ label:string; value:string; width:number }>;
+  trend?: Array<{ label:string; value:string; width:number; amountBani?:number }>;
+  trendCurrency?: {currency:'EUR'|'RON';rate:{date:string;ronPerEuro:string}|null};
   links?: Array<{ label:string; path:string }>;
   unsubscribeUrl?: string;
 };

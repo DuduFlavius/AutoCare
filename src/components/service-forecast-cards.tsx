@@ -1,5 +1,6 @@
 'use client';
 
+import {useState} from 'react';
 import { predictEnabled } from '@/lib/premium-release-flags';
 import { useApplicationLanguage, useApplicationLocale } from './application-locale';
 import DailyMileageInput from './daily-mileage-input';
@@ -24,6 +25,7 @@ export default function ServiceForecastCards({
   preview,
   timezone = 'Europe/Bucharest',
   onUpdateMileage,
+  dashboard=false,
 }: {
   vehicleId: string;
   currentKm: number;
@@ -31,10 +33,12 @@ export default function ServiceForecastCards({
   preview: boolean;
   timezone?: string;
   onUpdateMileage?: () => void;
+  dashboard?:boolean;
 }) {
   const language = useApplicationLanguage(),
     locale = useApplicationLocale(),
     en = language === 'en';
+  const [view,setView]=useState<'thresholds'|'calendar'>('thresholds');
   const usage = useMileageUsage(vehicleId, currentKm, preview);
   const { confirmed, loading, lastReadingAt, dailyKm, manualDailyKm } = usage;
   if (!services.length) return null;
@@ -82,7 +86,11 @@ export default function ServiceForecastCards({
         )}
       </div>
       <DailyMileageInput key={vehicleId} usage={usage} />
-      {predictive && <details className="forecast-service-card">
+      {dashboard&&predictive&&<div className="ac-signature-actions" role="group" aria-label={en?'Forecast view':'Vizualizare estimări'}>
+        <button type="button" aria-pressed={view==='thresholds'} onClick={()=>setView('thresholds')}>{en?'Thresholds':'Praguri'}</button>
+        <button type="button" aria-pressed={view==='calendar'} onClick={()=>setView('calendar')}>{en?'Calendar':'Calendar'}</button>
+      </div>}
+      {predictive&&(!dashboard||view==='calendar')&&<details open={dashboard?true:undefined} className="forecast-service-card">
         <summary>{en?'Predictive calendar':'Calendar predictiv'}</summary>
         {upcoming.length ? <ol>{upcoming.map(({service,date})=><li key={service.id}>
           <time dateTime={date}>{new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'))}</time>
@@ -93,7 +101,7 @@ export default function ServiceForecastCards({
         {datedBudget.length>0&&<small>{en?'Total of saved estimates for dated items: ':'Totalul estimărilor salvate pentru lucrările cu termen: '}
           {formatMoney.format(datedBudget.reduce((sum,item)=>sum+item.service.budgetBani!,0)/100)}</small>}
       </details>}
-      {forecasts.map(
+      {(!dashboard||view==='thresholds')&&forecasts.map(
         ({ service, estimate, status, raw }) => {
           if (!estimate) return <article className="forecast-service-card" key={service.id}>
             <strong data-user-content>{service.title}</strong>

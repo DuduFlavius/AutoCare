@@ -160,6 +160,26 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
     <div className="ac-finder ac-discovery" data-finder={mode}>
       <div className="ac-discovery-toolbar"><LocationPicker accountId={accountId} t={t} label={t('Zonă de căutare','Search area')} value={origin}
         disabled={locked} onChange={zone=>{setOrigin(zone);resetResults();}}/>
+          <button type="button" className="primary" disabled={!origin||locked} onClick={search}>
+            <Search size={16}/> {locked?t('Se caută…','Searching…'):t('Caută în zonă','Search area')}
+          </button>
+      {status==='provider'&&<p role="status">{t('Harta locațiilor este temporar indisponibilă.','Location data is temporarily unavailable.')}</p>}
+      {status==='done'&&priceUnavailable&&<p role="status">{t('Prețurile sunt temporar indisponibile. Poți consulta locațiile de pe hartă.','Prices are temporarily unavailable. You can still browse locations on the map.')}</p>}
+      {status==='done'&&!visible.length&&<p role="status">{t('Nu există rezultate confirmate pentru acest filtru și această zonă.','There are no confirmed results for this filter and area.')}</p>}
+      </div>
+      <div className="ac-discovery-layout">
+        <div className="ac-discovery-map ac-finder-map" id={'finder-map-'+mode} key={origin?origin.latitude+','+origin.longitude+':'+radius:'default-area'}>
+          <RoadMapView points={emptyTrack} active={false} english={locale==='en-GB'}
+            initialArea={origin?locationMapArea(origin,mapZoom[radius]):{...defaultAutoPointsArea,zoom:8}}
+            autoPoints={markers} plannedRoute={point?previewRoute?.geometry.coordinates:undefined}
+            routeStart={point&&previewRoute&&origin?[origin.longitude,origin.latitude]:undefined}
+            destination={point&&previewRoute?point:undefined}
+            onAutoPoint={id=>{setNameFilter('');setSavedOnly(false);selectPoint(id);}}/>
+        </div>
+        <section className="ac-discovery-sheet" data-expanded={expanded}>
+          <div className="ac-discovery-grip" aria-hidden="true"/>
+          <details className="ac-signature-map-filters">
+            <summary>{t('Filtre și sortare','Filters and sorting')} <span>{radius} km · {mode==='service'?serviceLabels[category]:fuelLabels[fuel]}</span></summary>
       <div className="ac-finder-filters">
         <fieldset className="ac-finder-radius"><legend>{t('Rază','Radius')}</legend>
           {finderRadii.map(value=><button type="button" key={value} disabled={locked} aria-pressed={radius===value}
@@ -178,26 +198,9 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
               <option value="distance">{t('Distanță','Distance')}</option><option value="price">{t('Preț recent','Recent price')}</option>
             </FilterSelect></label>
           </>}
-          <button type="button" className="primary" disabled={!origin||locked} onClick={search}>
-            <Search size={16}/> {locked?t('Se caută…','Searching…'):t('Caută în zonă','Search area')}
-          </button>
         </div>
       </div>
-      {status==='provider'&&<p role="status">{t('Harta locațiilor este temporar indisponibilă.','Location data is temporarily unavailable.')}</p>}
-      {status==='done'&&priceUnavailable&&<p role="status">{t('Prețurile sunt temporar indisponibile. Poți consulta locațiile de pe hartă.','Prices are temporarily unavailable. You can still browse locations on the map.')}</p>}
-      {status==='done'&&!visible.length&&<p role="status">{t('Nu există rezultate confirmate pentru acest filtru și această zonă.','There are no confirmed results for this filter and area.')}</p>}
-      </div>
-      <div className="ac-discovery-layout">
-        <div className="ac-discovery-map ac-finder-map" id={'finder-map-'+mode} key={origin?origin.latitude+','+origin.longitude+':'+radius:'default-area'}>
-          <RoadMapView points={emptyTrack} active={false} english={locale==='en-GB'}
-            initialArea={origin?locationMapArea(origin,mapZoom[radius]):{...defaultAutoPointsArea,zoom:8}}
-            autoPoints={markers} plannedRoute={point?previewRoute?.geometry.coordinates:undefined}
-            routeStart={point&&previewRoute&&origin?[origin.longitude,origin.latitude]:undefined}
-            destination={point&&previewRoute?point:undefined}
-            onAutoPoint={id=>{setNameFilter('');setSavedOnly(false);selectPoint(id);}}/>
-        </div>
-        <section className="ac-discovery-sheet" data-expanded={expanded}>
-          <div className="ac-discovery-grip" aria-hidden="true"/>
+          </details>
           <header><div><h4>{mode==='fuel'?t('Stații în apropiere','Nearby stations'):t('Service-uri în apropiere','Nearby workshops')}</h4>
             <small>{origin?origin.name+' · '+radius+' km':t('Alege zona pentru căutare','Choose a search area')}</small>
             {status==='done'&&<small> · {visible.length} {t('rezultate','results')}</small>}</div>
