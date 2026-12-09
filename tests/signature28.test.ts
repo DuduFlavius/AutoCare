@@ -57,6 +57,10 @@ test('Signature 28 requires comparable independent listings for its market estim
   const base = {kind:'market',date:'2026-10-10',year:2020,mileage:72100,currency:'EUR'} as const;
   const history = [12000,13500,14700].map((price,index)=>({...base,price,url:'https://example.invalid/'+index}));
   assert.equal(estimateMarket([...history.slice(0,2),history[1]],{year:2021,odometer:80000},'EUR').latest,undefined);
+  assert.equal(estimateMarket([
+    ...history.slice(0,2),
+    {...history[1],url: history[1].url+'?utm_source=referral#listing'},
+  ],{year:2021,odometer:80000},'EUR').latest,undefined);
   const range=estimateMarket(history,{year:2021,odometer:80000},'EUR');
   assert.equal(range.latest?.median,13500);
   assert.equal(range.latest?.high,14700);

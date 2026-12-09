@@ -45,7 +45,17 @@ export function estimateMarket(entries: Extract<SignatureEntry,{kind:'market'}>[
     Math.abs(row.mileage - vehicle.odometer) <= mileageTolerance)
     .sort((a,b) => b.date.localeCompare(a.date));
   const getRange = (rows: typeof candidates) => {
-    const prices = [...new Map(rows.map(row => [row.url, row.price])).values()].sort((a,b) => a-b);
+    const pricesByListing = new Map<string, number>();
+    for (const row of rows) {
+      const url = new URL(row.url);
+      url.hash = '';
+      for (const key of [...url.searchParams.keys()]) {
+        if (/^(utm_.+|fbclid|gclid)$/i.test(key)) url.searchParams.delete(key);
+      }
+      url.searchParams.sort();
+      if (!pricesByListing.has(url.href)) pricesByListing.set(url.href, row.price);
+    }
+    const prices = [...pricesByListing.values()].sort((a,b) => a-b);
     if (prices.length < 3) return null;
     const middle = Math.floor(prices.length / 2);
     return {count:prices.length, low:prices[0], high:prices.at(-1)!, median:prices.length % 2 ? prices[middle] : (prices[middle - 1] + prices[middle]) / 2};

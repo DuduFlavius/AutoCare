@@ -34,7 +34,7 @@ export function PremiumModule({tab,data,accountId,language,money,navigate,onReco
       return <IncidentTools key={tab} {...shared} show={tab==='AutoCare Cloud'?'cloud':'accident'} cloudEnabled={cloud}
         onRelated={cloud?()=>navigate(tab==='AutoCare Cloud'?'Accident Assist':'AutoCare Cloud'):undefined}
         onPassport={passportEnabled()?vehicle=>navigate('Digital Passport','push',vehicle):undefined}/>;
-    default: return module?<Signature28Workspace {...shared} module={module} language={language} money={money} navigate={navigate}
+    default: return module?<Signature28Workspace {...shared} module={module} smartDriveAvailable={smartDriveAvailable} language={language} money={money} navigate={navigate}
       onRecord={onRecord} onAskVehicle={onAskVehicle}/>:null;
   }
 }

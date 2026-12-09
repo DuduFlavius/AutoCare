@@ -17,21 +17,22 @@ type Coordinate = {latitude:number;longitude:number};
 type FuelKind = typeof fuelTypes[number];
 const noTrack: [] = [];
 
-export function AutomotiveFinder({mode,accountId,ledger,t,money}:{mode:'fuel'|'service';accountId:string;
-  ledger:Ledger;t:Translate;money:(bani:number)=>string}) {
+export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDriveAvailable}:{mode:'fuel'|'service';accountId:string;
+  ledger:Ledger;t:Translate;money:(bani:number)=>string;navigate:(tab:string)=>void|boolean|Promise<void|boolean>;smartDriveAvailable?:boolean}) {
   const [category,setCategory] = useState<'service'|'tyres'>('service');
   const [fuel,setFuel] = useState<FuelKind>('diesel');
   const [position,setPosition] = useState<Coordinate|null>(null);
   const [origin,setOrigin] = useState<Coordinate|null>(null);
   const [points,setPoints] = useState<PricedStation[]>([]);
   const [status,setStatus] = useState('');
+  const [priceUnavailable,setPriceUnavailable] = useState(false);
   const [selectedId,setSelectedId] = useState('');
   const [litres,setLitres] = useState('');
   const [price,setPrice] = useState('');
   const [showMap,setShowMap] = useState(false);
   const labels = {'petrol-standard':t('Benzină standard','Standard petrol'),'petrol-premium':t('Benzină premium','Premium petrol'),
     'diesel-premium':t('Motorină premium','Premium diesel'),diesel:t('Motorină standard','Standard diesel'),e10:t('Benzină E10','E10 petrol'),e5:t('Benzină E5','E5 petrol'),lpg:'GPL / LPG',cng:'GNC / CNG'};
-  const matchingGrade = ({'petrol-standard':'octane_95','petrol-premium':'octane_98','diesel-premium':'diesel'})[fuel as 'petrol-standard'|'petrol-premium'|'diesel-premium'] ?? fuel;
+  const matchingGrade = ({'petrol-standard':'octane_95','petrol-premium':'octane_98','diesel-premium':'diesel:premium'})[fuel as 'petrol-standard'|'petrol-premium'|'diesel-premium'] ?? fuel;
   const visible = points.filter(point=>mode==='service' || !!point.providerQuote || point.fuels?.includes(matchingGrade) || !point.fuels?.length);
   const point = visible.find(item=>item.id===selectedId);
   const note = ledger.rows.filter(row=>row.kind==='fuel').find(row=>row.station===point?.id && row.fuel===fuel);
@@ -75,14 +76,25 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money}:{mode:'fuel'|'s
     setPoints([]);
     setSelectedId('');
     setStatus('loading');
+    setPriceUnavailable(false);
     try {
       const prices = mode==='fuel' ? await signatureRequest<PricedStation[]>(accountId,'signature28/fuel',
-        {method:'POST',body:{...origin,fuel}}).catch(()=>[]) : [];
+        {method:'POST',body:{...origin,fuel}}).catch(()=>{setPriceUnavailable(true);return [];}) : [];
       const result = prices.length ? prices : await signatureRequest<PricedStation[]>(accountId,'smartdrive/auto-points',
         {method:'POST',body:{...origin,category:mode==='fuel'?'fuel':category}});
       setPoints(result.slice().sort((a,b)=>segmentMeters(origin,a)-segmentMeters(origin,b)));
       setStatus('done');
     } catch {setStatus('provider');}
+  }
+
+  async function sendDestination(target:'travel'|'smartdrive', station:PricedStation) {
+    const name=station.name ?? (mode==='fuel'?t('Stație de alimentare','Fuel station'):t('Service auto','Workshop'));
+    const destination={latitude:station.latitude,longitude:station.longitude,name,details:station.address??''};
+    const legacy=target==='travel' ? document.getElementById('signature27-travel') : null;
+    if (!legacy && await navigate(target==='travel'?'AutoCare Travel':'Plan întreținere')===false) return;
+    if (!offerRoute(target,accountId,destination)) return;
+    window.dispatchEvent(new Event(routeHandoffEvent));
+    legacy?.scrollIntoView({block:'start'});
   }
 
   return <ToolPanel id={'signature28-'+mode} title={mode==='fuel'?'AutoCare Fuel Finder':'AutoCare Service Finder'}
@@ -110,6 +122,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money}:{mode:'fuel'|'s
       {locked?t('Se caută…','Searching…'):t('Caută în zonă','Search this area')}</button>
     {status==='location' && <p role="status">{t('Locația nu este disponibilă. Poți introduce coordonatele.','Location is unavailable. You can enter coordinates.')}</p>}
     {status==='provider' && <p role="status">{t('OpenStreetMap nu a răspuns momentan.','OpenStreetMap is temporarily unavailable.')}</p>}
+    {status==='done'&&priceUnavailable&&<p role="status">{t('Sursa prețurilor este temporar indisponibilă. Poți consulta locațiile de pe hartă.','The price source is temporarily unavailable. You can still browse locations on the map.')}</p>}
     {status==='done' && !visible.length && <p role="status">{t('Nu există rezultate pentru filtrul ales.','No results match the selected filter.')}</p>}
     {visible.length>0 && <button type="button" aria-expanded={showMap} onClick={()=>setShowMap(value=>!value)}>
       {showMap?t('Ascunde harta','Hide map'):t('Arată harta','Show map')}</button>}
@@ -134,24 +147,18 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money}:{mode:'fuel'|'s
         <a href={'https://www.google.com/maps/dir/?api=1&destination='+point.latitude+','+point.longitude}
           target="_blank" rel="noopener noreferrer">{t('Navighează','Get directions')}</a>
       </div>
+      {smartDriveAvailable&&<button type="button" onClick={()=>void sendDestination('smartdrive',point)}>{t('Deschide în SmartDrive','Open in SmartDrive')}</button>}
       {mode==='fuel' && <>
-        {(signature27Qa()||signature30Enabled('travel'))&&<button type="button" onClick={()=>{
-          if (!offerRoute('travel',accountId,{latitude:point.latitude,longitude:point.longitude,
-            name:point.name ?? t('Stație de alimentare','Fuel station'),details:point.address ?? ''})) return;
-          window.dispatchEvent(new Event(routeHandoffEvent));
-          const legacy=document.getElementById('signature27-travel');
-          if(legacy)legacy.scrollIntoView({block:'start'});
-          else window.location.assign('/cont?tab=AutoCare+Travel');
-        }}>{t('Planifică în AutoCare Travel','Plan in AutoCare Travel')}</button>}
+        {(signature27Qa()||signature30Enabled('travel'))&&<button type="button" onClick={()=>void sendDestination('travel',point)}>{t('Planifică în AutoCare Travel','Plan in AutoCare Travel')}</button>}
         {quote ? <p>{quote.price} RON/L · <time dateTime={quote.updated}>{new Date(quote.updated).toLocaleString(t('ro-RO','en-GB'))}</time> · <a href={quote.source} target="_blank" rel="noopener noreferrer">
-          {point.providerQuote?'AutoMetric.ro · CC BY 4.0':t('Sursa observației salvate','Saved observation source')}</a> {isFresh?'':t('(preț vechi)','(outdated price)')}</p>
+          {point.providerQuote?'AutoMetric.ro · CC BY 4.0':t('Observație personală · sursă','Personal observation · source')}</a> {isFresh?'':t('(preț vechi)','(outdated price)')}</p>
           :<p>{t('Niciun preț cu sursă salvată pentru acest carburant.','No sourced price has been saved for this fuel.')}</p>}
         {isFresh && <div className="ac-driver-form">
           <label>{t('Preț de comparație (RON/L)','Comparison price (RON/L)')}<input type="number" step=".01" min=".01" max="100" value={price} onChange={event=>setPrice(event.target.value)}/></label>
           <label>{t('Volum (litri)','Volume (litres)')}<input type="number" step=".1" min=".1" max="200" value={litres} onChange={event=>setLitres(event.target.value)}/></label>
           {saving!==null && <p>{saving>=0?t('Economie la pompă','Pump savings'):t('Cost suplimentar la pompă','Extra pump cost')} · {money(Math.abs(saving))}</p>}
         </div>}
-        {!point.providerQuote && <EntryForm ledger={ledger} t={t} onSave={form=>({kind:'fuel',date:field(form,'date'),station:point.id,
+        {!point.providerQuote && <EntryForm ledger={ledger} t={t} title={t('Adaugă preț observat','Add observed price')} onSave={form=>({kind:'fuel',date:field(form,'date'),station:point.id,
           fuel,price:+field(form,'price'),url:field(form,'url')})}>
           <label>{t('Preț observat (RON/L)','Observed price (RON/L)')}<input name="price" type="number" min=".01" max="100" step=".01" required/></label>
           <label>{t('Sursa prețului (HTTPS)','Price source (HTTPS)')}<input name="url" type="url" required/></label>

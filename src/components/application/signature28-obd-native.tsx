@@ -5,6 +5,7 @@ import {Capacitor,registerPlugin} from '@capacitor/core';
 import {localDate} from '@/lib/config';
 import type {Translate} from './signature27-tools';
 import type {Ledger} from './signature28-ledger';
+import {FilterSelect} from '../filter-select';
 
 type Adapter = {id:string;name:string};
 type Snapshot = {codes:string[];rpm:number|null;coolant:number|null;voltage:number|null};
@@ -19,7 +20,7 @@ export function NativeObd({t,ledger}:{t:Translate;ledger:Ledger}) {
   const [reading,setReading] = useState<Snapshot|null>(null);
   const [status,setStatus] = useState('');
   const [busy,setBusy] = useState(false);
-  if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable('AutoCareObd')) return null;
+  if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable('AutoCareObd')) return <p>{t('Citirea din adaptor este disponibilă în aplicația Android QA.', 'Adapter reads are available in the Android QA app.')}</p>;
   async function getDevices() {
     setBusy(true);
     setStatus('');
@@ -45,10 +46,10 @@ export function NativeObd({t,ledger}:{t:Translate;ledger:Ledger}) {
       'Select a paired Bluetooth Classic OBD adapter connected to the selected vehicle. Start the read with the vehicle stationary.')}</p>
     <div className="row">
       <button type="button" disabled={busy||ledger.busy} onClick={getDevices}>{t('Listează adaptoarele asociate','List paired adapters')}</button>
-      {adapters.length>0 && <label>{t('Adaptor','Adapter')}<select value={selected} onChange={event=>{setSelected(event.target.value);setReading(null);}}>
+      {adapters.length>0 && <label>{t('Adaptor','Adapter')}<FilterSelect value={selected} onChange={event=>{setSelected(event.target.value);setReading(null);}}>
         <option value="">{t('Alege adaptorul','Select an adapter')}</option>
         {adapters.map(adapter=><option key={adapter.id} value={adapter.id}>{adapter.name}</option>)}
-      </select></label>}
+      </FilterSelect></label>}
       <button type="button" disabled={!selected||busy||ledger.busy} onClick={read}>
         {busy?t('În curs…','In progress…'):t('Citește parametrii disponibili','Read available parameters')}</button>
     </div>

@@ -8,6 +8,7 @@ import {findSavedDrivePlaces} from '@/lib/drive-destinations';
 import {homeDocument} from '@/lib/application-home';
 import {localDate} from '@/lib/config';
 import {offerRoute,takeRoute,routeHandoffEvent,type RouteDestination} from '@/lib/route-handoff';
+import {obdSystem} from '@/lib/signature28';
 import {isPlannedService} from '@/lib/planned-service';
 import {FilterSelect} from '../filter-select';
 
@@ -133,6 +134,12 @@ export function FamilyTool({data, accountId, t}: {data: SignatureData; accountId
 export function MechanicTool({data, t, navigate, onAskVehicle}: {data: SignatureData; t: Translate; navigate: (tab: string) => void; onAskVehicle:(id:string,question:string)=>void}) {
   const [vehicle, setVehicle] = useState(()=>data.vehicles.find(car=>car.id===data.primaryVehicleId&&!car.archived)?.id??data.vehicles.find(car=>!car.archived)?.id??'');
   const [area, setArea] = useState('service');
+  const [symptom,setSymptom] = useState('');
+  const [dtc,setDtc] = useState('');
+  const code=dtc.trim().toUpperCase();
+  const validCode=/^[PCBU][0-3][0-9A-F]{3}$/.test(code);
+  const systems={powertrain:t('Motor și transmisie','Powertrain'),chassis:t('Șasiu','Chassis'),
+    body:t('Caroserie','Body'),network:t('Rețea','Network')};
   const car = data.vehicles.find(row => row.id === vehicle && !row.archived);
   const today = localDate(new Date(), data.profile?.timezone ?? 'Europe/Bucharest');
   const history = data.records.filter(row => car && row.vehicleId === car.id && !row.cancelled &&
@@ -146,7 +153,7 @@ export function MechanicTool({data, t, navigate, onAskVehicle}: {data: Signature
   return <ToolPanel id="signature27-mechanic" icon={<CircleHelp size={20}/>} title="Mechanic AI">
     <p>{t('Verificare locală a simptomului și a istoricului salvat.', 'Local symptom checklist and saved maintenance history.')}</p>
     <div className="ac-driver-form">
-      <CarSelect cars={data.vehicles} value={vehicle} change={setVehicle} t={t}/>
+      <CarSelect cars={data.vehicles} value={vehicle} change={id=>{setVehicle(id);setSymptom('');setDtc('');}} t={t}/>
       <label>{t('Simptom', 'Symptom')}<FilterSelect value={area} onChange={event => setArea(event.target.value)}>
         <option value="service">{t('Comportament neobișnuit', 'Unusual behaviour')}</option>
         <option value="noise">{t('Zgomot sau vibrații', 'Noise or vibration')}</option>
@@ -154,13 +161,23 @@ export function MechanicTool({data, t, navigate, onAskVehicle}: {data: Signature
       </FilterSelect></label>
     </div>
     {car && <><p>{notes[area as keyof typeof notes]}</p>
+      <details>
+        <summary>{t('Descrie problema sau adaugă un cod DTC','Describe the issue or add a DTC')}</summary>
+        <div className="ac-driver-form">
+          <label>{t('Observații','Observations')}<textarea rows={3} maxLength={420} value={symptom} onChange={event=>setSymptom(event.target.value)}/></label>
+          <label>{t('Cod DTC citit','Recorded DTC')}<input maxLength={5} autoCapitalize="characters" value={dtc} onChange={event=>setDtc(event.target.value)}/></label>
+        </div>
+        {validCode&&<p>{code} · {systems[obdSystem(code)]}. {t('Codul indică sistemul. Confirmarea cauzei necesită verificări.','The code identifies a system. Confirming the cause requires further checks.')}</p>}
+        {!!code&&!validCode&&<p role="status">{t('Format așteptat: P0300.','Expected format: P0300.')}</p>}
+      </details>
       {history.length ? <ul className="ac-driver-list">{history.map(row => <li key={row.id}><strong>{row.title}</strong><time dateTime={row.date ?? undefined}>{row.date}</time></li>)}</ul> :
         <p>{t('Vehiculul nu are lucrări înregistrate.', 'No maintenance has been recorded for this vehicle.')}</p>}
-      <button className="button primary" type="button" onClick={()=>onAskVehicle(car.id,({
+      <button className="button primary" type="button" disabled={!!code&&!validCode} onClick={()=>onAskVehicle(car.id,({
         service:t('Analizează istoricul de service al vehiculului selectat și spune ce date lipsesc pentru un comportament neobișnuit.','Review the selected vehicle service history and identify what information is missing for unusual behaviour.'),
         noise:t('Consultă istoricul de întreținere pentru zgomot sau vibrații și separă observațiile de ipoteze.','Review the maintenance history for noise or vibration and separate observations from possibilities.'),
         warning:t('Verifică dacă sunt coduri OBD înregistrate pentru acest vehicul și ce informații trebuie confirmate.','Check whether this vehicle has recorded OBD codes and which information should be confirmed.'),
-      })[area as keyof typeof notes])}>{t('Deschide în AutoCare AI','Open in AutoCare AI')}</button>
+      })[area as keyof typeof notes] + (symptom.trim() ? '\n'+t('Observație a utilizatorului','User observation')+': '+symptom.trim() : '') +
+        (validCode ? '\n'+t('Cod raportat de utilizator','User-reported code')+': '+code : ''))}>{t('Deschide în AutoCare AI','Open in AutoCare AI')}</button>
       <button className="button" type="button" onClick={() => navigate('Întreținere')}>{t('Deschide întreținerea', 'Open maintenance')}</button>
     </>}
   </ToolPanel>;
@@ -199,9 +216,10 @@ export function TravelTool({data, accountId, t, money, navigate, smartDriveAvail
   function manualDeparture(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    const latitude = Number(fields.get('latitude'));
-    const longitude = Number(fields.get('longitude'));
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+    const rawLatitude=String(fields.get('latitude')??'').trim();
+    const rawLongitude=String(fields.get('longitude')??'').trim();
+    const latitude=Number(rawLatitude),longitude=Number(rawLongitude);
+    if (!rawLatitude || !rawLongitude || !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
         Math.abs(latitude) > 85 || Math.abs(longitude) > 180) return;
     setDeparture({latitude, longitude, accuracy: 0});
   }
@@ -285,7 +303,7 @@ export function TravelTool({data, accountId, t, money, navigate, smartDriveAvail
         <span>{doc?.expiresAt ?? t('Fără expirare înregistrată', 'No expiry date recorded')}</span></li>;
     })}</ul>}
     <form className="ac-driver-form" onSubmit={search}>
-      <label>{t('Destinație', 'Destination')}<input required minLength={3} maxLength={160} value={query} onChange={event => {setQuery(event.target.value); setResults([]); setRoute(null);}} disabled={busy}/></label>
+      <label>{t('Destinație', 'Destination')}<input required minLength={3} maxLength={160} value={query} onChange={event => {setQuery(event.target.value); setResults([]); setRoute(null);setStatus('');}} disabled={busy}/></label>
       <button className="button primary" disabled={!start || busy}>{t('Caută destinația', 'Search destinations')}</button>
     </form>
     <details open={status === 'geocoder' ? true : undefined}>

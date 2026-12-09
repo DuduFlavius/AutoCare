@@ -37,7 +37,7 @@ const existingModules = [
 type ModuleId = typeof modules[number]['id'];
 type WorkspaceProps = {
   data:SignatureData;accountId:string;language:'ro'|'en';t:Translate;money:(bani:number)=>string;
-  onRecord:(record:SignatureData['records'][number])=>void;navigate:(tab:string)=>void;
+  onRecord:(record:SignatureData['records'][number])=>void;navigate:(tab:string)=>void|boolean|Promise<void|boolean>;smartDriveAvailable?:boolean;
   onAskVehicle:(vehicleId:string,question:string)=>void;
   legacyQa?:boolean;
   module?:Exclude<ModuleId,'business'|'tyre'>;
@@ -48,7 +48,7 @@ function ModulePanel({current,car,...props}:WorkspaceProps & {current:ModuleId;c
   const ledger = useSignatureLedger(accountId,current==='business'||current==='service'?'':car?.id ?? '');
   if (current==='business') return <BusinessWorkspace data={data} accountId={accountId} t={t} money={money}/>;
   if (current==='service' || (current==='fuel' && car)) return <AutomotiveFinder mode={current}
-    accountId={accountId} t={t} money={money} ledger={ledger}/>;
+    accountId={accountId} t={t} money={money} ledger={ledger} navigate={props.navigate} smartDriveAvailable={props.smartDriveAvailable}/>;
   if (!car) return <p>{t('Alege un vehicul activ pentru a deschide acest modul.','Select an active vehicle to open this module.')}</p>;
   if (current==='market') return <MarketValue car={car} t={t} ledger={ledger}/>;
   if (current==='recall') return <RecallMonitor vehicleId={car.id} accountId={accountId} ledger={ledger} t={t}/>;
