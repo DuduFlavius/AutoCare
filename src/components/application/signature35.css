@@ -164,6 +164,7 @@ html body #workspace-main .rg-s35-atlas-map :is(.ac-road-map-canvas,.ac-road-map
 .rg-s35-obd-cockpit .ac-obd-identity>svg {color:#287994}
 .ac-v34-studio[data-signature35=obd] .ac-driver-tool:has(.rg-s35-obd-cockpit) {padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
 .ac-workspace:has(.ac-v34-studio[data-signature35]) .rg-sidebar .rg-membership {
+  --color-secondary:#244c60;--color-border:#456c80;--color-text:#ecf7fb;
   background:#244c60!important;border:1px solid #456c80;color:#ecf7fb!important
 }
 .ac-workspace:has(.ac-v34-studio[data-signature35]) .rg-sidebar .rg-membership :is(strong,small,svg) {color:inherit!important}
