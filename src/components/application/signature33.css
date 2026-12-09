@@ -156,3 +156,9 @@ html body .app-shell.ac-workspace.ac-studio main#workspace-main [data-mechanic] 
  .ac-journey .ac-travel-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
  .ac-journey .ac-travel-summary>div:nth-child(3){border-inline-start:0}
 }
+.ac-discovery-best {justify-self:start;border-radius:20px;padding:2px 6px;background:#d7edef;color:#124c5f;font-size:.73rem;font-weight:700}
+@media(min-width:701px) {
+  .ac-discovery-layout {grid-template-columns:minmax(0,.88fr) minmax(0,1.35fr)}
+  .ac-discovery-layout .ac-discovery-sheet {grid-column:1;grid-row:1}
+  .ac-discovery-layout .ac-discovery-map {grid-column:2;grid-row:1}
+}

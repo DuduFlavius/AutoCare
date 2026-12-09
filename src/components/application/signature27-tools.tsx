@@ -16,6 +16,9 @@ import {offerRoute,takeRoute,routeHandoffEvent} from '@/lib/route-handoff';
 import {obdSystem} from '@/lib/signature28';
 import {isPlannedService} from '@/lib/planned-service';
 import {FilterSelect} from '../filter-select';
+import {ActionMenu} from '../action-menu';
+import {requestConfirmation} from '../premium-dialogs';
+import styles from './premium-experiences.module.css';
 
 export type SignatureData = Awaited<ReturnType<typeof dashboard>>;
 export type Translate = (ro: string, en: string) => string;
@@ -75,6 +78,8 @@ export function FamilyTool({data, accountId, t}: {data: SignatureData; accountId
   const [vehicle, setVehicle] = useState('');
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
+  const [inviteOpen,setInviteOpen]=useState(false);
+  const [loaded,setLoaded]=useState(false);
   const [refresh, setRefresh] = useState(0);
   const [status, setStatus] = useState('');
   const endpoint = 'signature27/family';
@@ -82,7 +87,7 @@ export function FamilyTool({data, accountId, t}: {data: SignatureData; accountId
   useEffect(() => {
     const controller = new AbortController();
     signatureRequest<Grant[]>(accountId, endpoint, {signal: controller.signal}).then(rows => {
-      if (!controller.signal.aborted) setGrants(rows);
+      if (!controller.signal.aborted) {setGrants(rows);setLoaded(true);}
     }).catch(() => {
       if (!controller.signal.aborted) setStatus('unavailable');
     });
@@ -96,7 +101,7 @@ export function FamilyTool({data, accountId, t}: {data: SignatureData; accountId
       await signatureRequest(accountId, endpoint + (id ? '/' + id : ''), {
         method, body: id ? undefined : {vehicleId: vehicle, email},
       });
-      if (!id) setEmail('');
+      if (!id) {setEmail('');setInviteOpen(false);}
       setRefresh(value => value + 1);
       setStatus('saved');
     } catch {setStatus('error');}
@@ -104,20 +109,34 @@ export function FamilyTool({data, accountId, t}: {data: SignatureData; accountId
   }
 
   return <ToolPanel id="signature27-family" icon={<Users size={20}/>} title="AutoCare Family">
-    <p>{t('Invită un cont verificat din AutoCare. Membrul vede aici marca și modelul, după acceptare. Documentele și fișierele rămân private.',
-      'Invite a verified AutoCare account. Members can see the make and model here after accepting. Documents and files remain private.')}</p>
-    {data.premium && <form className="ac-driver-form" onSubmit={event => {event.preventDefault(); void mutate('POST');}}>
+    <header className={styles.hero}><Users size={24}/><div>
+      <h4>{t('Garaj partajat','Shared garage')}</h4>
+      <p>{t('După acceptare, membrul vede marca și modelul. Documentele și fișierele rămân private.', 'After accepting, a member can see the make and model. Your documents and files remain private.')}</p>
+    </div>
+    {data.premium&&<button type="button" className="button primary" aria-expanded={inviteOpen} onClick={()=>setInviteOpen(!inviteOpen)}>{inviteOpen?t('Închide','Close'):t('Invită un membru','Invite a member')}</button>}
+    </header>
+    {loaded&&<dl className={styles.metrics}>
+      <div><dt>{t('Acces activ','Active access')}</dt><dd>{grants.filter(grant=>grant.state==='active').length}</dd></div>
+      <div><dt>{t('Invitații în așteptare','Pending invitations')}</dt><dd>{grants.filter(grant=>grant.state==='pending').length}</dd></div>
+    </dl>}
+    {data.premium&&inviteOpen&&<form className="ac-driver-form" onSubmit={event=>{event.preventDefault();void mutate('POST');}}>
       <CarSelect cars={data.vehicles} value={vehicle} change={setVehicle} t={t}/>
-      <label>{t('Emailul membrului', 'Member email')}<input type="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)}/></label>
-      <button className="button primary" disabled={busy}>{t('Creează invitația', 'Create invitation')}</button>
+      <label>{t('Emailul membrului','Member email')}<input type="email" required maxLength={254} value={email} onChange={event=>setEmail(event.target.value)}/></label>
+      <button className="button primary" disabled={busy}>{t('Creează invitația','Create invitation')}</button>
     </form>}
+    {!loaded&&status!=='unavailable'&&<p role="status">{t('Se încarcă invitațiile…','Loading invitations…')}</p>}
+    {loaded&&grants.length===0&&<p className={styles.empty}>{t('Momentan nu ai invitații sau vehicule partajate.','There are no invitations or shared vehicles yet.')}</p>}
     <ul className="ac-driver-list">{grants.map(grant => <li key={grant.id}>
       <span>{grant.role === 'guest' && grant.state === 'pending' ? t('Invitație pentru un vehicul', 'Vehicle invitation') : grant.brand + ' ' + grant.model}
         {grant.guestEmail && <> · {grant.guestEmail}</>}
         {grant.state === 'pending' && <> · {t('În așteptare', 'Pending')}</>}</span>
       <div className="row">
         {grant.role === 'guest' && grant.state === 'pending' && <button type="button" disabled={busy} onClick={() => mutate('POST', grant.id)}>{t('Acceptă', 'Accept')}</button>}
-        <button type="button" disabled={busy} onClick={() => mutate('DELETE', grant.id)}>{grant.role === 'owner' ? t('Revocă', 'Revoke') : t('Elimină', 'Remove')}</button>
+        <ActionMenu label={t('Opțiuni acces','Access options')} disabled={busy}>
+          <button type="button" onClick={async()=>{if(await requestConfirmation(t('Retragi accesul la acest vehicul?','Remove access to this vehicle?')))void mutate('DELETE',grant.id);}}>
+            {grant.role==='owner'?t('Revocă','Revoke'):t('Elimină','Remove')}
+          </button>
+        </ActionMenu>
       </div>
     </li>)}</ul>
     <button className="button" type="button" disabled={busy} onClick={() => {setStatus(''); setRefresh(value => value + 1);}}>{t('Reîncarcă invitațiile', 'Refresh invitations')}</button>

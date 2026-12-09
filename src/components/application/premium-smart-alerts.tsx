@@ -1,21 +1,24 @@
 'use client';
 
 import {useEffect,useState} from 'react';
-import {BellRing} from 'lucide-react';
+import {BellRing,CheckCircle2,Clock3,ShieldAlert} from 'lucide-react';
+import {ActionMenu} from '../action-menu';
+import styles from './premium-experiences.module.css';
 import {signature27Qa, signature30Enabled, signature31Enabled} from '@/lib/premium-release-flags';
 import type {premiumSmartAlerts} from '@/lib/premium-smart-alerts';
 
 type Result = Awaited<ReturnType<typeof premiumSmartAlerts>>;
 type Preferences = Result['preferences'];
 
-export function PremiumSmartAlerts({accountId,en,money}:{
-  accountId:string; en:boolean; money:(bani:number)=>string;
+export function PremiumSmartAlerts({accountId,en,money,overview=false}:{
+  accountId:string; en:boolean; overview?:boolean; money:(bani:number)=>string;
 }) {
   const [result,setResult]=useState<Result|null>(null);
   const [draft,setDraft]=useState<Preferences|null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState(false);
   const [reload,setReload]=useState(0);
+  const [filter,setFilter]=useState<'all'|'priority'|'deadlines'|'info'>('all');
   const t=(ro:string,english:string)=>en?english:ro;
   useEffect(()=>{
     const request=new AbortController();
@@ -41,7 +44,16 @@ export function PremiumSmartAlerts({accountId,en,money}:{
     } catch {setError(true);}
     finally {setBusy(false);}
   }
-  const alerts=result?.alerts.filter(item=>!item.inDeadlineCenter)??[];
+  const alerts=result?.alerts.filter(item=>overview||!item.inDeadlineCenter)??[];
+  const group=(item:Result['alerts'][number])=>item.kind==='recall'||item.kind==='battery'||item.kind==='tread'
+    ||(item.remainingKm??1)<0?'priority':item.kind==='maintenance'||item.kind==='document'?'deadlines':'info';
+  const visible=filter==='all'?alerts:alerts.filter(item=>group(item)===filter);
+  const filters=[
+    {id:'all',label:t('Toate','All alerts'),icon:BellRing,total:alerts.length},
+    {id:'priority',label:t('De verificat cu prioritate','Priority checks'),icon:ShieldAlert,total:alerts.filter(item=>group(item)==='priority').length},
+    {id:'deadlines',label:t('Termene','Deadlines'),icon:Clock3,total:alerts.filter(item=>group(item)==='deadlines').length},
+    {id:'info',label:t('Informative','Informational'),icon:CheckCircle2,total:alerts.filter(item=>group(item)==='info').length},
+  ] as const;
   const labels={
     recall:t('Campanie de rechemare confirmată','Confirmed recall campaign'),
     tread:t('Profil măsurat la cel mult 3 mm','Measured tread at or below 3 mm'),
@@ -55,13 +67,18 @@ export function PremiumSmartAlerts({accountId,en,money}:{
     unusual:t('Cheltuială neobișnuită','Unusual expense'),
     budget:t('Bugetul lunar a fost atins','Monthly budget reached'),
   };
-  return <section className="card autocare-notifications" aria-labelledby="smart-alerts-heading" data-workspace-ui>
-    <h3 id="smart-alerts-heading"><BellRing size={18} aria-hidden="true"/> AutoCare Smart Alerts</h3>
-    <p>{t('Alerte pentru kilometraj, anvelope, economii și bugete. Termenele documentelor și ale lucrărilor sunt afișate în Centrul de termene.','Alerts for mileage, tyres, savings and budgets. Document and service dates appear in the deadlines center.')}</p>
+  return <section className={'card autocare-notifications '+styles.alerts} aria-labelledby="smart-alerts-heading" data-workspace-ui>
+    {overview?<header className={styles.hero}><BellRing size={23}/><div>
+      <h3 id="smart-alerts-heading">{t('Alerte active','Active alerts')}</h3>
+      <p>{t('Verificări, termene și informări pentru garajul tău.','Checks, deadlines and updates for your garage.')}</p>
+    </div></header>:<h3 id="smart-alerts-heading"><BellRing size={18} aria-hidden="true"/> AutoCare Smart Alerts</h3>}
+    {overview&&result&&<div className={styles.alertFilters} role="group" aria-label={t('Filtrează alertele','Filter alerts')}>
+      {filters.map(({id,label,icon:Icon,total})=><button type="button" key={id} aria-pressed={filter===id} onClick={()=>setFilter(id)}><Icon size={16}/><span>{label}</span><strong>{total}</strong></button>)}
+    </div>}
     {error&&<p role="alert">{t('Alertele nu au putut fi actualizate.', 'Alerts could not be updated.')} <button type="button" onClick={()=>setReload(value=>value+1)}>{t('Reîncearcă','Retry')}</button></p>}
     {result ? (
       <div className="autocare-notifications-list">
-        {alerts.length ? alerts.map(item=><article key={item.id} className="ac-alert-row">
+        {visible.length ? visible.map(item=><article key={item.id} className="ac-alert-row" data-priority={group(item)}>
           <BellRing size={17} aria-hidden="true"/>
           <div className="autocare-notification-content"><strong>{labels[item.kind]}</strong>
             <small data-user-content>{[item.vehicle,item.subject,
@@ -71,8 +88,10 @@ export function PremiumSmartAlerts({accountId,en,money}:{
                 : t(`${item.remainingKm} km rămași`,`${item.remainingKm} km remaining`),
               item.amountBani===undefined?undefined:money(item.amountBani)].filter(Boolean).join(' · ')}</small>
           </div>
-          <button type="button" disabled={busy} onClick={()=>void save({dismiss:item.id})}>{t('Elimină','Dismiss')}</button>
-        </article>) : <p>{t('Nu ai alerte Premium active.','There are no active Premium alerts.')}</p>}
+          <ActionMenu label={t('Opțiuni alertă','Alert options')} disabled={busy}>
+            <button type="button" onClick={()=>void save({dismiss:item.id})}>{t('Elimină','Dismiss')}</button>
+          </ActionMenu>
+        </article>) : <p>{alerts.length?t('Nicio alertă în această categorie.','No alerts in this category.'):t('Nu ai alerte Premium active.','There are no active Premium alerts.')}</p>}
       </div>
     ) : !error && <p role="status">{t('Se încarcă…','Loading…')}</p>}
     {draft && <details>

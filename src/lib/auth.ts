@@ -134,6 +134,8 @@ function makeAuth() {
           }
           await db().delete(schema.settings).where(like(schema.settings.key,'security-email-change:'+user.id+':%'));
           await db().delete(schema.settings).where(like(schema.settings.key,'scan-provenance:'+user.id+':%'));
+          await db().delete(schema.settings).where(or(like(schema.settings.key,'scan-history:'+user.id+':%'),
+            eq(schema.settings.key,vaultKey(user.id)+':metadata')));
           await db().delete(schema.settings).where(like(schema.settings.key,'finance-savings:'+user.id+':%'));
           await db().delete(schema.settings).where(eq(schema.settings.key,'premium-smart-alerts:'+user.id));
           await db().delete(schema.settings).where(like(schema.settings.key,'support-rating:'+user.id+':%'));

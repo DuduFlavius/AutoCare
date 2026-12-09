@@ -12,6 +12,7 @@ import {batteryAnomaly,estimateMarket,fuelSaving,signatureEntry,type SignatureEn
 import {smoothUnmatchedPosition} from '../src/lib/gps-animation';
 import {autoPointQuery,parseAutoPoints} from '../src/lib/auto-points';
 import {localDate} from '../src/lib/config';
+import {encryptIncident,vaultKey} from '../src/lib/signature27-vault';
 
 delete process.env.DATABASE_URL;
 delete process.env.GEMINI_API_KEY;
@@ -279,4 +280,38 @@ test('diagnostic PDF is private and can be exported by the vehicle owner',async(
   assert.match(Buffer.from(await report.arrayBuffer()).subarray(0,5).toString(),/^%PDF/);
   assert.equal((await request(1,query)).status,403);
   assert.equal((await request(2,query)).status,404);
+});
+
+test('Cloud reports encrypted backup metadata only to the owner and supports older envelopes',async()=>{
+  const uid=accounts[0].id;
+  const envelope=await encryptIncident({vehicleId:accounts[0].vehicle,occurredAt:'2026-01-01T10:00',notes:'QA',photos:[]},'local-strong-qa-passphrase',uid);
+  await db().insert(schema.settings).values({key:vaultKey(uid),value:envelope});
+  const summary='signature27/vault?summary=1';
+  const legacy=await request(0,summary);
+  assert.equal(legacy.status,200);
+  assert.deepEqual(await legacy.json(),{savedAt:null,bytes:Buffer.byteLength(JSON.stringify(envelope))});
+  assert.equal(await (await request(2,summary)).json(),null);
+  assert.equal((await request(1,summary)).status,403);
+  assert.equal((await request(0,'signature27/vault','PUT',envelope)).status,200);
+  const updated=await (await request(0,summary)).json();
+  assert.ok(Number.isFinite(Date.parse(updated.savedAt)));
+  assert.equal(updated.bytes,Buffer.byteLength(JSON.stringify(envelope)));
+  assert.deepEqual(await (await request(0,'signature27/vault')).json(),envelope);
+  assert.equal((await request(0,'signature27/vault','DELETE')).status,200);
+  assert.equal(await (await request(0,summary)).json(),null);
+});
+
+test('Scan history exposes only identified scans of the active owner vehicle',async()=>{
+  const uid=accounts[0].id;
+  const vehicleId=accounts[0].vehicle;
+  const id=randomUUID();
+  await db().insert(schema.records).values({id,userId:uid,vehicleId,kind:'document',category:'Talon',title:'Scan QA'});
+  await db().insert(schema.settings).values({key:'scan-history:'+uid+':'+id,value:true});
+  const endpoint='auto-assistant/scan/history?vehicleId='+vehicleId;
+  assert.equal((await request(-1,endpoint)).status,401);
+  assert.equal((await request(2,endpoint)).status,404);
+  const response=await request(0,endpoint);
+  assert.equal(response.status,200);
+  const rows=await response.json();
+  assert.ok(rows.some((row:{id:string})=>row.id===id));
 });

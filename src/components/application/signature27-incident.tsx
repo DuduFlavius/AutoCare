@@ -1,7 +1,10 @@
 'use client';
 
 import {useEffect, useState} from 'react';
-import {Camera, LockKeyhole} from 'lucide-react';
+import {Camera, ClipboardList, Cloud, LockKeyhole, ShieldCheck} from 'lucide-react';
+import {ActionMenu} from '../action-menu';
+import {requestConfirmation} from '../premium-dialogs';
+import styles from './premium-experiences.module.css';
 import {decodeBytes, decryptIncident, encodeBytes, encryptIncident, incidentSchema, type Incident} from '@/lib/signature27-vault';
 import {CarSelect, signatureRequest, ToolPanel, type SignatureData, type Translate} from './signature27-tools';
 
@@ -23,6 +26,12 @@ export function IncidentTools({data, accountId, t, cloudEnabled = true, onPasspo
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
+  const [step,setStep]=useState(0);
+  const [cloudVersion,setCloudVersion]=useState(0);
+  const [backup,setBackup]=useState<{savedAt:string|null;bytes:number}|null|undefined>();
+  const [backupError,setBackupError]=useState(false);
+  const [cloudAction,setCloudAction]=useState<'backup'|'restore'|null>(null);
+  const locale=t('ro-RO','en-GB');
   const [localStatus, setLocalStatus] = useState('');
   const parsed = incidentSchema.safeParse(incident);
   const ownActiveVehicle = data.vehicles.some(car => car.id === incident.vehicleId && !car.archived);
@@ -34,6 +43,15 @@ export function IncidentTools({data, accountId, t, cloudEnabled = true, onPasspo
       if (result.success) setIncident(result.data);
     } catch {setLocalStatus('storage');}
   }, [key]);
+
+  useEffect(()=>{
+    if(!cloudEnabled||show==='accident')return;
+    const controller=new AbortController();
+    signatureRequest<{savedAt:string|null;bytes:number}|null>(accountId,endpoint+'?summary=1',{signal:controller.signal})
+      .then(result=>{if(!controller.signal.aborted){setBackup(result);setBackupError(false);}})
+      .catch(()=>{if(!controller.signal.aborted)setBackupError(true);});
+    return ()=>controller.abort();
+  },[accountId,cloudEnabled,show,cloudVersion]);
 
   function save() {
     if (!parsed.success) return;
@@ -91,6 +109,8 @@ export function IncidentTools({data, accountId, t, cloudEnabled = true, onPasspo
       if (action === 'delete') await signatureRequest(accountId, endpoint, {method: 'DELETE'});
       setPassword('');
       setStatus(action);
+      setCloudAction(null);
+      if(action!=='restore')setCloudVersion(value=>value+1);
     } catch {setStatus('error');}
     finally {setBusy(false);}
   }
@@ -103,50 +123,88 @@ export function IncidentTools({data, accountId, t, cloudEnabled = true, onPasspo
   };
   return <>
     {show!=='cloud'&&<ToolPanel id="signature27-accident" icon={<Camera size={20}/>} title="Accident Assist">
-      <p>{t('Notează incidentul și atașează până la două fotografii. Distribuirea pornește numai la cererea ta.', 'Record the incident and attach up to two photos. Sharing starts only when you choose it.')}</p>
-      <div className="ac-driver-form">
-        <CarSelect cars={data.vehicles} value={incident.vehicleId} change={vehicleId => setIncident(value => ({...value, vehicleId}))} t={t}/>
-        <label>{t('Data și ora locală', 'Local date and time')}<input type="datetime-local" value={incident.occurredAt} onChange={event => setIncident({...incident, occurredAt: event.target.value})}/></label>
-      </div>
-      <label>{t('Note private', 'Private notes')}<textarea rows={4} maxLength={4000} value={incident.notes} onChange={event => setIncident({...incident, notes: event.target.value})}/></label>
-      <div className="ac-driver-form">
-        <label>{t('Alege fotografie', 'Choose photo')}<input type="file" accept="image/jpeg,image/png" disabled={incident.photos.length >= 2} onChange={event => {void addPhoto(event.target.files?.[0]); event.target.value = '';}}/></label>
-        <label>{t('Fă o fotografie', 'Take photo')}<input type="file" accept="image/jpeg,image/png" capture="environment" disabled={incident.photos.length >= 2} onChange={event => {void addPhoto(event.target.files?.[0]); event.target.value = '';}}/></label>
-      </div>
-      <ul className="ac-driver-list">{incident.photos.map((_, index) => <li key={index}>
-        <span>{t('Fotografie', 'Photo')} {index + 1}</span><button type="button" onClick={() => setIncident({...incident, photos: incident.photos.filter((_, position) => position !== index)})}>{t('Elimină', 'Remove')}</button>
-      </li>)}</ul>
-      <div className="row">
-        <button type="button" className="button primary" disabled={!parsed.success} onClick={save}>{t('Salvează pe dispozitiv', 'Save on this device')}</button>
-        <button type="button" className="button" disabled={!parsed.success} onClick={share}>{t('Distribuie dosarul', 'Share incident file')}</button>
-        {onPassport && <button type="button" className="button" disabled={!ownActiveVehicle} onClick={() => onPassport(incident.vehicleId)}>
-          {t('Deschide pașaportul vehiculului','Open vehicle passport')}
-        </button>}
-        <button type="button" className="button" onClick={() => {
-          try {localStorage.removeItem(key); setIncident(blank()); setLocalStatus('');} catch {setLocalStatus('storage');}
-        }}>{t('Șterge dosarul local', 'Delete local draft')}</button>
-      </div>
+      <header className={styles.hero}><ClipboardList size={23}/><div>
+        <h4>{t('Dosarul incidentului','Incident file')}</h4>
+        <p>{t('Dosar personal pentru consemnare și distribuire voluntară.','Personal record for documenting and voluntarily sharing an incident.')}</p>
+      </div></header>
+      <nav className={styles.actions} aria-label={t('Etapele dosarului','Incident steps')}>
+        {[t('Siguranță','Safety'),t('Incident','Incident'),t('Fotografii','Photos'),t('Salvare','Save')].map((label,index)=>
+          <button type="button" key={label} aria-current={step===index?'step':undefined} onClick={()=>setStep(index)}>{label}</button>)}
+      </nav>
+      {step===0&&<div className={styles.empty}>
+        <strong>{t('Siguranța are prioritate','Safety comes first')}</strong>
+        <p>{t('În caz de pericol sau persoane rănite, sună la 112. Completează dosarul doar când ești în siguranță. Acesta nu înlocuiește constatarea amiabilă oficială.', 'If anyone is hurt or in danger, call 112. Complete this file when you are safe. It does not replace an official accident statement.')}</p>
+      </div>}
+      {step===1&&<>
+        <div className="ac-driver-form">
+          <CarSelect cars={data.vehicles} value={incident.vehicleId} change={vehicleId=>setIncident(value=>({...value,vehicleId}))} t={t}/>
+          <label>{t('Data și ora locală','Local date and time')}<input type="datetime-local" value={incident.occurredAt} onChange={event=>setIncident({...incident,occurredAt:event.target.value})}/></label>
+        </div>
+        <label>{t('Note private','Private notes')}<textarea rows={4} maxLength={4000} value={incident.notes} onChange={event=>setIncident({...incident,notes:event.target.value})}/></label>
+      </>}
+      {step===2&&<>
+        <div className={styles.empty}><Camera size={20}/> {t('Atașează până la două fotografii JPEG sau PNG de maximum 700 KB fiecare.', 'Attach up to two JPEG or PNG photos, each up to 700 KB.')}</div>
+        <div className="ac-driver-form">
+          <label>{t('Alege fotografie','Choose photo')}<input type="file" accept="image/jpeg,image/png" disabled={incident.photos.length>=2} onChange={event=>{void addPhoto(event.target.files?.[0]);event.target.value='';}}/></label>
+          <label>{t('Fă o fotografie','Take photo')}<input type="file" accept="image/jpeg,image/png" capture="environment" disabled={incident.photos.length>=2} onChange={event=>{void addPhoto(event.target.files?.[0]);event.target.value='';}}/></label>
+        </div>
+        <ul className="ac-driver-list">{incident.photos.map((_,index)=><li key={index}>
+          <span>{t('Fotografie','Photo')} {index+1}</span><ActionMenu label={t('Opțiuni fotografie','Photo options')}>
+            <button type="button" onClick={()=>setIncident({...incident,photos:incident.photos.filter((_,position)=>position!==index)})}>{t('Elimină','Remove')}</button>
+          </ActionMenu>
+        </li>)}</ul>
+      </>}
+      {step<3&&<button type="button" className="button primary" onClick={()=>setStep(value=>value+1)}>{t('Continuă','Continue')}</button>}
+      {step===3&&<><p>{parsed.success?t('Dosarul este gata de salvat.','Your file is ready to save.'):t('Completează data, ora și notițele în secțiunea Incident.','Fill in the date, time and notes in the Incident step.')}</p>
+        <div className={styles.actions}>
+          <button type="button" className="button primary" disabled={!parsed.success} onClick={save}>{t('Salvează pe dispozitiv','Save on this device')}</button>
+          <button type="button" className="button" disabled={!parsed.success} onClick={share}>{t('Distribuie dosarul','Share incident file')}</button>
+          {onPassport&&<button type="button" disabled={!ownActiveVehicle} onClick={()=>onPassport(incident.vehicleId)}>{t('Deschide pașaportul vehiculului','Open vehicle passport')}</button>}
+          <ActionMenu label={t('Opțiuni dosar','Incident file options')}>
+            <button type="button" onClick={async()=>{
+              if(!await requestConfirmation(t('Ștergi dosarul local?','Delete the local draft?')))return;
+              try {localStorage.removeItem(key);setIncident(blank());setLocalStatus('');setStep(0);}catch{setLocalStatus('storage');}
+            }}>{t('Șterge dosarul local','Delete local draft')}</button>
+          </ActionMenu>
+        </div>
+      </>}
       {localStatus && <p role="status">{localMessage[localStatus as keyof typeof localMessage]}</p>}
       {show==='accident'&&onRelated&&<button type="button" className="button" onClick={onRelated}>{t('Deschide copia în AutoCare Cloud','Open backup in AutoCare Cloud')}</button>}
     </ToolPanel>}
     {cloudEnabled&&show!=='accident' && <ToolPanel id="signature27-cloud" icon={<LockKeyhole size={20}/>} title="AutoCare Cloud">
-      <p>{t('Dosarul Accident Assist, inclusiv pozele, se criptează în browser. Păstrează parola. Ai nevoie de ea pentru restaurare.', 'The Accident Assist file and its photos are encrypted in your browser. Keep the passphrase for recovery.')}</p>
-      {show==='cloud'&&<div className="row"><span>{parsed.success&&ownActiveVehicle?t('Dosar disponibil pe acest dispozitiv','Draft available on this device'):t('Pentru backup, salvează întâi dosarul în Accident Assist.','To create a backup, first save your draft in Accident Assist.')}</span>
-        {onRelated&&<button type="button" onClick={onRelated}>Accident Assist</button>}</div>}
-      <label>{t('Parolă de criptare (minimum 12 caractere)', 'Encryption passphrase (at least 12 characters)')}
-        <input type="password" autoComplete="new-password" value={password} maxLength={200} onChange={event => setPassword(event.target.value)}/>
-      </label>
-      <div className="row">
-        <button className="button primary" type="button" disabled={busy || password.length < 12 || !parsed.success || !ownActiveVehicle} onClick={() => {
-          if (window.confirm(t('Înlocuiești copia online a dosarului?', 'Replace the online copy of the incident file?'))) void cloud('backup');
-        }}>{t('Salvează copia criptată', 'Save encrypted copy')}</button>
-        <button className="button" type="button" disabled={busy || password.length < 12} onClick={() => {
-          if (window.confirm(t('Încarci copia online în formularul curent?', 'Load the online copy into the current form?'))) void cloud('restore');
-        }}>{show==='cloud'?t('Restaurează copia','Restore backup'):t('Restaurează în formular', 'Restore to form')}</button>
-        <button className="button" type="button" disabled={busy} onClick={() => {
-          if (window.confirm(t('Ștergi definitiv copia online?', 'Permanently delete the online copy?'))) void cloud('delete');
-        }}>{t('Șterge copia online', 'Delete online copy')}</button>
+      <header className={styles.hero}><Cloud size={24}/><div>
+        <h4>{t('Copie de siguranță Accident Assist','Accident Assist backup')}</h4>
+        <p>{t('Dosarul și fotografiile sunt criptate în browser înainte de încărcare.','The file and photos are encrypted in your browser before upload.')}</p>
+      </div></header>
+      {backupError?<div role="alert" className={styles.empty}>{t('Starea copiei este indisponibilă.','Backup status is unavailable.')}
+        <button type="button" onClick={()=>{setBackupError(false);setCloudVersion(value=>value+1);}}>{t('Reîncearcă','Retry')}</button></div>
+        :backup===undefined?<p role="status">{t('Se verifică ultima copie…','Checking the latest backup…')}</p>
+        :backup?<dl className={styles.metrics}>
+          <div><dt>{t('Ultima copie','Latest backup')}</dt><dd>{backup.savedAt?new Date(backup.savedAt).toLocaleString(locale,{dateStyle:'medium',timeStyle:'short'}):t('Dată neînregistrată','Date not recorded')}</dd></div>
+          <div><dt>{t('Dimensiune criptată','Encrypted size')}</dt><dd>{(backup.bytes/1024).toLocaleString(locale,{maximumFractionDigits:1})} KB</dd></div>
+          <div><ShieldCheck size={17}/><dt>{t('Criptare','Encryption')}</dt><dd>AES-GCM 256</dd></div>
+        </dl>:<p className={styles.empty}>{t('Nu există încă o copie online.','No online backup yet.')}</p>}
+      <div className={styles.actions}>
+        <button className="button primary" type="button" disabled={busy||!parsed.success||!ownActiveVehicle} onClick={()=>{setCloudAction('backup');setPassword('');}}>{t('Creează o copie criptată','Create encrypted backup')}</button>
+        <button type="button" disabled={busy||!backup} onClick={()=>{setCloudAction('restore');setPassword('');}}>{t('Restaurează copia','Restore backup')}</button>
+        {onRelated&&<button type="button" onClick={onRelated}>Accident Assist</button>}
+        {backup&&<ActionMenu label={t('Opțiuni copie','Backup options')} disabled={busy}><button type="button" onClick={async()=>{
+          if(await requestConfirmation(t('Ștergi definitiv copia online?','Permanently delete the online backup?')))void cloud('delete');
+        }}>{t('Șterge copia online','Delete online backup')}</button></ActionMenu>}
       </div>
+      {cloudAction&&<form className={styles.empty} onSubmit={async event=>{
+        event.preventDefault();
+        if(busy||password.length<12)return;
+        if(cloudAction==='backup'&&backup&&!await requestConfirmation(t('Înlocuiești copia online a dosarului?','Replace the existing online backup?')))return;
+        if(cloudAction==='restore'&&!await requestConfirmation(t('Încarci copia online în formularul curent?','Load the backup into the current draft?')))return;
+        await cloud(cloudAction);
+      }}>
+        <label>{t('Parolă de criptare (minimum 12 caractere)','Encryption passphrase (at least 12 characters)')}
+          <input type="password" autoComplete={cloudAction==='backup'?'new-password':'current-password'} value={password} minLength={12} maxLength={200} required onChange={event=>setPassword(event.target.value)}/>
+        </label>
+        <div className={styles.actions}><button type="submit" className="primary" disabled={busy||password.length<12}>{t('Confirmă','Confirm')}</button>
+          <button type="button" disabled={busy} onClick={()=>{setCloudAction(null);setPassword('');}}>{t('Renunță','Cancel')}</button></div>
+      </form>}
       {status && <p role="status">{({
         backup: t('Copia criptată a fost salvată.', 'Encrypted copy saved.'),
         restore: show==='cloud'?t('Copia este pregătită. O poți salva pe acest dispozitiv.','The copy is ready. You can save it to this device.'):t('Copia a fost încărcată în formular.', 'The copy was loaded into the form.'),

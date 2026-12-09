@@ -64,7 +64,7 @@ import {resolveBillingPrice} from '@/lib/stripe-catalog';
 import { stripe, checkout, billingPortal, billingInvoice, processStripeEvent } from '@/lib/billing';
 import {createMechanicShare,listMechanicShares,revokeMechanicShare} from '@/lib/mechanic-shares';
 import {syncPaidExtensions} from '@/lib/subscription-extensions';
-import {confirmAutoDocument} from '@/lib/scan-confirmation';
+import {confirmAutoDocument,recentAutoScans} from '@/lib/scan-confirmation';
 import {monthlyReviewCurrency, monthlyReviewPdf, monthlyVehicleReport, previousReportMonth} from '@/lib/mail-monthly-report';
 import {vehicleReport} from '@/lib/vehicle-report';
 import {reportKinds} from '@/lib/report-analysis';
@@ -276,7 +276,16 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       if (!signature30ServerEnabled('cloud'))
         return json({error: 'NOT_FOUND'}, 404);
       const key = vaultKey(uid);
+      const metadataKey=key+':metadata';
       if (method === 'GET') {
+        if (new URL(req.url).searchParams.get('summary')==='1') {
+          if (!await svc.premium(uid)) return json({error: 'PREMIUM_REQUIRED'}, 403);
+          const rows=await db().select({key:s.settings.key,value:s.settings.value}).from(s.settings).where(inArray(s.settings.key,[key,metadataKey]));
+          const envelope=encryptedVaultSchema.safeParse(rows.find(row=>row.key===key)?.value);
+          if(!envelope.success)return json(null);
+          const metadata=z.object({savedAt:z.string().datetime()}).safeParse(rows.find(row=>row.key===metadataKey)?.value);
+          return json({savedAt:metadata.success?metadata.data.savedAt:null,bytes:Buffer.byteLength(JSON.stringify(envelope.data),'utf8')});
+        }
         const [row] = await db().select({value: s.settings.value}).from(s.settings).where(eq(s.settings.key, key));
         return json(row?.value ?? null);
       }
@@ -284,12 +293,12 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
         if (!await svc.premium(uid)) return json({error: 'PREMIUM_REQUIRED'}, 403);
         await rate(uid, 'signature27-vault', 5);
         const value = encryptedVaultSchema.parse(JSON.parse(Buffer.from(await bounded(req, 2700000)).toString('utf8')));
-        await db().insert(s.settings).values({key, value})
-          .onConflictDoUpdate({target: s.settings.key, set: {value}});
+        await db().insert(s.settings).values([{key,value},{key:metadataKey,value:{savedAt:new Date().toISOString()}}])
+          .onConflictDoUpdate({target: s.settings.key, set: {value:sql`excluded.value`}});
         return json({ok: true});
       }
       if (method === 'DELETE') {
-        await db().delete(s.settings).where(eq(s.settings.key, key));
+        await db().delete(s.settings).where(inArray(s.settings.key,[key,metadataKey]));
         return json({ok: true});
       }
       return json({error: 'NOT_FOUND'}, 404);
@@ -454,6 +463,10 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
         await rate(uid, 'auto-assistant-success-day-v3', 120, 86400000);
         await rate('all', 'ai-provider-success-day-v3', 3000, 86400000);
         return json(await askAutoAssistant(uid, vehicleId, question, language, mode, localFallback, contextTurns, conversationId, excludeTurnId, contextIds));
+      }
+      if (route === 'auto-assistant/scan/history' && method === 'GET') {
+        if (!scanConfirmationEnabled()) throw new svc.AppError(404,'Funcție indisponibilă.');
+        return json(await recentAutoScans(uid,uuid.parse(new URL(req.url).searchParams.get('vehicleId'))));
       }
       if (route === 'auto-assistant/scan/confirm' && method === 'POST') {
         if (!scanConfirmationEnabled()) throw new svc.AppError(404, 'Funcție indisponibilă.');

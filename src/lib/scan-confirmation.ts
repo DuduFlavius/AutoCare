@@ -6,7 +6,7 @@ import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
 import { db } from './db';
 import * as schema from './schema';
-import { AppError, detectMime, limits, premium, profile } from './service';
+import { AppError, detectMime, limits, ownedVehicle, premium, profile } from './service';
 import { recordInput } from './validation';
 import {premiumScanCategories, scanFileLimit} from './scan-fields';
 import {scanProvenanceKey,unchangedOcrFields} from './scan-provenance';
@@ -102,7 +102,22 @@ export async function confirmAutoDocument(uid: string, input: unknown, original:
         parts:appendVat(writeFuelFill('',{liters:liters!,full:false}))} : kind === 'service' ? {kind:'service',category:'Service',odometer:odometer??null} : kind === 'odometer' ? {odometer:odometer!,date:record.date||today} : {}),
     });
     await tx.insert(schema.files).values({id:crypto.randomUUID(),userId:uid,recordId:id,name,mime,data,size:original.bytes.length});
+    await tx.insert(schema.settings).values({key:scanHistoryKey(uid,id),value:true});
     if (fields.length) await tx.insert(schema.settings).values({key:scanProvenanceKey(uid,id),value:fields});
     return {id};
   });
+}
+
+
+const scanHistoryKey=(uid:string,id:string)=>'scan-history:'+uid+':'+id;
+
+export async function recentAutoScans(uid:string,vehicleId:string){
+  if(!await premium(uid))throw new AppError(403,'Premium necesar.');
+  const vehicle=await ownedVehicle(uid,vehicleId);
+  if(vehicle.archived)throw new AppError(404,'Mașina nu este activă.');
+  return db().select({id:schema.records.id,title:schema.records.title,date:schema.records.createdAt}).from(schema.records)
+    .where(and(eq(schema.records.userId,uid),eq(schema.records.vehicleId,vehicleId),eq(schema.records.cancelled,false),
+      sql`exists (select 1 from ${schema.settings} where ${schema.settings.key} in
+        (${scanHistoryKey(uid,'')} || ${schema.records.id}, ${scanProvenanceKey(uid,'')} || ${schema.records.id}))`))
+    .orderBy(desc(schema.records.createdAt),desc(schema.records.id)).limit(12);
 }

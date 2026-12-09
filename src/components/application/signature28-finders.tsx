@@ -1,11 +1,12 @@
 'use client';
 
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {ChevronDown, Fuel, MapPin, Navigation, Phone, Search, Star, Wrench} from 'lucide-react';
 import {signature27Qa, signature30Enabled} from '@/lib/premium-release-flags';
 import {defaultAutoPointsArea,finderRadii,type AutoPoint, type FinderRadius, type FinderService} from '@/lib/auto-points';
 import type {PricedStation} from '@/lib/fuel-price-source';
 import {offerRoute,routeHandoffEvent} from '@/lib/route-handoff';
+import type {DrivingRoute} from '@/lib/road-navigation';
 import {segmentMeters,type GPSFix} from '@/lib/gps-tracking';
 import {fuelTypes} from '@/lib/signature28';
 import {ToolPanel,type Translate} from './signature27-tools';
@@ -42,6 +43,10 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
   const [priceUnavailable,setPriceUnavailable]=useState(false);
   const [selectedId,setSelectedId]=useState('');
   const [litres,setLitres]=useState('');
+  const [previewRoute,setPreviewRoute]=useState<DrivingRoute|null>(null);
+  const [routeStatus,setRouteStatus]=useState<'idle'|'loading'|'unavailable'|'none'>('idle');
+  const previewRequest=useRef<AbortController|null>(null);
+  useEffect(()=>()=>previewRequest.current?.abort(),[]);
   const [sort,setSort]=useState<'distance'|'price'>('distance');
   const [expanded,setExpanded]=useState(false);
   const [nameFilter,setNameFilter]=useState('');
@@ -69,6 +74,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
     .sort((a,b)=>(sort==='price'&&mode==='fuel' ? freshPrice(a)-freshPrice(b)||0 : 0)||dist(a)-dist(b));
   const markers=useMemo(()=>points.map(item=>({...item,mapLabel:Number.isFinite(freshPrice(item))&&item.providerQuote
     ?item.providerQuote.price.toLocaleString(locale,{minimumFractionDigits:2})+' RON':undefined})),[points,locale]);
+  const lowestPrice=mode==='fuel'?Math.min(...visible.map(freshPrice)):Infinity;
   const point=visible.find(item=>item.id===selectedId);
   const note=ledger.rows.find(row=>row.kind==='fuel'&&row.station===point?.id&&row.fuel===fuel);
   const quote=point?.providerQuote;
@@ -81,9 +87,41 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
     try{localStorage.setItem(favoriteKey,JSON.stringify(next));setFavoriteIds(next);}catch{/* Persistence remains optional. */}
   }
 
+  function selectPoint(id:string) {
+    previewRequest.current?.abort();
+    previewRequest.current=null;
+    setPreviewRoute(null);
+    setRouteStatus('idle');
+    setSelectedId(id);
+  }
+
+  async function showRoute(station:PricedStation) {
+    if(!origin||previewRequest.current)return;
+    const controller=new AbortController();
+    previewRequest.current=controller;
+    setRouteStatus('loading');
+    setPreviewRoute(null);
+    try {
+      const [route]=await signatureRequest<DrivingRoute[]>(accountId,'smartdrive/directions',{
+        method:'POST',signal:controller.signal,body:{
+          start:{latitude:origin.latitude,longitude:origin.longitude},
+          end:{latitude:station.latitude,longitude:station.longitude},accuracy:origin.accuracy??0,
+        },
+      });
+      if(!controller.signal.aborted){
+        setPreviewRoute(route??null);
+        setRouteStatus(route?'idle':'none');
+      }
+    } catch (error) {
+      if(!controller.signal.aborted)setRouteStatus(error instanceof Error&&error.message==='422'?'none':'unavailable');
+    } finally {
+      if(previewRequest.current===controller)previewRequest.current=null;
+    }
+  }
+
   function resetResults() {
     setPoints([]);
-    setSelectedId('');
+    selectPoint('');
     setStatus('idle');
     setPriceUnavailable(false);
   }
@@ -119,7 +157,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
 
   return <ToolPanel id={'signature28-'+mode} title={mode==='fuel'?'AutoCare Fuel Finder':'AutoCare Service Finder'}
     icon={mode==='fuel'?<Fuel size={20}/>:<Wrench size={20}/>}>
-    <div className="ac-finder ac-discovery">
+    <div className="ac-finder ac-discovery" data-finder={mode}>
       <div className="ac-discovery-toolbar"><LocationPicker accountId={accountId} t={t} label={t('Zonă de căutare','Search area')} value={origin}
         disabled={locked} onChange={zone=>{setOrigin(zone);resetResults();}}/>
       <div className="ac-finder-filters">
@@ -153,7 +191,10 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
         <div className="ac-discovery-map ac-finder-map" id={'finder-map-'+mode} key={origin?origin.latitude+','+origin.longitude+':'+radius:'default-area'}>
           <RoadMapView points={emptyTrack} active={false} english={locale==='en-GB'}
             initialArea={origin?locationMapArea(origin,mapZoom[radius]):{...defaultAutoPointsArea,zoom:8}}
-            autoPoints={markers} onAutoPoint={id=>{setNameFilter('');setSavedOnly(false);setSelectedId(id);}}/>
+            autoPoints={markers} plannedRoute={point?previewRoute?.geometry.coordinates:undefined}
+            routeStart={point&&previewRoute&&origin?[origin.longitude,origin.latitude]:undefined}
+            destination={point&&previewRoute?point:undefined}
+            onAutoPoint={id=>{setNameFilter('');setSavedOnly(false);selectPoint(id);}}/>
         </div>
         <section className="ac-discovery-sheet" data-expanded={expanded}>
           <div className="ac-discovery-grip" aria-hidden="true"/>
@@ -168,12 +209,12 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
           </header>
           {status==='done'&&<div className="ac-discovery-list-tools">
             <label>{t('Filtrează după nume sau adresă','Filter by name or address')}
-              <input type="search" value={nameFilter} onChange={event=>setNameFilter(event.target.value)}/></label>
-            <button type="button" aria-pressed={savedOnly} onClick={()=>setSavedOnly(!savedOnly)}><Star size={16}/> {t('Favorite','Favourites')}</button>
+              <input type="search" value={nameFilter} onChange={event=>{setNameFilter(event.target.value);selectPoint('');}}/></label>
+            <button type="button" aria-pressed={savedOnly} onClick={()=>{setSavedOnly(!savedOnly);selectPoint('');}}><Star size={16}/> {t('Favorite','Favourites')}</button>
           </div>}
           <ul className="ac-finder-results-list" aria-label={t('Locații găsite','Locations found')}>
             {visible.map(item=><li key={item.id}>
-              <button type="button" aria-pressed={item.id===selectedId} onClick={()=>setSelectedId(item.id)}>
+              <button type="button" aria-pressed={item.id===selectedId} onClick={()=>selectPoint(item.id)}>
                 <span className="ac-discovery-result-icon">{mode==='fuel'?<Fuel size={18}/>:<Wrench size={18}/>}</span>
                 <span className="ac-discovery-result-copy"><strong>{name(item)}</strong>
                   <small>{item.address??t('Adresă nepublicată','Address unavailable')} · {formattedDistance(item)}</small>
@@ -181,6 +222,8 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
                   {mode==='service'&&item.category==='tyres'&&<small>{serviceLabels.tyres}</small>}
                   {item.providerQuote&&<span>{item.providerQuote.price.toLocaleString(locale,{minimumFractionDigits:2})} RON/L
                     {!Number.isFinite(freshPrice(item))&&' · '+t('Preț vechi','Outdated price')}</span>}
+                  {Number.isFinite(lowestPrice)&&freshPrice(item)===lowestPrice&&
+                    <span className="ac-discovery-best">{t('Cel mai mic preț recent','Lowest recent price')}</span>}
                 </span>
               </button>
             </li>)}
@@ -198,8 +241,14 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
           <a href={'https://www.google.com/maps/dir/?api=1&destination='+point.latitude+','+point.longitude}
             target="_blank" rel="noopener noreferrer"><Navigation size={16}/> {t('Navighează','Get directions')}</a>
           {smartDriveAvailable&&<button type="button" onClick={()=>void sendDestination('smartdrive',point)}>SmartDrive</button>}
+          <button type="button" disabled={routeStatus==='loading'||(origin?.accuracy??0)>500} onClick={()=>void showRoute(point)}>
+            {routeStatus==='loading'?t('Se calculează…','Planning…'):t('Previzualizează traseul','Preview route')}
+          </button>
           {(signature27Qa()||signature30Enabled('travel'))&&<button type="button" onClick={()=>void sendDestination('travel',point)}>{t('Planifică în Travel','Plan in Travel')}</button>}
         </div>
+        {routeStatus==='unavailable'&&<small role="status">{t('Rutarea este temporar indisponibilă.','Routing is temporarily unavailable.')}</small>}
+        {routeStatus==='none'&&<small role="status">{t('Nu există traseu auto între locații.','No driving route connects these places.')}</small>}
+        {previewRoute&&<small role="status">{(previewRoute.distance/1000).toLocaleString(locale,{maximumFractionDigits:1})} km · {Math.ceil(previewRoute.duration/60)} min · {t('De la zona aleasă','From the selected area')}</small>}
         {mode==='fuel'&&<>
           {quote?<p>{quote.price.toLocaleString(locale,{minimumFractionDigits:2})} RON/L · <time dateTime={quote.updated}>{new Date(quote.updated).toLocaleString(locale)}</time> ·
             {' '}<a href={quote.source} target="_blank" rel="noopener noreferrer">AutoMetric.ro · CC BY 4.0</a>{!isFresh&&' · '+t('Preț vechi','Outdated price')}</p>

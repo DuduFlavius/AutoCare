@@ -1251,7 +1251,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                   <MaintenanceForecast data={data} records={data.records} vehicleId={filter||primaryVehicleId} preview={!!previewData}
                     onUpdateMileage={()=>navigate('Kilometraj')} onUpgrade={()=>navigate('Abonament')}/>
                 </div>}
-                {tab==='Smart Alerts'&&!previewData&&accountId&&<PremiumSmartAlerts key={accountId} accountId={accountId} en={language==='en'} money={moneyDisplay}/>}
+                {tab==='Smart Alerts'&&!previewData&&accountId&&<PremiumSmartAlerts overview key={accountId} accountId={accountId} en={language==='en'} money={moneyDisplay}/>}
                 {tab==='Monthly Review'&&<PremiumDownloads monthlyOnly data={data} language={language} currency={currency} rate={currentRate}
                   preview={!!previewData} navigate={navigate}/>}
                 {tab==='Mechanic AI'&&<>

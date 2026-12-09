@@ -1,10 +1,17 @@
 'use client';
 
-import {useEffect, useRef, useState} from 'react';
-import {MapPin} from 'lucide-react';
+import {useEffect,useRef,useState} from 'react';
+import {Clock3,LocateFixed,MapPin,Navigation,ShieldCheck} from 'lucide-react';
+import {segmentMeters,type GPSFix} from '@/lib/gps-tracking';
+import {ActionMenu} from '../action-menu';
+import {requestConfirmation} from '../premium-dialogs';
+import RoadMapView from '../road-map';
+import {signatureRequest} from './signature-request';
+import styles from './premium-experiences.module.css';
 
-type ParkingSpot = {latitude:number; longitude:number; accuracy:number; savedAt:number};
+type ParkingSpot = {latitude:number; longitude:number; accuracy:number; savedAt:number; address?:string};
 const retentionMs = 7 * 24 * 60 * 60 * 1000;
+const noTrack: GPSFix[] = [];
 
 function readSpot(storageKey:string) {
   const spot = JSON.parse(localStorage.getItem(storageKey) ?? 'null') as ParkingSpot | null;
@@ -21,12 +28,15 @@ function readSpot(storageKey:string) {
 export function SmartParkingQa({accountId,language}:{accountId:string; language:'ro'|'en'}) {
   const storageKey = 'autocare:qa-parking:' + accountId;
   const [spot,setSpot] = useState<ParkingSpot | null>(null);
+  const [distance,setDistance] = useState<number|null>(null);
   const [pending,setPending] = useState(false);
-  const [status,setStatus] = useState<'location'|'storage'|'copied'|'copy'|null>(null);
-  const mounted = useRef(false);
+  const [addressPending,setAddressPending] = useState(false);
+  const [status,setStatus] = useState<'location'|'storage'|'address'|null>(null);
+  const positionRequest = useRef(0);
+  const addressRequest = useRef<AbortController|null>(null);
+  const locale=language==='en'?'en-GB':'ro-RO';
   const t = (ro:string,en:string) => language === 'en' ? en : ro;
   useEffect(() => {
-    mounted.current = true;
     function refresh() {
       try {setSpot(readSpot(storageKey));}
       catch {setSpot(null);setStatus('storage');}
@@ -36,65 +46,119 @@ export function SmartParkingQa({accountId,language}:{accountId:string; language:
     window.addEventListener('storage',update);
     window.addEventListener('focus',refresh);
     return () => {
-      mounted.current = false;
+      positionRequest.current++;
+      addressRequest.current?.abort();
       window.removeEventListener('storage',update);
       window.removeEventListener('focus',refresh);
     };
   },[storageKey]);
+  useEffect(()=>{
+    if(!spot)return;
+    const timeout=window.setTimeout(()=>{
+      try {setSpot(readSpot(storageKey));setDistance(null);}
+      catch {setStatus('storage');setSpot(null);}
+    },Math.max(1,spot.savedAt+retentionMs-Date.now()));
+    return ()=>window.clearTimeout(timeout);
+  },[spot,storageKey]);
 
-  function mark() {
+  function locate(action:'mark'|'measure') {
     setStatus(null);
     if (!navigator.geolocation) {setStatus('location');return;}
+    const revision=++positionRequest.current;
     setPending(true);
     navigator.geolocation.getCurrentPosition(({coords}) => {
-      if (!mounted.current) return;
-      const next = {latitude:coords.latitude,longitude:coords.longitude,accuracy:coords.accuracy,savedAt:Date.now()};
+      if (revision!==positionRequest.current) return;
       try {
+        if(!Number.isFinite(coords.accuracy)||coords.accuracy>2000){setStatus('location');return;}
+        if(action==='measure'&&spot){
+          setDistance(segmentMeters(spot,{latitude:coords.latitude,longitude:coords.longitude}));
+          return;
+        }
+        addressRequest.current?.abort();
+        setAddressPending(false);
+        const next = {latitude:coords.latitude,longitude:coords.longitude,accuracy:coords.accuracy,savedAt:Date.now()};
         localStorage.setItem(storageKey,JSON.stringify(next));
         setSpot(next);
+        setDistance(null);
       } catch {setStatus('storage');}
       finally {setPending(false);}
     }, () => {
-      if (!mounted.current) return;
+      if (revision!==positionRequest.current) return;
       setPending(false);
       setStatus('location');
     }, {enableHighAccuracy:true,maximumAge:0,timeout:12000});
   }
 
-  function remove() {
-    try {localStorage.removeItem(storageKey);setSpot(null);setStatus(null);}
-    catch {setStatus('storage');}
+  async function resolveAddress() {
+    if(!spot||addressRequest.current)return;
+    const controller=new AbortController();
+    addressRequest.current=controller;
+    setAddressPending(true);setStatus(null);
+    try {
+      const result=await signatureRequest<{name:string;details:string}|null>(accountId,'smartdrive/place-label',{
+        method:'POST',signal:controller.signal,body:{latitude:spot.latitude,longitude:spot.longitude},
+      });
+      if(controller.signal.aborted)return;
+      if(!result?.name){setStatus('address');return;}
+      const current=readSpot(storageKey);
+      if(!current||current.savedAt!==spot.savedAt)return;
+      const next={...current,address:[result.name,result.details].filter(Boolean).join(' · ')};
+      localStorage.setItem(storageKey,JSON.stringify(next));
+      setSpot(next);
+    } catch {if(!controller.signal.aborted)setStatus('address');}
+    finally {
+      if(addressRequest.current===controller){addressRequest.current=null;setAddressPending(false);}
+    }
   }
 
-  const coordinates = spot ? spot.latitude.toFixed(5) + ', ' + spot.longitude.toFixed(5) : '';
+  async function remove() {
+    if(!await requestConfirmation(t('Ștergi locul de parcare salvat?','Remove the saved parking spot?')))return;
+    try {
+      positionRequest.current++;
+      addressRequest.current?.abort();
+      localStorage.removeItem(storageKey);
+      setSpot(null);setDistance(null);setStatus(null);setPending(false);
+    } catch {setStatus('storage');}
+  }
+
   const messages = {
-    location:t('Locația nu este disponibilă. Verifică permisiunea aplicației.','Location is unavailable. Check location permission.'),
+    location:t('Locația nu este disponibilă sau este prea aproximativă. Verifică permisiunea GPS.','Your location is unavailable or too approximate. Check location permission.'),
     storage:t('Locul nu poate fi accesat în stocarea browserului.','The parking spot cannot be accessed in browser storage.'),
-    copied:t('Coordonate copiate.','Coordinates copied.'),
-    copy:t('Copierea nu este disponibilă. Selectează coordonatele afișate.','Copying is unavailable. Select the displayed coordinates.'),
+    address:t('Adresa nu este disponibilă. Marcajul salvat rămâne pe hartă.','The address is unavailable. The saved pin remains on the map.'),
   };
-  return <section className="card stack" aria-labelledby="smart-parking-qa" data-workspace-ui>
-    <h3 id="smart-parking-qa"><MapPin size={18} aria-hidden="true"/> Smart Parking</h3>
-    <p>{t('Locul salvat este disponibil pe acest dispozitiv timp de 7 zile.','Your saved spot is available on this device for 7 days.')}</p>
-    {spot && <p><strong>{coordinates}</strong> · {t('Precizie','Accuracy')} ±{Math.ceil(spot.accuracy)} m
-      {' · '}<time dateTime={new Date(spot.savedAt).toISOString()}>{new Date(spot.savedAt).toLocaleString(language === 'en' ? 'en-GB' : 'ro-RO')}</time>
-    </p>}
-    <div className="row">
-      <button type="button" className="button primary" disabled={pending} onClick={mark}>
-        {pending ? t('Se caută locația…','Finding location…') : spot ? t('Actualizează locul','Update saved spot') : t('Marchează locul','Mark parking spot')}
+  return <section className={styles.parking} aria-label="Smart Parking" data-workspace-ui>
+    <div className={styles.hero}>
+      <MapPin size={24} aria-hidden="true"/>
+      <div><h3>{spot?t('Loc de parcare salvat','Saved parking spot'):t('Unde ai parcat?','Where did you park?')}</h3>
+        <p>{spot?.address??t('Locul rămâne pe acest dispozitiv timp de 7 zile.','The spot stays on this device for 7 days.')}</p></div>
+      {spot&&<ActionMenu label={t('Opțiuni parcare','Parking options')}>
+        <button type="button" onClick={()=>void remove()}>{t('Șterge locul','Remove spot')}</button>
+      </ActionMenu>}
+    </div>
+    {spot&&<>
+      <div className={styles.parkingMap} key={spot.savedAt}>
+        <RoadMapView points={noTrack} active={false} english={language==='en'} destination={spot}
+          initialArea={{latitude:spot.latitude,longitude:spot.longitude,zoom:17}}/>
+      </div>
+      <dl className={styles.metrics}>
+        <div><Clock3 size={16}/><dt>{t('Ora parcării','Parked at')}</dt><dd><time dateTime={new Date(spot.savedAt).toISOString()}>{new Date(spot.savedAt).toLocaleString(locale,{dateStyle:'medium',timeStyle:'short'})}</time></dd></div>
+        <div><LocateFixed size={16}/><dt>{t('Distanță în linie dreaptă','Straight-line distance')}</dt><dd>{distance===null?'—':distance<1000?Math.round(distance)+' m':(distance/1000).toLocaleString(locale,{maximumFractionDigits:1})+' km'}</dd></div>
+      </dl>
+    </>}
+    <div className={styles.actions}>
+      <button type="button" className="button primary" disabled={pending} onClick={()=>locate('mark')}>
+        <MapPin size={16}/>{pending?t('Se caută locația…','Finding your location…'):spot?t('Actualizează locul','Update spot'):t('Marchează locul','Mark parking spot')}
       </button>
-      {spot && <>
+      {spot&&<>
+        <button type="button" className="button" disabled={pending} onClick={()=>locate('measure')}><LocateFixed size={16}/>{t('Calculează distanța','Check distance')}</button>
+        {!spot.address&&<button type="button" disabled={addressPending} onClick={()=>void resolveAddress()}>{addressPending?t('Se caută adresa…','Finding the address…'):t('Identifică adresa','Find the address')}</button>}
         <a className="button" rel="noopener noreferrer" target="_blank"
-          href={'https://www.openstreetmap.org/?mlat=' + spot.latitude.toFixed(5) + '&mlon=' + spot.longitude.toFixed(5) + '#map=18/' + spot.latitude.toFixed(5) + '/' + spot.longitude.toFixed(5)}>
-          {t('Vezi locul pe hartă','View spot on map')}
+          href={'https://www.google.com/maps/dir/?api=1&travelmode=walking&destination='+spot.latitude+','+spot.longitude}>
+          <Navigation size={16}/>{t('Indicații pe jos','Walking directions')}
         </a>
-        <button type="button" className="button" onClick={async () => {
-          try {await navigator.clipboard.writeText(coordinates);setStatus('copied');}
-          catch {setStatus('copy');}
-        }}>{t('Copiază coordonatele','Copy coordinates')}</button>
-        <button type="button" className="button" disabled={pending} onClick={remove}>{t('Șterge locul','Remove spot')}</button>
       </>}
     </div>
-    {status && <p role="status">{messages[status]}</p>}
+    {spot&&<small className={styles.footnote}><ShieldCheck size={14}/>{t('Pentru adresă sau indicații, locația este transmisă furnizorului doar la cererea ta.','Finding an address or directions shares the location with the respective provider when requested.')}</small>}
+    {status&&<p role="status">{messages[status]}</p>}
   </section>;
 }
