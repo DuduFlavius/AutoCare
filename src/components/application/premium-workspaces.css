@@ -177,6 +177,11 @@ html body .ac-workspace .ac-passport-list button.ac-record-title { display:block
     outline-color:#c1e3ee!important;
   }
   @media(max-width:600px) {
+    html body .app-shell.ac-workspace.ac-studio .ac-passport-summary button {
+      display:grid!important;grid-auto-flow:row;justify-items:center;justify-content:center!important;
+      gap:3px!important;padding:7px 3px!important;
+    }
+    html body .app-shell.ac-workspace.ac-studio .ac-passport-summary button strong { white-space:nowrap!important }
     html body .app-shell.ac-workspace.ac-studio .ac-passport-page .signature-view-nav button {
       white-space:nowrap!important;padding-inline:1px!important;
       font-size:clamp(.65rem,2.7vw,.76rem)!important;
@@ -238,7 +243,7 @@ html body .app-shell.ac-workspace>a.ws-skip:not(:focus) {
   .ac-passport-actions { display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr)) }
   .ac-passport-actions button { min-width:0;white-space:normal;padding-inline:8px }
   .ac-passport-page .signature-view-nav {
-    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;
+    display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.15fr) minmax(0,.85fr) minmax(0,1.1fr) minmax(0,1.1fr);gap:2px;
   }
   .ac-passport-page .signature-view-nav button {
     white-space:nowrap;padding-inline:1px;min-width:0;
