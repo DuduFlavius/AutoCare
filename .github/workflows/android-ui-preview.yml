@@ -129,6 +129,7 @@ jobs:
             mkdir -p "$RUNNER_TEMP/autocare-qa-artifact"
             cp "$apk" "$RUNNER_TEMP/autocare-qa-artifact/"
             printf 'commit=%s\ncertificate_sha256=%s\n' "$GITHUB_SHA" "$fingerprint" > "$RUNNER_TEMP/autocare-qa-artifact/build-identity.txt"
+            printf 'version_code=%s\n' "$(jq -r '.elements[0].versionCode' "$output/output-metadata.json")" >> "$RUNNER_TEMP/autocare-qa-artifact/build-identity.txt"
           fi
       - name: Archive Signature QA candidate
         if: github.ref == 'refs/heads/feature/signature-26-qa-followup'

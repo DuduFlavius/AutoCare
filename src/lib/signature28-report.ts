@@ -28,7 +28,8 @@ export async function signature28Report(kind:'market'|'obd'|'battery',vehicle:Ve
     report.table([{label:t('Data','Date'),ratio:.2},{label:t('Preț','Asking price'),ratio:.23},{label:t('Sursă','Source'),ratio:.57}],
       data.candidates.slice(0,100).map(row=>[row.date,money(row.price),row.url]));
   } else if(kind==='battery') {
-    const rows=entries.filter(row=>row.kind==='battery'||row.kind==='obd'&&row.voltage!==null).slice(0,100);
+    const rows=entries.filter((row):row is Extract<StoredSignatureEntry,{kind:'battery'|'obd'}>=>
+      row.kind==='battery'||row.kind==='obd'&&row.voltage!==null).slice(0,100);
     const context={resting:t('În repaus','Resting'),running:t('Motor pornit','Engine running'),unknown:t('Necunoscut','Unknown')};
     report.paragraph(t('Tensiuni măsurate. Starea de sănătate necesită un test separat.','Measured voltages. Battery health requires separate testing.'));
     if(!rows.length)report.paragraph(t('Nicio măsurătoare salvată.','No saved readings.'));
