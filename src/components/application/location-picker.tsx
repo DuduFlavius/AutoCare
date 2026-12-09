@@ -16,9 +16,9 @@ const emptyTrack: GPSFix[] = [];
 const countryView = {latitude:45.8,longitude:24.9,zoom:6.5};
 export const locationMapArea = (point: Coordinate, zoom:number) => ({...point,zoom});
 
-export function LocationPicker({accountId,t,label,value,onChange,bias,usePosition=true,disabled=false}: {
+export function LocationPicker({accountId,t,label,value,onChange,bias,usePosition=true,disabled=false,compact=false}: {
   accountId:string;t:Translate;label:string;value:ChosenLocation|null;onChange:(point:ChosenLocation)=>void;
-  bias?:Coordinate|null;usePosition?:boolean;disabled?:boolean;
+  bias?:Coordinate|null;usePosition?:boolean;disabled?:boolean;compact?:boolean;
 }) {
   const id=useId();
   const [query,setQuery]=useState('');
@@ -120,7 +120,14 @@ export function LocationPicker({accountId,t,label,value,onChange,bias,usePositio
     status==='saved'?t('Căutarea online este indisponibilă. Sunt afișate locațiile salvate.','Online search is unavailable. Showing saved places.'):
     status==='unavailable'?t('Căutarea adreselor este indisponibilă. Poți alege un punct pe hartă.','Address search is unavailable. You can pick a point on the map.'):'';
 
-  return <section className="ac-finder-location" aria-labelledby={id+'-label'} onBlur={event=>{
+  const controls=<div className="ac-finder-inline ac-v34-location-actions">
+      {usePosition&&<button type="button" disabled={disabled||locating} onClick={locate} aria-label={t('Folosește locația mea','Use my location')}><LocateFixed size={16}/><span>
+        {locating?t('Se caută locația…','Finding your location…'):t('Folosește locația mea','Use my location')}</span></button>}
+      <button type="button" disabled={disabled} aria-label={t('Alege pe hartă','Pick on map')} aria-expanded={mapOpen} onClick={()=>{if(mapOpen){mapRequest.current?.abort();setResolving(false);}setMapOpen(!mapOpen);}}>
+        <MapPin size={16}/> <span>{t('Alege pe hartă','Pick on map')}</span>
+      </button>
+    </div>;
+  return <section className="ac-finder-location" data-compact={compact||undefined} aria-labelledby={id+'-label'} onBlur={event=>{
     if(!query.trim()&&!event.currentTarget.contains(event.relatedTarget)){setEditing(false);setStatus('idle');}
   }}>
     <label htmlFor={id} id={id+'-label'}>{label}</label>
@@ -133,6 +140,7 @@ export function LocationPicker({accountId,t,label,value,onChange,bias,usePositio
           if(event.key==='Enter'&&suggestions.length){event.preventDefault();choose(suggestions[0]);}
           if(event.key==='Escape'){setEditing(false);setSuggestions([]);setStatus('idle');}
         }}/>
+      {compact&&controls}
     </div>
     {!!suggestions.length&&<ul className="ac-finder-suggestions" aria-label={t('Adrese sugerate','Suggested addresses')}>
       {suggestions.map((point,index)=><li key={point.name+':'+index}><button type="button" disabled={disabled} onClick={()=>choose(point)}>
@@ -140,13 +148,7 @@ export function LocationPicker({accountId,t,label,value,onChange,bias,usePositio
       </button></li>)}
     </ul>}
     {message&&<small role="status">{message}</small>}
-    <div className="ac-finder-inline">
-      {usePosition&&<button type="button" disabled={disabled||locating} onClick={locate}><LocateFixed size={16}/>
-        {locating?t('Se caută locația…','Finding your location…'):t('Folosește locația mea','Use my location')}</button>}
-      <button type="button" disabled={disabled} aria-expanded={mapOpen} onClick={()=>{if(mapOpen){mapRequest.current?.abort();setResolving(false);}setMapOpen(!mapOpen);}}>
-        <MapPin size={16}/> {t('Alege pe hartă','Pick on map')}
-      </button>
-    </div>
+    {!compact&&controls}
     {locationError&&<small role="status">{t('Locația nu este disponibilă. Caută o adresă sau alege pe hartă.','Location is unavailable. Search for an address or pick on the map.')}</small>}
     {resolving&&<small role="status">{t('Se caută numele zonei…','Finding the area name…')}</small>}
     {mapOpen&&<div className="ac-finder-map">

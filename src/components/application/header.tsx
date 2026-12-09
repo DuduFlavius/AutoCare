@@ -4,6 +4,7 @@ import LanguageMenu from '../language-menu';
 import { useApplicationLanguage } from '../application-locale';
 export default function ApplicationHeader({
   title,
+  studio=false,
   android,
   name,
   unread,
@@ -23,6 +24,7 @@ export default function ApplicationHeader({
   onHome?: () => void;
   onHelp: () => void;
   title: string;
+  studio?: boolean;
   reference?:boolean;
   android?:boolean;
   name: string;
@@ -46,7 +48,7 @@ export default function ApplicationHeader({
         {isHome && !android && <button type="button" className="ac-native-menu-trigger" onClick={onMenu} aria-haspopup="dialog" aria-expanded={menuOpen} aria-label={en?'Open menu':'Deschide meniul'}><Ellipsis size={22} aria-hidden="true"/></button>}
         {!isHome && onHome && <button className="rg-mobile-back" type="button" onClick={onHome} aria-label={en ? 'Back to Home' : 'Înapoi la Acasă'}><ArrowLeft size={20}/></button>}
         <div className="rg-mobile-title">
-          {isHome?<span className="rg-m-brand">{android?<img src="/brand/autocare-pearl-mark.svg" width={32} height={32} alt=""/>:<CarFront size={25} aria-hidden="true"/>}<span>AutoCare{android&&premium&&<small>Premium</small>}</span></span>:<h1 title={title}>{title}</h1>}
+          {isHome||studio?<span className="rg-m-brand">{android?<img src="/brand/autocare-pearl-mark.svg" width={32} height={32} alt=""/>:<CarFront size={25} aria-hidden="true"/>}<span>AutoCare{android&&premium&&<small>Premium</small>}</span></span>:<h1 title={title}>{title}</h1>}
         </div>
         <div className="rg-mobile-controls">
           <button type="button" className="uc-notification-entry" onClick={onNotifications} aria-label={en?'Notifications':'Notificări'}><Bell size={20}/>{unread>0&&<small>{unread>99?'99+':unread}</small>}</button>

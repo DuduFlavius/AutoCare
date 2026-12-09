@@ -171,6 +171,7 @@ export function MarketValue({car,ledger,t}:{car:SignatureData['vehicles'][number
   }):[];
   return <ToolPanel id="signature28-market" title="AutoCare Market Value" icon={<TrendingUp size={20}/>}>
     <div className="ac-finder">
+      <div className="ac-v34-market-grid">
       <section className="ac-value-hero">
         <header><span><CarFront size={26}/></span><div><h4>{car.brand} {car.model}</h4>
           <small>{[car.year,car.engine??car.fuel,car.odometer.toLocaleString(locale)+' km'].filter(Boolean).join(' · ')}</small></div></header>
@@ -185,19 +186,19 @@ export function MarketValue({car,ledger,t}:{car:SignatureData['vehicles'][number
               <div><strong>{money(range.latest.high)}</strong><small>{t('Limită superioară','Upper bound')}</small></div></div></>}
         </div>
       </section>
-      {range.latest&&<><div className="ac-valuation-metrics">
+      {range.latest&&<div className="ac-v34-market-evidence"><div className="ac-valuation-metrics">
         <div><CarFront size={18}/><strong>{range.latest.count}</strong><small>{t('Oferte comparabile','Comparable listings')}</small></div>
         <div><CalendarDays size={18}/><strong>{month(range.latest.month)}</strong><small>{t('Perioada ofertelor','Listing period')}</small></div>
         <div><TrendingUp size={18}/><strong>{range.changePercent===null?'—':new Intl.NumberFormat(locale,{style:'percent',signDisplay:'exceptZero',maximumFractionDigits:1}).format(range.changePercent/100)}</strong><small>{t('Evoluție între luni','Change between months')}</small></div>
       </div>
       <section className="ac-value-chart" aria-label={t('Distribuția prețurilor pe piață','Market price distribution')}>
         <h4>{t('Distribuția prețurilor pe piață','Market price distribution')}</h4>
-        {histogram.length?<ul>{histogram.map(({low,high,count},i)=><li key={i}>
-          <div className="ac-value-bar-track"><span style={{height:count/Math.max(...histogram.map(row=>row.count))*100+'%'}} tabIndex={0}
-            aria-label={money(low)+' – '+money(high)+' · '+count} title={money(low)+' – '+money(high)+' · '+count}/></div>
-          <small>{money(low)}</small>
-        </li>)}</ul>:<p>{t('Sunt necesare minimum opt prețuri comparabile pentru a afișa distribuția.','At least eight comparable prices are needed to show the distribution.')}</p>}
-      </section></>}
+        {histogram.length?<SignaturePlot mode="bar" accent="cost" compact
+          points={histogram.map(({low,high,count})=>({key:String(low),label:money(low),value:count,detail:money(low)+' – '+money(high)}))}
+          title={t('Distribuția ofertelor','Listing distribution')} selectLabel={t('Alege intervalul','Choose a price range')}
+          format={value=>new Intl.NumberFormat(locale,{maximumFractionDigits:1}).format(value)} empty=""/>:<p>{t('Sunt necesare minimum opt prețuri comparabile pentru a afișa distribuția.','At least eight comparable prices are needed to show the distribution.')}</p>}
+      </section></div>}
+      </div>
       <div className="ac-finder-inline">
         <button type="button" disabled={ledger.busy} onClick={ledger.retry}>{t('Actualizează evaluarea','Refresh valuation')}</button>
         {range.latest&&<SignatureReportButton kind="market" vehicle={car.id} t={t} params={{currency,yearWindow:String(yearWindow),
@@ -258,12 +259,13 @@ export function RecallMonitor({accountId,car,ledger,t}:{accountId:string;car:Sig
   const recalls = ledger.rows.filter(row=>row.kind==='recall');
   const current = recalls.filter((row,index)=>recalls.findIndex(item=>item.campaign.toUpperCase()===row.campaign.toUpperCase())===index);
   return <ToolPanel id="signature28-recall" title="AutoCare Recall Monitor" icon={<CircleAlert size={20}/>}>
-    <div className="ac-finder"><section className="ac-diagnostic-hero">
+    <div className="ac-finder"><div className="ac-v34-recall-grid"><section className="ac-diagnostic-hero">
       <small>{t('Siguranța vehiculului','Vehicle safety')}</small>
       <strong>{car.brand} {car.model}</strong>
       <small>{car.year} · {t('Campanii de rechemare','Recall campaigns')}</small>
       <p>{current.filter(row=>row.resolution!=='completed').length} · {t('Campanii confirmate în așteptare','Confirmed campaigns pending')}</p>
     </section>
+    <section className="ac-v34-recall-sources"><h4>{t('Verifică sursele oficiale','Check official sources')}</h4>
     <p>{t('Pentru un vehicul din România, confirmă eligibilitatea VIN la rețeaua producătorului. Căutarea NHTSA verifică doar marca, modelul și anul pentru piața SUA.',
       'For a Romanian vehicle, confirm VIN eligibility with the manufacturer’s dealer network. The NHTSA lookup only checks make, model and model year for the US market.')}</p>
     <div className="ac-finder-inline">{trustedLink('https://www.rarom.ro/?page_id=300784',t('Campanii de rechemare RAR','Romanian Automotive Register recalls'))}
@@ -273,6 +275,7 @@ export function RecallMonitor({accountId,car,ledger,t}:{accountId:string;car:Sig
     {result && (result.length ? <ul className="ac-driver-list">{result.map(row=><li key={row.id}>
       <details><summary>{row.id} · {row.component}</summary><p lang="en">{row.summary}</p>{trustedLink(row.url,t('Campanie NHTSA','NHTSA campaign'))}</details>
     </li>)}</ul> : <p>{t('Sursa SUA nu a returnat campanii pentru această combinație.','The US source returned no campaigns for this combination.')}</p>)}
+    </section></div>
     {current.some(row=>row.resolution!=='completed') && <p role="status">{t('Ai campanii confirmate în așteptare.','You have confirmed campaigns awaiting completion.')}</p>}
     <EntryForm ledger={ledger} t={t} title={t('Înregistrează o campanie confirmată','Record a confirmed campaign')} onSave={form=>({kind:'recall',date:field(form,'date'),campaign:field(form,'campaign'),
       url:field(form,'url'),resolution:field(form,'resolution') as 'confirmed'|'booked'|'completed'})}>
@@ -299,17 +302,19 @@ export function BatteryReadings({ledger,t,vehicle}:{ledger:Ledger;t:Translate;ve
   const source = {'adapter-live':t('Adaptor conectat','Connected adapter'),'adapter-export':t('Export adaptor','Adapter export'),
     'workshop-report':t('Raport service','Workshop report')};
   return <ToolPanel id="signature28-battery-readings" title="Battery Monitor" icon={<BatteryCharging size={20}/>}>
-    <div className="ac-finder"><section className="ac-diagnostic-hero">
+    <div className="ac-finder"><div className="ac-v34-battery-grid"><section className="ac-diagnostic-hero">
       <small>{t('Ultima măsurătoare manuală în repaus','Latest manual resting reading')}</small>
       <strong>{latest?latest.voltage.toLocaleString(t('ro-RO','en-GB'),{minimumFractionDigits:2})+' V':'—'}</strong>
       {latest&&<p>{latest.date}</p>}
-    </section>
     <p>{t('Tensiunea măsurată. Starea de sănătate a bateriei necesită un test separat.','Measured voltage. Battery health requires a separate test.')}</p>
+    </section><div className="ac-v34-battery-trend">
     {!!(readings.length||obd.length)&&<div><SignatureReportButton kind="battery" vehicle={vehicle} t={t}/></div>}
     {latest && batteryAnomaly(latest.voltage,rest.slice(1,11).map(row=>row.voltage)) &&
       <p role="status">{t('Ultima citire în repaus diferă cu cel puțin 0,5 V de istoricul tău.','The latest resting reading differs by at least 0.5 V from your history.')}</p>}
+    {rest.length===0&&<p role="status">{t('Istoricul de tensiune apare după prima măsurătoare în repaus.','The voltage history appears after your first resting measurement.')}</p>}
     {!!rest.length && <SignaturePlot points={rest.slice(0,30).reverse().map(row=>({key:row.id,label:row.date,value:row.voltage}))}
       title={t('Tensiune în repaus','Resting voltage')} format={value=>value.toFixed(2)+' V'} empty="" selectLabel={t('Alege punctul','Select data point')} compact/>}
+    </div></div>
     <EntryForm ledger={ledger} t={t} title={t('Adaugă o măsurătoare','Add a reading')} onSave={form=>({kind:'battery',date:field(form,'date'),
       voltage:numeric(form,'voltage'),context:field(form,'context') as 'resting'|'running'|'unknown'})}>
       <label>{t('Tensiune măsurată (V)','Measured voltage (V)')}<input name="voltage" type="number" min="1" max="35" step=".01" required/></label>
@@ -387,10 +392,10 @@ export function TyreMeasurements({ledger,t,history}:{ledger:Ledger;t:Translate;h
     <div className="ac-signature-tyres-layout">
       <section className="ac-signature-panel">
         <h4><ClipboardCheck size={16}/> {t('Profil pe poziții','Tread by position')}</h4>
-        <div className="ac-signature-tyre-corners" role="group" aria-label={t('Alege poziția roții','Select wheel position')}>
+        <div className="ac-signature-tyre-corners ac-v34-wheel-layout" role="group" aria-label={t('Alege poziția roții','Select wheel position')}>
           {(Object.keys(positions) as (keyof typeof positions)[]).map(position=>{
             const reading=rows.find(row=>row.position===position);
-            return <div key={position} data-measurement={reading?'recorded':'missing'}>
+            return <div key={position} data-wheel={position} data-measurement={reading?'recorded':'missing'}>
               <button type="button" aria-pressed={selected===position} onClick={()=>setSelected(position)}><CircleDot size={17}/> {positions[position]}</button>
               <b>{reading?depth.format(reading.depth)+' mm':'—'}</b>
               <small>{reading?displayDate(reading.date):t('Fără măsurătoare','No measurement')}</small>

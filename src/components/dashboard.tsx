@@ -39,7 +39,8 @@ import './application/mobile-reference.css';
 import './application/workspace-frame.css';
 import './application/maintenance-timeline.css';
 import { premiumModuleEntries } from './application/premium-intelligence-hub';
-import {SignatureWorkspaceToolbar} from './application/signature-workspace-toolbar';
+import {SignatureStudio} from './application/signature34-studio';
+import './application/signature331.css';
 import { PremiumModule } from './application/premium-module';
 import { DigitalPassport } from './application/digital-passport';
 import { MoneyWorkspace } from './application/money-workspace';
@@ -313,11 +314,11 @@ function MileagePlanner({ data, preview, onUpdated, onError, mileageOnly = false
   }
   return (
     <section className="mileage-planner" data-signature-drive={!mileageOnly} data-live-map={!mileageOnly&&driveView==='live'}>
-      <div className="mileage-planner-heading">
+      {mileageOnly&&<div className="mileage-planner-heading">
         <div><span className="eyebrow">AUTOCARE · PLANIFICARE</span><h2>{mileageOnly ? 'Kilometrajul mașinilor' : 'SmartDrive GPS'}</h2>
           <p>{mileageOnly ? 'Calcule bazate pe kilometrajul introdus și termenele salvate în istoricul mașinii.' : 'Înregistrează traseul și sincronizează distanța cu întreținerea la salvare.'}</p></div>
         <span className="mileage-planner-icon"><Gauge size={27}/></span>
-      </div>
+      </div>}
       {!cars.length && <div className="card"><p>Adaugă prima mașină în Garaj pentru a urmări întreținerea.</p></div>}
       {!mileageOnly && (
         <>
@@ -351,7 +352,7 @@ function MileagePlanner({ data, preview, onUpdated, onError, mileageOnly = false
               });
             }}/>
       )}
-      <div className="mileage-planner-grid" id="ac-mileage-editor">
+      <div className="mileage-planner-grid" id="ac-mileage-editor" hidden={!mileageOnly&&driveView!=='history'&&!editing}>
         {cars.map(v => {
           const planned = services.filter(r=>r.vehicleId===v.id);
           const due = planned.filter(r=>r.nextKm!=null).sort((a,b) => Number(a.nextKm)-Number(b.nextKm));
@@ -1069,7 +1070,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     catch(cause) { signOutPending.current = false; setError(cause instanceof Error?cause.message:'Deconectarea nu a reușit. Încearcă din nou.'); setSigningOut(false); }
   }
   return (
-    <ApplicationLanguageProvider language={language}><div className="app-shell ac-workspace ac-studio ac-reference-theme" data-language={language} data-settings-panel={settingsPanel} data-workspace-section={tab} data-signature-android={androidApk||undefined} data-update-busy={!!(modal || busy || recordDirty || recordSaving)} data-update-preview={!!previewData}>
+    <ApplicationLanguageProvider language={language}><div className="app-shell ac-workspace ac-studio ac-reference-theme" data-language={language} data-settings-panel={settingsPanel} data-workspace-section={tab} data-signature-studio={standalonePremium||tab==='Plan întreținere'||undefined} data-signature-android={androidApk||undefined} data-update-busy={!!(modal || busy || recordDirty || recordSaving)} data-update-preview={!!previewData}>
       <WorkspaceViewport service={tab==='Întreținere'}/>
       <a className="ws-skip" data-workspace-ui href="#workspace-main">{language==='en'?'Skip to workspace':'Sari la conținut'}</a>
       {launcherOpen && <Dialog title={language==='en'?'Search & quick actions':'Căutare și acțiuni rapide'} onClose={()=>setLauncherOpen(false)}><WorkspaceLauncher data={data} language={language} navigate={navigate} onCreate={kind=>{setLauncherOpen(false);setError('');setModal({kind: kind === 'vehicle' || activeCars.length ? kind : 'vehicle'});}} onRecord={record=>{setLauncherOpen(false);setModal({kind:record.kind as 'document'|'service'|'expense',record});}} onVehicle={id=>navigate('Garaj', 'push', id)} /></Dialog>}
@@ -1085,7 +1086,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
       </aside>
       {data&&!previewData&&<NativeTripSync ownerId={data.profile.userId} vehicles={data.vehicles.filter(v=>!v.archived)} onUpdated={refresh} onReview={()=>navigate('Plan întreținere')} english={language==='en'}/>}
       <SiteLanguage language={language} />
-      <ApplicationHeader android={androidApk} menuOpen={racingMenu} onMenu={()=>setRacingMenu(true)} onHelp={()=>void navigate('Centru de ajutor')} onHome={()=>void navigate('Dashboard')} reference onLanguage={changeLanguage} title={tab === 'Dashboard' ? (language==='en'?'Home':'Acasă') : (tab==='Feedback utilizatori'?(language==='en'?'User feedback':'Feedback utilizatori'):(workspaceSections.find(s=>s.id===tab)?.[language] ?? tab))} name={name} unread={data?.notifications.filter(n=>!n.readAt).length ?? 0} premium={!!data?.premium} onSearch={()=>setLauncherOpen(true)} onNotifications={()=>navigate('Notificări')} onAccount={()=>navigate('Cont')} onPremium={()=>navigate('Premium')} onSignOut={()=>void signOut()} signingOut={signingOut} preview={!!previewData}/>
+      <ApplicationHeader studio={standalonePremium} android={androidApk} menuOpen={racingMenu} onMenu={()=>setRacingMenu(true)} onHelp={()=>void navigate('Centru de ajutor')} onHome={()=>void navigate('Dashboard')} reference onLanguage={changeLanguage} title={tab === 'Dashboard' ? (language==='en'?'Home':'Acasă') : (tab==='Feedback utilizatori'?(language==='en'?'User feedback':'Feedback utilizatori'):(workspaceSections.find(s=>s.id===tab)?.[language] ?? tab))} name={name} unread={data?.notifications.filter(n=>!n.readAt).length ?? 0} premium={!!data?.premium} onSearch={()=>setLauncherOpen(true)} onNotifications={()=>navigate('Notificări')} onAccount={()=>navigate('Cont')} onPremium={()=>navigate('Premium')} onSignOut={()=>void signOut()} signingOut={signingOut} preview={!!previewData}/>
       <MobileNavigation android={androidApk} menuOpen={racingMenu} smartDrive={(androidApk||webSmartDriveQa)&&smartDriveEnabled} onMenu={()=>setRacingMenu(true)} tab={tab} navigate={navigate} path={previewData?'/previzualizare':'/cont'} onAdd={()=>setLauncherOpen(true)}/>
       <main id="workspace-main" tabIndex={-1} aria-busy={busy||!data}
         className={
@@ -1135,7 +1136,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
           </div>
         ) : (
           <>
-            {!['Feedback','Feedback utilizatori','Dashboard','Cont','AutoCare AI','Centru de ajutor','Centru de suport'].includes(tab) && <WorkspaceModuleHeader tab={tab} language={language}>
+            {!standalonePremium&&!['Feedback','Feedback utilizatori','Dashboard','Cont','AutoCare AI','Centru de ajutor','Centru de suport'].includes(tab) && <WorkspaceModuleHeader tab={tab} language={language}>
               {tab==='Cheltuieli'&&!needsVehicle ? (
                 <button className="primary" type="button" onClick={()=>setModal({kind:'expense'})}>
                   <Plus size={17}/>{language==='en'?'Add expense':'Adaugă cheltuială'}
@@ -1231,8 +1232,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                 onArchive={vehicle => { setError(''); setArchiveVehicleTarget(vehicle); }} onSelect={selectVehicle} onRefresh={refresh}
               />
             )}
-            {standalonePremium && <div className="ac-standalone-premium" data-workspace-ui>
-              <SignatureWorkspaceToolbar tab={tab} language={language} preview={!!previewData} premium={data.premium} navigate={navigate}/>
+            {standalonePremium && <SignatureStudio tab={tab} language={language} preview={!!previewData} premium={data.premium} navigate={navigate}>
               {data.premium && premiumModuleEntries(language,!!previewData).some(entry=>entry.enabled&&entry.name===tab) ? <>
                 {tab==='Digital Passport'&&<DigitalPassport key={data.profile.userId+':'+(vehicleDetail||'primary')} data={data} today={nowDate}
                   currency={currency} preview={!!previewData} money={moneyDisplay} initialVehicleId={vehicleDetail}
@@ -1266,7 +1266,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                   onRecord={record=>setModal({kind:record.kind as 'document'|'service'|'expense',record})}
                   onAskVehicle={(id,question)=>openVehicleAssistant(id,question,tab==='AutoCare OBD Connect'&&signature31Enabled('mechanic')?'Mechanic AI':'AutoCare AI')}/>}
               </> : <section className="ac-empty-premium"><h2>{language==='en'?'Workspace unavailable':'Spațiu indisponibil'}</h2><p>{language==='en'?'Explore the Premium modules available to your account.':'Explorează modulele Premium disponibile pentru contul tău.'}</p><button type="button" onClick={()=>navigate('Premium')}>AutoCare Premium</button></section>}
-            </div>}
+            </SignatureStudio>}
             {tab === 'Cheltuieli' && (needsVehicle ? <EmptyState module="expenses" needsVehicle={needsVehicle} onAction={()=>needsVehicle?openVehicleForm():setModal({kind:'expense'})}/> : <FinanceCenter
               onDelete={setDeleteRecordTarget} data={data} today={nowDate} preview={!!previewData} money={moneyDisplay} currency={currency}
               onEdit={record => setModal({ kind: record.kind as 'document' | 'service' | 'expense', record })}

@@ -1,0 +1,193 @@
+/* Shared surfaces for the independently composed Premium workspaces. */
+.ac-v34-studio {
+  --studio-ink:#10293c;
+  --studio-navy:#071b2b;
+  --studio-petrol:#104c61;
+  --studio-cyan:#8ed9e4;
+  --studio-line:var(--color-border);
+  --studio-surface:var(--surface-card,var(--color-surface));
+  display:grid;gap:14px;min-width:0;max-width:1536px;margin-inline:auto;align-content:start;
+}
+.ac-v34-identity {
+  min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) max-content;gap:12px;align-items:center;
+  padding:13px 15px;border:1px solid #306072;border-radius:20px;
+  background:radial-gradient(ellipse at 86% -90%,#36a8aa 0%,transparent 62%),linear-gradient(110deg,#081c2e,#10445a);
+  color:#eafaff;box-shadow:0 12px 28px #081e3029
+}
+.ac-v34-identity h1 {margin:0;font:700 clamp(1.25rem,3vw,2.2rem)/1.12 var(--font-ui,system-ui);letter-spacing:-.04em}
+.ac-v34-brand-token {inline-size:42px;block-size:42px;display:grid;place-items:center;flex:none;border:1px solid #90def475;border-radius:13px;color:#c0f6ff;background:#66d0ed1f}
+.ac-v34-studio-actions {display:flex;align-items:center;gap:6px}
+.ac-v34-studio-actions button {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px}
+.ac-v34-directory {inline-size:44px;padding-inline:0!important}
+.ac-v34-directory-list {display:grid;gap:5px}
+.ac-v34-directory-list button {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;text-align:start;min-height:44px}
+.ac-v34-directory-list button[aria-current=page] {outline:1px solid var(--color-primary);background:var(--color-primary-soft)}
+.ac-v34-studio .ac-driver-tool {min-width:0;max-width:none;padding:0!important;background:none!important;border:0!important;box-shadow:none!important}
+.ac-v34-studio .ac-driver-tool>h3:first-child,.ac-v34-studio #signature30-tyre>h2:first-child,.ac-v34-studio [data-mechanic] .ac-ai-brand-title {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ac-v34-studio .ac-advanced[id^=signature30] {padding:0!important;background:none!important;border:0!important}
+.ac-v34-studio .ac-module-vehicle {margin:0;max-width:22rem}
+.ac-v34-studio details>summary {list-style:none;cursor:pointer}
+.ac-v34-studio details>summary::-webkit-details-marker {display:none}
+.ac-v34-studio :is(.ac-module-sections,.ac-premium-workspace,.ac-driver-tool) details>summary:not(:has(svg:last-child))::after {content:"";display:inline-block;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-inline-start:.55rem;vertical-align:3px}
+.ac-v34-studio :is(.ac-module-sections,.ac-premium-workspace,.ac-driver-tool) details[open]>summary::after {transform:rotate(225deg);vertical-align:0}
+.ac-v34-studio :is(button,input,select,textarea):focus-visible {outline-offset:3px}
+.ac-v34-map-workspace {display:grid;grid-template-columns:minmax(0,1.52fr) minmax(310px,.87fr);min-width:0;gap:12px;align-items:start}
+.ac-v34-map-stage {min-width:0;position:relative;min-height:470px;border:1px solid var(--color-border);border-radius:22px;background:#dce7eb;isolation:isolate}
+.ac-v34-map-stage>.ac-finder-map,.ac-v34-map-stage>.ac-v34-parking-map {position:absolute;inset:0;border:0!important;border-radius:inherit!important;height:100%!important;overflow:hidden}
+html body #workspace-main .ac-v34-map-stage :is(.ac-road-map-canvas,.ac-road-map,.ac-raster-map) {height:100%!important;min-height:0!important}
+.ac-v34-map-tools {position:absolute;top:11px;inset-inline:11px;max-width:34rem;z-index:4;min-width:0;pointer-events:none}
+.ac-v34-map-tools>* {pointer-events:auto}
+.ac-v34-map-tools .ac-discovery-toolbar,.ac-v34-map-tools .ac-journey-controls {border-radius:18px!important;box-shadow:0 9px 25px #06162545}
+.ac-v34-map-sheet {min-width:0;border:1px solid var(--color-border);border-radius:20px;background:var(--surface-card);padding:11px;display:grid;gap:10px;overflow-wrap:anywhere;box-shadow:0 12px 25px #081e3010}
+.ac-v34-map-sheet .ac-discovery-sheet {padding:0;border:0;border-radius:0;box-shadow:none;background:none;min-width:0}
+.ac-v34-map-sheet .ac-finder-place {margin:0}
+.ac-v34-map-sheet .ac-discovery-grip {margin:3px auto 5px}
+.ac-v34-map-sheet .ac-discovery-result-copy {min-width:0}
+.ac-v34-map-sheet .ac-finder-results-list>li>button {border-radius:13px}
+.ac-v34-map-workspace[data-map-tone=journey] .ac-v34-map-stage {min-height:540px}
+.ac-v34-map-workspace[data-map-tone=journey] .ac-travel-summary {grid-template-columns:repeat(2,minmax(0,1fr));padding:8px}
+.ac-v34-map-workspace[data-map-tone=journey] .ac-travel-summary>div:nth-child(3) {border-inline-start:0}
+@layer autocare-workspace {
+  html body .app-shell.ac-workspace.ac-studio #workspace-main .ac-v34-identity h1,
+  html body .app-shell.ac-workspace.ac-studio #workspace-main .ac-v34-identity .ac-v34-studio-actions button {
+    color:#eafaff!important;-webkit-text-fill-color:currentColor!important
+  }
+  html body .app-shell.ac-workspace.ac-studio #workspace-main .ac-v34-identity .ac-v34-studio-actions button {
+    background:#194459!important;border-color:#6292a7!important
+  }
+}
+@media(min-width:901px){
+  html body .app-shell.ac-workspace.ac-reference-theme[data-signature-studio] .rg-sidebar.sidebar {
+    background:linear-gradient(165deg,#081b2b,#103c51)!important;border-color:#305970!important;
+    color:#e8f7ff!important;--color-muted:#b1cfdd;--color-text:#e8f7ff;--color-surface:#173d53;--color-surface-muted:#244d60
+  }
+  html body .app-shell.ac-workspace.ac-reference-theme[data-signature-studio] .rg-sidebar.sidebar :is(a,button,p,small,strong) {color:inherit}
+}
+@media(max-width:900px){
+  .ac-v34-identity {padding:9px 10px;gap:8px;border-radius:15px}
+  .ac-v34-identity h1 {font-size:clamp(1rem,5vw,1.3rem)}
+  .ac-v34-brand-token {width:34px;height:34px;border-radius:10px}
+  .ac-v34-brand-token svg {width:18px}
+  .ac-v34-back {inline-size:44px;padding-inline:0!important}
+  .ac-v34-back span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .ac-v34-map-workspace {grid-template-columns:minmax(0,1fr);gap:0}
+  .ac-v34-map-stage {min-height:clamp(380px,59dvh,580px);border-radius:20px 20px 0 0}
+  .ac-v34-map-workspace[data-map-tone=journey] .ac-v34-map-stage {min-height:clamp(460px,68dvh,650px)}
+  .ac-v34-map-tools {top:8px;inset-inline:8px}
+  .ac-v34-map-sheet {margin-top:-17px;z-index:5;position:relative;border-radius:20px 20px 14px 14px}
+  .ac-v34-map-sheet .ac-discovery-sheet {margin:0}
+  .ac-v34-studio {gap:8px;padding-block-end:calc(env(safe-area-inset-bottom) + 18px)}
+  html body .app-shell.ac-workspace[data-signature-studio] .rg-app-header {min-block-size:48px}
+}
+.ac-v34-map-tools .ac-discovery-toolbar {display:grid;grid-template-columns:minmax(0,1fr);padding:10px;gap:7px}
+.ac-v34-location-actions {flex-wrap:nowrap}
+.ac-finder-location[data-compact=true] .ac-finder-search {padding-inline-end:3px}
+.ac-finder-location[data-compact=true] .ac-v34-location-actions {gap:3px;flex:none}
+html body #workspace-main .ac-finder-location[data-compact=true] .ac-v34-location-actions button {min-width:42px;width:42px;min-height:42px;padding:0;gap:0}
+.ac-finder-location[data-compact=true] .ac-v34-location-actions button>span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ac-v34-finder-command {display:flex;justify-content:space-between;gap:6px;align-items:center}
+.ac-v34-finder-command button {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px}
+.ac-v34-map-tools .ac-finder-suggestions {padding:5px;border:1px solid var(--color-border);border-radius:11px;background:var(--color-surface)}
+.ac-v34-map-stage .leaflet-top.leaflet-right {top:145px}
+.ac-v34-map-workspace[data-map-tone=journey] .leaflet-top.leaflet-right {top:205px}
+.ac-v34-itinerary {display:grid;gap:10px;min-width:0}
+.ac-v34-itinerary h4 {margin:0;color:var(--color-text);font-size:1.04rem}
+.ac-v34-itinerary-stops {display:grid;gap:9px;padding:10px;background:var(--color-surface-muted);border-radius:12px}
+.ac-v34-itinerary-stops>span {display:flex;align-items:start;gap:8px;min-width:0}
+.ac-v34-itinerary-stops svg {flex:none;color:var(--color-primary)}
+.ac-v34-journey-command>p {background:var(--color-surface);padding:7px;border-radius:10px}
+.ac-v34-journey-command .ac-travel-places {grid-template-columns:minmax(0,1fr) 44px}
+.ac-v34-journey-command .ac-travel-places>.ac-finder-location {grid-column:1}
+.ac-v34-journey-command .ac-journey-swap {grid-column:2;grid-row:1/3}
+.ac-v34-journey-command .ac-journey-controls>.ac-finder-inline {display:flex}
+.ac-v34-invite-form {display:grid;gap:10px}
+.ac-v34-finance-grid,.ac-v34-market-grid,.ac-v34-battery-grid,.ac-v34-incident-flow {
+  display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:14px;min-width:0;align-items:start
+}
+.ac-v34-month-balance {
+  display:grid;gap:14px;padding:clamp(16px,3vw,26px);border-radius:20px;align-self:stretch;
+  color:#e7f8ff;background:radial-gradient(ellipse at 98% 0%,#1d6773,transparent 58%),linear-gradient(145deg,#071d30,#114457)
+}
+.ac-v34-month-balance>div {display:grid;gap:4px}
+.ac-v34-month-balance>div strong {font-size:clamp(1.7rem,4vw,2.85rem);line-height:1.04;letter-spacing:-.05em;white-space:nowrap;color:#fff!important}
+.ac-v34-month-balance dl {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding-top:10px;border-top:1px solid #b1e6f34f}
+.ac-v34-month-balance dt {font-size:.77rem;color:#c2dfe9;display:flex;align-items:center;gap:3px}
+.ac-v34-month-balance dd {margin:3px 0 0;font-weight:700;color:white;white-space:nowrap}
+.ac-v34-money-split header,.ac-v34-money-split header>div {display:flex;align-items:center;gap:5px}
+.ac-v34-money-split header {justify-content:space-between;flex-wrap:wrap}
+.ac-v34-money-split button[aria-pressed=true] {background:var(--color-primary-soft);color:var(--color-primary)}
+.ac-v34-money-donut {display:grid;grid-template-columns:minmax(128px,164px) minmax(0,1fr);align-items:center;gap:13px}
+.ac-v34-money-donut ul {display:grid;gap:8px;padding:0;list-style:none}
+.ac-v34-money-donut li {display:grid;grid-template-columns:8px minmax(0,1fr) max-content;gap:6px;align-items:center;font-size:.81rem}
+.ac-v34-money-donut li i {width:8px;height:8px;border-radius:50%}
+.ac-v34-money-donut li b {white-space:nowrap}
+.ac-v34-market-grid:not(:has(.ac-v34-market-evidence)) {grid-template-columns:minmax(0,1fr)}
+.ac-v34-market-evidence,.ac-v34-battery-trend {display:grid;gap:10px;min-width:0}
+.ac-v34-battery-trend {padding:14px;border:1px solid var(--color-border);border-radius:18px;background:var(--surface-card,var(--color-surface))}
+.ac-v34-incident-flow {grid-template-columns:minmax(175px, .34fr) minmax(0,1fr)}
+.ac-v34-incident-steps,.ac-v34-incident-editor {display:grid;gap:9px;min-width:0}
+.ac-v34-incident-steps button {text-align:start;display:flex;gap:8px;align-items:center}
+.ac-v34-incident-steps button span {display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:8px;background:var(--color-surface-muted);color:var(--color-text)}
+.ac-v34-incident-steps button[aria-current=step] {border-color:var(--color-primary);background:var(--color-primary-soft);color:var(--color-text)}
+.ac-v34-photo-upload {position:relative;display:grid;justify-items:center;gap:6px;padding:15px 8px;border:1px dashed var(--color-border);border-radius:14px;text-align:center;cursor:pointer}
+.ac-v34-file-control {position:absolute!important;inset:0;opacity:0;width:100%!important;height:100%!important;cursor:pointer}
+.ac-v34-photo-upload:focus-within {outline:2px solid var(--color-primary);outline-offset:3px}
+.ac-v34-viewfinder {position:relative;display:grid;place-items:center;width:104px;height:75px;margin:auto;color:#a6eafa}
+.ac-v34-viewfinder i {position:absolute;width:18px;height:18px;border:2px solid #9deafa}
+.ac-v34-viewfinder i:nth-child(1) {inset:0 auto auto 0;border-right:none;border-bottom:none;border-radius:7px 0 0}
+.ac-v34-viewfinder i:nth-child(2) {inset:0 0 auto auto;border-left:none;border-bottom:none;border-radius:0 7px 0 0}
+.ac-v34-viewfinder i:nth-child(3) {inset:auto auto 0 0;border-right:none;border-top:none;border-radius:0 0 0 7px}
+.ac-v34-viewfinder i:nth-child(4) {inset:auto 0 0 auto;border-left:none;border-top:none;border-radius:0 0 7px}
+.ac-v34-wheel-layout {position:relative;isolation:isolate;column-gap:32px!important}
+.ac-v34-wheel-layout::before {content:"";position:absolute;inset:18px calc(50% - 13px);border:1px solid var(--color-border);border-radius:20px;background:var(--color-surface-muted);z-index:-1}
+@media(max-width:900px){
+  .ac-v34-finance-grid,.ac-v34-market-grid,.ac-v34-battery-grid,.ac-v34-incident-flow {grid-template-columns:minmax(0,1fr);gap:10px}
+  .ac-v34-incident-steps {grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  .ac-v34-incident-steps button {min-width:0;min-height:54px;padding:4px!important;display:grid;justify-items:center;font-size:.72rem;text-align:center}
+}
+@media(max-width:430px){
+  .ac-v34-money-donut {grid-template-columns:minmax(0,1fr);justify-items:center}
+  .ac-v34-money-donut>.rg-signature-ring {max-width:150px;width:100%}
+  .ac-v34-money-donut ul {width:100%;margin:0}
+}
+.ac-v34-review-grid,.ac-v34-alert-workbench {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);gap:14px;align-items:start}
+.ac-v34-review-grid>:only-child,.ac-v34-alert-workbench>:only-child {grid-column:1/-1}
+.ac-v34-review-comments,.ac-v34-alert-settings {padding:14px;border:1px solid var(--color-border);border-radius:16px;background:var(--surface-card,var(--color-surface))}
+.ac-v34-alert-inbox,.ac-v34-review-grid>* {min-width:0}
+.ac-v34-studio .ac-passport-identity .ac-passport-actions {margin:0;gap:6px;grid-area:actions}
+.ac-v34-studio .ac-passport-identity {grid-template-areas:"vehicle odometer" "specs actions"}
+.ac-v34-studio .ac-passport-identity>.ac-passport-vehicle {grid-area:vehicle}
+.ac-v34-studio .ac-passport-identity>.ac-passport-odometer {grid-area:odometer}
+.ac-v34-studio .ac-passport-identity>.ac-passport-specs {grid-area:specs;min-width:0;grid-column:auto}
+.ac-v34-studio .ac-passport-identity>.ac-passport-actions button {color:#ebf9ff!important;background:#143f54!important;border-color:#5a8397!important}
+.mileage-planner[data-signature-drive=true] .mileage-planner-grid[hidden] {display:none!important}
+.mileage-planner[data-signature-drive=true] .ac-signature-drive-nav {max-width:1536px;margin-inline:auto}
+@media(min-width:901px){
+  .ac-v34-map-workspace:not([data-map-tone=journey]):not([data-map-tone=parking]) {grid-template-columns:minmax(310px,.82fr) minmax(0,1.55fr)}
+  .ac-v34-map-workspace:not([data-map-tone=journey]):not([data-map-tone=parking]) .ac-v34-map-stage {grid-area:1/2}
+  .ac-v34-map-workspace:not([data-map-tone=journey]):not([data-map-tone=parking]) .ac-v34-map-sheet {grid-area:1/1}
+  .ac-v34-studio .ac-obd-instruments {max-width:730px;margin:auto;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ac-v34-studio .ac-obd-gauge[data-meter=rpm] {grid-area:1/2/3/3}
+  .ac-v34-studio .ac-obd-gauge[data-meter=coolant] {grid-area:1/1}
+  .ac-v34-studio .ac-obd-gauge[data-meter=voltage] {grid-area:1/3}
+  .ac-v34-studio .ac-obd-gauge[data-meter=load] {grid-area:2/1}
+  .ac-v34-studio .ac-obd-gauge[data-meter=speed] {grid-area:2/3}
+}
+@media(max-width:900px){
+  .ac-v34-review-grid,.ac-v34-alert-workbench {grid-template-columns:minmax(0,1fr);gap:8px}
+  .ac-v34-studio .ac-passport-identity {grid-template-areas:"vehicle" "odometer" "actions" "specs"}
+}
+.ac-v34-recall-grid {display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:14px;min-width:0}
+.ac-v34-recall-sources {padding:15px;min-width:0;border:1px solid var(--color-border);border-radius:16px;background:var(--surface-card,var(--color-surface))}
+@media(max-width:900px){.ac-v34-recall-grid {grid-template-columns:minmax(0,1fr);gap:8px}}
+html body .app-shell.ac-workspace.ac-studio .ac-v34-identity :is(.ac-v34-brand-token,.ac-v34-studio-actions button)>svg {color:#b4edff!important;stroke:currentColor!important}
+@media(max-width:900px){
+  html body .app-shell.ac-workspace.ac-studio #workspace-main .ac-v34-identity h1 {font-size:clamp(1.02rem,4.7vw,1.3rem)!important;letter-spacing:-.025em}
+}
+@layer autocare-workspace {
+  html body .app-shell.ac-workspace.ac-studio .ac-v34-identity :is(.ac-v34-brand-token,.ac-v34-studio-actions button)>svg {color:#b4edff!important;stroke:currentColor!important}
+  html body .app-shell.ac-workspace.ac-studio .ac-v34-month-balance>div strong {color:#fff!important}
+  @media(max-width:900px){
+    html body .app-shell.ac-workspace.ac-studio #workspace-main .ac-v34-identity h1 {font-size:clamp(1.02rem,4.7vw,1.3rem)!important}
+  }
+}

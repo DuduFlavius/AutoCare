@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useRef, useState, type ReactNode} from 'react';
-import {ArrowDownUp, Bookmark, CircleHelp, Route, Users, Navigation, Gauge, Wrench, Fuel, Clock3, Coins} from 'lucide-react';
+import {ArrowDownUp, Bookmark, MapPin, CircleHelp, Route, Users, Navigation, Gauge, Wrench, Fuel, Clock3, Coins} from 'lucide-react';
 import type {dashboard} from '@/lib/service';
 import type {DrivingRoute} from '@/lib/road-navigation';
 import {segmentMeters,type GPSFix} from '@/lib/gps-tracking';
@@ -16,6 +16,8 @@ import {offerRoute,takeRoute,routeHandoffEvent} from '@/lib/route-handoff';
 import {obdSystem} from '@/lib/signature28';
 import {isPlannedService} from '@/lib/planned-service';
 import {FilterSelect} from '../filter-select';
+import {SignatureMapWorkspace} from './signature34-studio';
+import {SignatureDialog} from '../signature-form';
 import {ActionMenu} from '../action-menu';
 import {requestConfirmation} from '../premium-dialogs';
 import styles from './premium-experiences.module.css';
@@ -119,11 +121,13 @@ export function FamilyTool({data, accountId, t}: {data: SignatureData; accountId
       <div><dt>{t('Acces activ','Active access')}</dt><dd>{grants.filter(grant=>grant.state==='active').length}</dd></div>
       <div><dt>{t('Invitații în așteptare','Pending invitations')}</dt><dd>{grants.filter(grant=>grant.state==='pending').length}</dd></div>
     </dl>}
-    {data.premium&&inviteOpen&&<form className="ac-driver-form" onSubmit={event=>{event.preventDefault();void mutate('POST');}}>
+    {data.premium&&inviteOpen&&<SignatureDialog title={t('Invită un membru','Invite a member')} icon={Users} compact busy={busy} onClose={()=>{if(!busy)setInviteOpen(false);}}>
+      <form className="sf-body ac-v34-invite-form" onSubmit={event=>{event.preventDefault();void mutate('POST');}}>
       <CarSelect cars={data.vehicles} value={vehicle} change={setVehicle} t={t}/>
       <label>{t('Emailul membrului','Member email')}<input type="email" required maxLength={254} value={email} onChange={event=>setEmail(event.target.value)}/></label>
       <button className="button primary" disabled={busy}>{t('Creează invitația','Create invitation')}</button>
-    </form>}
+      {status==='error'&&<p role="alert">{t('Verifică vehiculul și contul destinatar.','Check the vehicle and recipient account.')}</p>}
+    </form></SignatureDialog>}
     {!loaded&&status!=='unavailable'&&<p role="status">{t('Se încarcă invitațiile…','Loading invitations…')}</p>}
     {loaded&&grants.length===0&&<p className={styles.empty}>{t('Momentan nu ai invitații sau vehicule partajate.','There are no invitations or shared vehicles yet.')}</p>}
     <ul className="ac-driver-list">{grants.map(grant => <li key={grant.id}>
@@ -329,36 +333,47 @@ export function TravelTool({data,accountId,t,money,navigate,smartDriveAvailable=
   };
   return <ToolPanel id="signature27-travel" icon={<Route size={20}/>} title="AutoCare Travel">
     <div className="ac-finder ac-travel ac-journey">
-      <header className="ac-journey-controls"><div className="ac-travel-places">
-        <LocationPicker accountId={accountId} t={t} label={t('Plecare','Start')} value={start}
+      <SignatureMapWorkspace tone="journey" label={t('Hartă traseu','Route map')}
+        tools={<div className="ac-v34-journey-command"><header className="ac-journey-controls"><div className="ac-travel-places">
+        <LocationPicker compact accountId={accountId} t={t} label={t('Plecare','Start')} value={start}
           disabled={status==='loading'} onChange={point=>{reset();setStart(point);}}/>
-        <LocationPicker accountId={accountId} t={t} label={t('Destinație','Destination')} value={end} bias={start}
+        <LocationPicker compact accountId={accountId} t={t} label={t('Destinație','Destination')} value={end} bias={start}
           usePosition={false} disabled={status==='loading'} onChange={point=>{reset();setEnd(point);}}/>
         <button type="button" className="ac-journey-swap" disabled={(!start&&!end)||status==='loading'} onClick={()=>{reset();setStart(end);setEnd(start);}}
           aria-label={t('Inversează plecarea și destinația','Swap start and destination')}><ArrowDownUp size={18}/></button>
       </div>
       <div className="ac-finder-inline">
-        <CarSelect cars={data.vehicles} value={vehicle} change={setVehicle} t={t}/>
-        <label>{t('Carburant','Fuel')}<FilterSelect value={fuelType} onChange={event=>{setFuelType(event.target.value as typeof fuelType);setFuelPrice('');}}>
-          <option value="diesel">{t('Motorină','Diesel')}</option><option value="petrol-standard">{t('Benzină','Petrol')}</option><option value="lpg">GPL / LPG</option>
-        </FilterSelect></label>
         <button className="primary" type="button" disabled={!start||!end||status==='loading'||(start.accuracy??0)>500} onClick={plan}>
           <Route size={17}/> {status==='loading'?t('Se calculează…','Planning…'):t('Calculează traseul','Plan route')}
         </button>
         <button type="button" onClick={()=>{setShowWaypoint(!showWaypoint);if(showWaypoint){reset();setWaypoint(null);}}}
           disabled={status==='loading'}>{showWaypoint?t('Elimină oprirea','Remove stop'):t('Adaugă o oprire','Add a stop')}</button>
       </div>
-      {showWaypoint&&<LocationPicker accountId={accountId} t={t} label={t('Oprire intermediară','Intermediate stop')}
+      {showWaypoint&&<LocationPicker compact accountId={accountId} t={t} label={t('Oprire intermediară','Intermediate stop')}
         value={waypoint} bias={start} usePosition={false} disabled={status==='loading'} onChange={point=>{reset();setWaypoint(point);}}/>}
       </header>
       {(start?.accuracy??0)>500&&<p role="status">{t('Poziția este prea aproximativă pentru rutare. Alege o adresă sau un punct pe hartă.','The position is too approximate for routing. Choose an address or point on the map.')}</p>}
       {status==='unavailable'&&<p role="status">{t('Rutarea este temporar indisponibilă. Poți păstra punctele și reîncerca.','Routing is temporarily unavailable. You can keep the locations and try again.')}</p>}
       {status==='no-route'&&<p role="status">{t('Nu există un traseu auto între locațiile selectate.','No driving route connects the selected locations.')}</p>}
-      <div className="ac-finder-map ac-journey-map" key={start?start.latitude+':'+start.longitude:'journey'}>
+        </div>}
+        map={<div className="ac-finder-map ac-journey-map" key={start?start.latitude+':'+start.longitude:'journey'}>
         <RoadMapView points={routeMapTrack} active={false} english={locale==='en-GB'} initialArea={start?locationMapArea(start,11):travelDefaultMap}
           plannedRoute={route?.geometry.coordinates} routeStart={start?[start.longitude,start.latitude]:undefined} destination={end}
           autoPoints={stops} onAutoPoint={id=>setSelectedStop(stops.find(item=>item.id===id)??null)}/>
-      </div>
+      </div>}
+        sheet={<div className="ac-v34-itinerary">
+          <h4>{t('Itinerar','Itinerary')}</h4>
+          <div className="ac-v34-itinerary-stops">
+            <span><MapPin size={16}/> <strong>{start?.name??t('Alege punctul de plecare','Choose starting point')}</strong></span>
+            {waypoint&&<span><MapPin size={16}/> <strong>{waypoint.name}</strong></span>}
+            <span><Navigation size={16}/> <strong>{end?.name??t('Alege destinația','Choose destination')}</strong></span>
+          </div>
+          <details className="ac-v34-routing-settings"><summary>{t('Vehicul și carburant','Vehicle and fuel')}</summary><div className="ac-finder-inline">
+        <CarSelect cars={data.vehicles} value={vehicle} change={setVehicle} t={t}/>
+        <label>{t('Carburant','Fuel')}<FilterSelect value={fuelType} onChange={event=>{setFuelType(event.target.value as typeof fuelType);setFuelPrice('');}}>
+          <option value="diesel">{t('Motorină','Diesel')}</option><option value="petrol-standard">{t('Benzină','Petrol')}</option><option value="lpg">GPL / LPG</option>
+        </FilterSelect></label>
+          </div></details>
       {route&&start&&end&&<>
         <div className="ac-travel-summary">
           <div><Route size={17}/><strong>{(route.distance/1000).toLocaleString(locale,{maximumFractionDigits:1})} km</strong><small>{t('Distanță','Distance')}</small></div>
@@ -406,6 +421,7 @@ export function TravelTool({data,accountId,t,money,navigate,smartDriveAvailable=
             <span>{document?.expiresAt??t('Fără expirare înregistrată','No expiry date recorded')}</span></li>;
         })}</ul>
       </details>}
+        </div>}/>
     </div>
   </ToolPanel>;
 }

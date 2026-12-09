@@ -39,6 +39,7 @@ export default function MonthlyReviewSummary({url,en,preview,eager=false}:{url:s
   return <div className={styles.monthly}>
     <header className={styles.hero}><CalendarDays size={23}/><div><h3>{monthLabel}</h3>{report.preheader&&<p>{report.preheader}</p>}</div></header>
     <dl className={styles.metrics}>{report.facts?.map(fact=><div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>
+    <div className="ac-v34-review-grid">
     {report.trendCurrency&&trend.length>0&&trend.every(item=>typeof item.amountBani==='number')?
       <section className="ac-signature-panel">
         <h4>{t('Comparația cheltuielilor înregistrate','Recorded spending comparison')}</h4>
@@ -54,9 +55,10 @@ export default function MonthlyReviewSummary({url,en,preview,eager=false}:{url:s
         </label>
       </div>)}
     </figure>}
-    {report.message&&<section aria-label={t('Rezumat și recomandări','Summary and recommendations')}>
+    {report.message&&<section className="ac-v34-review-comments" aria-label={t('Rezumat și recomandări','Summary and recommendations')}>
       <h4><ChartNoAxesCombined size={17}/> {t('Rezumat și recomandări','Summary and recommendations')}</h4>
       {report.message.split('\n\n').map((line,index)=><p key={index}>{line}</p>)}
     </section>}
+    </div>
   </div>;
 }

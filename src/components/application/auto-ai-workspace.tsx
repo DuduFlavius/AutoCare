@@ -446,14 +446,14 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
   const scanBlocked=preview||(!available&&!localScan)||pending;
   const scanTools = <>
         {scanAvailable && <section className={styles.scan}>
-          <div className={styles.dropzone} data-dragging={draggingScan} onDragOver={event=>{
+          <div className={styles.dropzone} data-scan-viewfinder={scanOnly || undefined} data-dragging={draggingScan} onDragOver={event=>{
             if(event.dataTransfer.types.includes('Files')){event.preventDefault();if(!scanBlocked)setDraggingScan(true);}
           }} onDragLeave={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setDraggingScan(false);}}
           onDrop={event=>{
             event.preventDefault();setDraggingScan(false);
             if(!scanBlocked&&event.dataTransfer.files.length===1){setScanPreview(false);extract(event.dataTransfer.files[0]);}
           }}>
-            <FileScan size={30} aria-hidden="true"/>
+            {scanOnly?<div className="ac-v34-viewfinder" aria-hidden="true"><i/><i/><i/><i/><FileScan size={34}/></div>:<FileScan size={30} aria-hidden="true"/>}
             <h3>{t('Scanează un document','Scan a document')}</h3>
             <p>{t(`Trage aici un PDF, JPEG sau PNG de până la ${maxScanMb} MB.`, `Drop a PDF, JPEG or PNG of up to ${maxScanMb} MB here.`)}</p>
             {!localScan&&<p>{t('Fișierul ales este trimis furnizorului AI pentru extragere.', 'The selected file is sent to the AI provider for extraction.')}</p>}

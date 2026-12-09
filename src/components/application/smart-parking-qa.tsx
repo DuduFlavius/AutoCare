@@ -8,6 +8,7 @@ import {requestConfirmation} from '../premium-dialogs';
 import RoadMapView from '../road-map';
 import {signatureRequest} from './signature-request';
 import styles from './premium-experiences.module.css';
+import {SignatureMapWorkspace} from './signature34-studio';
 
 type ParkingSpot = {latitude:number; longitude:number; accuracy:number; savedAt:number; address?:string};
 const retentionMs = 7 * 24 * 60 * 60 * 1000;
@@ -126,7 +127,12 @@ export function SmartParkingQa({accountId,language}:{accountId:string; language:
     storage:t('Locul nu poate fi accesat în stocarea browserului.','The parking spot cannot be accessed in browser storage.'),
     address:t('Adresa nu este disponibilă. Marcajul salvat rămâne pe hartă.','The address is unavailable. The saved pin remains on the map.'),
   };
-  return <section className={styles.parking} aria-label="Smart Parking" data-workspace-ui>
+  return <SignatureMapWorkspace tone="parking" label={t('Harta parcării','Parking map')}
+    map={<div className="ac-v34-parking-map" key={spot?.savedAt??'idle'}>
+        <RoadMapView points={noTrack} active={false} english={language==='en'} destination={spot}
+          initialArea={spot?{latitude:spot.latitude,longitude:spot.longitude,zoom:17}:{latitude:45.8,longitude:24.9,zoom:6.5}}/>
+      </div>}
+    sheet={<section className={styles.parking} aria-label="Smart Parking" data-workspace-ui>
     <div className={styles.hero}>
       <MapPin size={24} aria-hidden="true"/>
       <div><h3>{spot?t('Loc de parcare salvat','Saved parking spot'):t('Unde ai parcat?','Where did you park?')}</h3>
@@ -136,10 +142,6 @@ export function SmartParkingQa({accountId,language}:{accountId:string; language:
       </ActionMenu>}
     </div>
     {spot&&<>
-      <div className={styles.parkingMap} key={spot.savedAt}>
-        <RoadMapView points={noTrack} active={false} english={language==='en'} destination={spot}
-          initialArea={{latitude:spot.latitude,longitude:spot.longitude,zoom:17}}/>
-      </div>
       <dl className={styles.metrics}>
         <div><Clock3 size={16}/><dt>{t('Ora parcării','Parked at')}</dt><dd><time dateTime={new Date(spot.savedAt).toISOString()}>{new Date(spot.savedAt).toLocaleString(locale,{dateStyle:'medium',timeStyle:'short'})}</time></dd></div>
         <div><LocateFixed size={16}/><dt>{t('Distanță în linie dreaptă','Straight-line distance')}</dt><dd>{distance===null?'—':distance<1000?Math.round(distance)+' m':(distance/1000).toLocaleString(locale,{maximumFractionDigits:1})+' km'}</dd></div>
@@ -160,5 +162,5 @@ export function SmartParkingQa({accountId,language}:{accountId:string; language:
     </div>
     {spot&&<small className={styles.footnote}><ShieldCheck size={14}/>{t('Pentru adresă sau indicații, locația este transmisă furnizorului doar la cererea ta.','Finding an address or directions shares the location with the respective provider when requested.')}</small>}
     {status&&<p role="status">{messages[status]}</p>}
-  </section>;
+    </section>}/>;
 }

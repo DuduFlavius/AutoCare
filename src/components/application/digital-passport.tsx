@@ -147,6 +147,10 @@ export function DigitalPassport({ data, initialVehicleId, today, currency, previ
         </div>
       </div>
       <div className="ac-passport-odometer"><span>{t('Kilometraj de bord','Odometer')}</span><strong>{km(car.odometer)}</strong></div>
+    <div className="ac-passport-actions">
+      <button className="primary" type="button" disabled={preview||pdf.pending} onClick={()=>void exportPdf()}><Download size={17} aria-hidden="true"/> {pdf.pending?t('Se pregătește…','Preparing…'):t('Export PDF','Export PDF')}</button>
+      {view!=='sharing'&&<button type="button" onClick={()=>selectView('sharing',true)}><Share2 size={17} aria-hidden="true"/> {t('Distribuie','Share')}</button>}
+    </div>
       <details className="ac-passport-specs">
         <summary>{t('Detalii vehicul','Vehicle details')} <ChevronDown size={16} aria-hidden="true"/></summary>
         <dl><div><dt>VIN</dt><dd>{car.vin||'—'}</dd></div><div><dt>{t('Motorizare','Engine')}</dt><dd>{car.engine||translateApplicationCopy(car.fuel,language)||'—'}</dd></div></dl>
@@ -156,10 +160,6 @@ export function DigitalPassport({ data, initialVehicleId, today, currency, previ
       {([[FileText,documents.length,'documents',t('Documente','Documents')],[Wrench,services.length,'service',t('Service','Service')],[History,mileagePage?recordHistory.length+mileagePage.total:null,'timeline',t('Evenimente','Events')]] as const).map(([Icon,count,next,name])=>
         <button type="button" key={next} onClick={()=>selectView(next,true)}><Icon size={16} aria-hidden="true"/> <strong>{count??'—'}</strong><span>{name}</span></button>)}
     </div>}
-    <div className="ac-passport-actions">
-      <button className="primary" type="button" disabled={preview||pdf.pending} onClick={()=>void exportPdf()}><Download size={17} aria-hidden="true"/> {pdf.pending?t('Se pregătește…','Preparing…'):t('Export PDF','Export PDF')}</button>
-      {view!=='sharing'&&<button type="button" onClick={()=>selectView('sharing',true)}><Share2 size={17} aria-hidden="true"/> {t('Distribuie','Share')}</button>}
-    </div>
     {pdf.message&&<small role={pdf.error?'alert':'status'}>{pdf.message}</small>}
     <nav className="signature-view-nav" aria-label={t('Secțiunile dosarului','Dossier sections')}>
       {tabs.map(({id,label})=><button type="button" key={id} aria-pressed={view===id} onClick={()=>selectView(id)}>{label}</button>)}

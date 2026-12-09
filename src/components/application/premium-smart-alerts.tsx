@@ -47,7 +47,8 @@ export function PremiumSmartAlerts({accountId,en,money,overview=false}:{
   const alerts=result?.alerts.filter(item=>overview||!item.inDeadlineCenter)??[];
   const group=(item:Result['alerts'][number])=>item.kind==='recall'||item.kind==='battery'||item.kind==='tread'
     ||(item.remainingKm??1)<0?'priority':item.kind==='maintenance'||item.kind==='document'?'deadlines':'info';
-  const visible=filter==='all'?alerts:alerts.filter(item=>group(item)===filter);
+  const priorities={priority:0,deadlines:1,info:2};
+  const visible=filter==='all'?(overview?[...alerts].sort((a,b)=>priorities[group(a)]-priorities[group(b)]):alerts):alerts.filter(item=>group(item)===filter);
   const filters=[
     {id:'all',label:t('Toate','All alerts'),icon:BellRing,total:alerts.length},
     {id:'priority',label:t('De verificat cu prioritate','Priority checks'),icon:ShieldAlert,total:alerts.filter(item=>group(item)==='priority').length},
@@ -75,11 +76,13 @@ export function PremiumSmartAlerts({accountId,en,money,overview=false}:{
     {overview&&result&&<div className={styles.alertFilters} role="group" aria-label={t('Filtrează alertele','Filter alerts')}>
       {filters.map(({id,label,icon:Icon,total})=><button type="button" key={id} aria-pressed={filter===id} onClick={()=>setFilter(id)}><Icon size={16}/><span>{label}</span><strong>{total}</strong></button>)}
     </div>}
+    <div className={overview?"ac-v34-alert-workbench":undefined}>
+    <div className="ac-v34-alert-inbox">
     {error&&<p role="alert">{t('Alertele nu au putut fi actualizate.', 'Alerts could not be updated.')} <button type="button" onClick={()=>setReload(value=>value+1)}>{t('Reîncearcă','Retry')}</button></p>}
     {result ? (
       <div className="autocare-notifications-list">
         {visible.length ? visible.map(item=><article key={item.id} className="ac-alert-row" data-priority={group(item)}>
-          <BellRing size={17} aria-hidden="true"/>
+          {group(item)==='priority'?<ShieldAlert size={18} aria-hidden="true"/>:group(item)==='deadlines'?<Clock3 size={18} aria-hidden="true"/>:<BellRing size={17} aria-hidden="true"/>}
           <div className="autocare-notification-content"><strong>{labels[item.kind]}</strong>
             <small data-user-content>{[item.vehicle,item.subject,
               item.dueDate,
@@ -94,7 +97,8 @@ export function PremiumSmartAlerts({accountId,en,money,overview=false}:{
         </article>) : <p>{alerts.length?t('Nicio alertă în această categorie.','No alerts in this category.'):t('Nu ai alerte Premium active.','There are no active Premium alerts.')}</p>}
       </div>
     ) : !error && <p role="status">{t('Se încarcă…','Loading…')}</p>}
-    {draft && <details>
+    </div>
+    {draft && <details className={overview?"ac-v34-alert-settings":undefined}>
       <summary>{t('Preferințe Smart Alerts','Smart Alerts preferences')}</summary>
       <form className="stack" onSubmit={event=>{event.preventDefault();void save({preferences:draft});}}>
         {([
@@ -122,5 +126,6 @@ export function PremiumSmartAlerts({accountId,en,money,overview=false}:{
         <button type="submit" disabled={busy||draft.springMonth===draft.autumnMonth}>{t('Salvează preferințele','Save preferences')}</button>
       </form>
     </details>}
+    </div>
   </section>;
 }

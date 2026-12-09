@@ -2,6 +2,7 @@
 
 import {useEffect, useState} from 'react';
 import {Camera, ClipboardList, Cloud, LockKeyhole, ShieldCheck} from 'lucide-react';
+import {SignatureDialog} from '../signature-form';
 import {ActionMenu} from '../action-menu';
 import {requestConfirmation} from '../premium-dialogs';
 import styles from './premium-experiences.module.css';
@@ -127,10 +128,11 @@ export function IncidentTools({data, accountId, t, cloudEnabled = true, onPasspo
         <h4>{t('Dosarul incidentului','Incident file')}</h4>
         <p>{t('Dosar personal pentru consemnare și distribuire voluntară.','Personal record for documenting and voluntarily sharing an incident.')}</p>
       </div></header>
-      <nav className={styles.actions} aria-label={t('Etapele dosarului','Incident steps')}>
+      <div className="ac-v34-incident-flow"><nav className="ac-v34-incident-steps" aria-label={t('Etapele dosarului','Incident steps')}>
         {[t('Siguranță','Safety'),t('Incident','Incident'),t('Fotografii','Photos'),t('Salvare','Save')].map((label,index)=>
-          <button type="button" key={label} aria-current={step===index?'step':undefined} onClick={()=>setStep(index)}>{label}</button>)}
+          <button type="button" key={label} aria-current={step===index?'step':undefined} onClick={()=>setStep(index)}><span aria-hidden="true">{index+1}</span>{label}</button>)}
       </nav>
+      <div className="ac-v34-incident-editor">
       {step===0&&<div className={styles.empty}>
         <strong>{t('Siguranța are prioritate','Safety comes first')}</strong>
         <p>{t('În caz de pericol sau persoane rănite, sună la 112. Completează dosarul doar când ești în siguranță. Acesta nu înlocuiește constatarea amiabilă oficială.', 'If anyone is hurt or in danger, call 112. Complete this file when you are safe. It does not replace an official accident statement.')}</p>
@@ -145,8 +147,8 @@ export function IncidentTools({data, accountId, t, cloudEnabled = true, onPasspo
       {step===2&&<>
         <div className={styles.empty}><Camera size={20}/> {t('Atașează până la două fotografii JPEG sau PNG de maximum 700 KB fiecare.', 'Attach up to two JPEG or PNG photos, each up to 700 KB.')}</div>
         <div className="ac-driver-form">
-          <label>{t('Alege fotografie','Choose photo')}<input type="file" accept="image/jpeg,image/png" disabled={incident.photos.length>=2} onChange={event=>{void addPhoto(event.target.files?.[0]);event.target.value='';}}/></label>
-          <label>{t('Fă o fotografie','Take photo')}<input type="file" accept="image/jpeg,image/png" capture="environment" disabled={incident.photos.length>=2} onChange={event=>{void addPhoto(event.target.files?.[0]);event.target.value='';}}/></label>
+          <label className="ac-v34-photo-upload"><Camera size={19}/>{t('Alege fotografie','Choose photo')}<input className="ac-v34-file-control" type="file" accept="image/jpeg,image/png" disabled={incident.photos.length>=2} onChange={event=>{void addPhoto(event.target.files?.[0]);event.target.value='';}}/></label>
+          <label className="ac-v34-photo-upload"><Camera size={19}/>{t('Fă o fotografie','Take photo')}<input className="ac-v34-file-control" type="file" accept="image/jpeg,image/png" capture="environment" disabled={incident.photos.length>=2} onChange={event=>{void addPhoto(event.target.files?.[0]);event.target.value='';}}/></label>
         </div>
         <ul className="ac-driver-list">{incident.photos.map((_,index)=><li key={index}>
           <span>{t('Fotografie','Photo')} {index+1}</span><ActionMenu label={t('Opțiuni fotografie','Photo options')}>
@@ -168,6 +170,7 @@ export function IncidentTools({data, accountId, t, cloudEnabled = true, onPasspo
           </ActionMenu>
         </div>
       </>}
+      </div></div>
       {localStatus && <p role="status">{localMessage[localStatus as keyof typeof localMessage]}</p>}
       {show==='accident'&&onRelated&&<button type="button" className="button" onClick={onRelated}>{t('Deschide copia în AutoCare Cloud','Open backup in AutoCare Cloud')}</button>}
     </ToolPanel>}
@@ -192,7 +195,8 @@ export function IncidentTools({data, accountId, t, cloudEnabled = true, onPasspo
           if(await requestConfirmation(t('Ștergi definitiv copia online?','Permanently delete the online backup?')))void cloud('delete');
         }}>{t('Șterge copia online','Delete online backup')}</button></ActionMenu>}
       </div>
-      {cloudAction&&<form className={styles.empty} onSubmit={async event=>{
+      {cloudAction&&<SignatureDialog title={cloudAction==='backup'?t('Creează o copie criptată','Create encrypted backup'):t('Restaurează copia','Restore backup')} icon={ShieldCheck} compact busy={busy} onClose={()=>{if(!busy){setCloudAction(null);setPassword('');}}}>
+      <form className="sf-body ac-v34-invite-form"  onSubmit={async event=>{
         event.preventDefault();
         if(busy||password.length<12)return;
         if(cloudAction==='backup'&&backup&&!await requestConfirmation(t('Înlocuiești copia online a dosarului?','Replace the existing online backup?')))return;
@@ -204,7 +208,7 @@ export function IncidentTools({data, accountId, t, cloudEnabled = true, onPasspo
         </label>
         <div className={styles.actions}><button type="submit" className="primary" disabled={busy||password.length<12}>{t('Confirmă','Confirm')}</button>
           <button type="button" disabled={busy} onClick={()=>{setCloudAction(null);setPassword('');}}>{t('Renunță','Cancel')}</button></div>
-      </form>}
+      </form></SignatureDialog>}
       {status && <p role="status">{({
         backup: t('Copia criptată a fost salvată.', 'Encrypted copy saved.'),
         restore: show==='cloud'?t('Copia este pregătită. O poți salva pe acest dispozitiv.','The copy is ready. You can save it to this device.'):t('Copia a fost încărcată în formular.', 'The copy was loaded into the form.'),

@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {ChevronDown, Fuel, MapPin, Navigation, Phone, Search, Star, Wrench} from 'lucide-react';
+import {ChevronDown, SlidersHorizontal, Fuel, MapPin, Navigation, Phone, Search, Star, Wrench} from 'lucide-react';
 import {signature27Qa, signature30Enabled} from '@/lib/premium-release-flags';
 import {defaultAutoPointsArea,finderRadii,type AutoPoint, type FinderRadius, type FinderService} from '@/lib/auto-points';
 import type {PricedStation} from '@/lib/fuel-price-source';
@@ -16,6 +16,8 @@ import {EntryForm,field,type Ledger} from './signature28-ledger';
 import RoadMapView from '../road-map';
 import './signature33.css';
 import {FilterSelect} from '../filter-select';
+import {SignatureDialog} from '../signature-form';
+import {SignatureMapWorkspace} from './signature34-studio';
 
 type FuelKind = typeof fuelTypes[number];
 type Speciality = FinderService|'tyres';
@@ -49,6 +51,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
   useEffect(()=>()=>previewRequest.current?.abort(),[]);
   const [sort,setSort]=useState<'distance'|'price'>('distance');
   const [expanded,setExpanded]=useState(false);
+  const [filterOpen,setFilterOpen]=useState(false);
   const [nameFilter,setNameFilter]=useState('');
   const [savedOnly,setSavedOnly]=useState(false);
   const [favoriteIds,setFavoriteIds]=useState<string[]>([]);
@@ -158,49 +161,27 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
   return <ToolPanel id={'signature28-'+mode} title={mode==='fuel'?'AutoCare Fuel Finder':'AutoCare Service Finder'}
     icon={mode==='fuel'?<Fuel size={20}/>:<Wrench size={20}/>}>
     <div className="ac-finder ac-discovery" data-finder={mode}>
-      <div className="ac-discovery-toolbar"><LocationPicker accountId={accountId} t={t} label={t('Zonă de căutare','Search area')} value={origin}
+      <SignatureMapWorkspace label={mode==='fuel'?t('Hartă stații','Station map'):t('Hartă service-uri','Workshop map')}
+        tools={<div className="ac-discovery-toolbar"><LocationPicker compact accountId={accountId} t={t} label={t('Zonă de căutare','Search area')} value={origin}
         disabled={locked} onChange={zone=>{setOrigin(zone);resetResults();}}/>
-          <button type="button" className="primary" disabled={!origin||locked} onClick={search}>
+        <div className="ac-v34-finder-command"><button type="button" onClick={()=>setFilterOpen(true)} aria-label={t('Filtre și sortare','Filters and sorting')}><SlidersHorizontal size={17}/> {radius} km</button>
+          <button type="button" className="primary"  disabled={!origin||locked} onClick={search}>
             <Search size={16}/> {locked?t('Se caută…','Searching…'):t('Caută în zonă','Search area')}
-          </button>
+          </button></div>
       {status==='provider'&&<p role="status">{t('Harta locațiilor este temporar indisponibilă.','Location data is temporarily unavailable.')}</p>}
       {status==='done'&&priceUnavailable&&<p role="status">{t('Prețurile sunt temporar indisponibile. Poți consulta locațiile de pe hartă.','Prices are temporarily unavailable. You can still browse locations on the map.')}</p>}
       {status==='done'&&!visible.length&&<p role="status">{t('Nu există rezultate confirmate pentru acest filtru și această zonă.','There are no confirmed results for this filter and area.')}</p>}
-      </div>
-      <div className="ac-discovery-layout">
-        <div className="ac-discovery-map ac-finder-map" id={'finder-map-'+mode} key={origin?origin.latitude+','+origin.longitude+':'+radius:'default-area'}>
+      </div>}
+        map={<div className="ac-discovery-map ac-finder-map" id={'finder-map-'+mode} key={origin?origin.latitude+','+origin.longitude+':'+radius:'default-area'}>
           <RoadMapView points={emptyTrack} active={false} english={locale==='en-GB'}
             initialArea={origin?locationMapArea(origin,mapZoom[radius]):{...defaultAutoPointsArea,zoom:8}}
             autoPoints={markers} plannedRoute={point?previewRoute?.geometry.coordinates:undefined}
             routeStart={point&&previewRoute&&origin?[origin.longitude,origin.latitude]:undefined}
             destination={point&&previewRoute?point:undefined}
             onAutoPoint={id=>{setNameFilter('');setSavedOnly(false);selectPoint(id);}}/>
-        </div>
-        <section className="ac-discovery-sheet" data-expanded={expanded}>
+        </div>}
+        sheet={<section className="ac-discovery-sheet" data-expanded={expanded}>
           <div className="ac-discovery-grip" aria-hidden="true"/>
-          <details className="ac-signature-map-filters">
-            <summary>{t('Filtre și sortare','Filters and sorting')} <span>{radius} km · {mode==='service'?serviceLabels[category]:fuelLabels[fuel]}</span></summary>
-      <div className="ac-finder-filters">
-        <fieldset className="ac-finder-radius"><legend>{t('Rază','Radius')}</legend>
-          {finderRadii.map(value=><button type="button" key={value} disabled={locked} aria-pressed={radius===value}
-            onClick={()=>{setRadius(value);resetResults();}}>{value} km</button>)}
-        </fieldset>
-        <div className="ac-finder-inline">
-          {mode==='service'?<label>{t('Specializare','Specialisation')}
-            <FilterSelect value={category} disabled={locked} onChange={event=>{setCategory(event.target.value as Speciality);resetResults();}}>
-              {Object.entries(serviceLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}
-            </FilterSelect></label>:<>
-            <label>{t('Carburant','Fuel')}<FilterSelect value={fuel} disabled={locked}
-              onChange={event=>{setFuel(event.target.value as FuelKind);resetResults();}}>
-              {fuelTypes.map(type=><option key={type} value={type}>{fuelLabels[type]}</option>)}
-            </FilterSelect></label>
-            <label>{t('Sortează','Sort by')}<FilterSelect value={sort} onChange={event=>setSort(event.target.value as typeof sort)}>
-              <option value="distance">{t('Distanță','Distance')}</option><option value="price">{t('Preț recent','Recent price')}</option>
-            </FilterSelect></label>
-          </>}
-        </div>
-      </div>
-          </details>
           <header><div><h4>{mode==='fuel'?t('Stații în apropiere','Nearby stations'):t('Service-uri în apropiere','Nearby workshops')}</h4>
             <small>{origin?origin.name+' · '+radius+' km':t('Alege zona pentru căutare','Choose a search area')}</small>
             {status==='done'&&<small> · {visible.length} {t('rezultate','results')}</small>}</div>
@@ -231,9 +212,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
               </button>
             </li>)}
           </ul>
-        </section>
-      </div>
-      {point&&<section className="ac-finder-place" aria-label={name(point)}>
+          {point&&<section className="ac-finder-place" aria-label={name(point)}>
         <header><MapPin size={20}/><div><h4>{name(point)}</h4><small>{point.address??t('Adresă nepublicată','Address unavailable')} · {formattedDistance(point)}</small></div></header>
         {point.hours&&<p>{point.hours}</p>}
         <div className="ac-finder-inline">
@@ -272,6 +251,34 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
           }}>{t('Șterge observația','Delete observation')}</button>}
         </>}
       </section>}
+        </section>}/>
+      {filterOpen&&<SignatureDialog title={t('Filtre și sortare','Filters and sorting')} icon={SlidersHorizontal}
+        compact busy={false} onClose={()=>setFilterOpen(false)}><div className="sf-body">
+      <div className="ac-finder-filters">
+        <fieldset className="ac-finder-radius"><legend>{t('Rază','Radius')}</legend>
+          {finderRadii.map(value=><button type="button" key={value} disabled={locked} aria-pressed={radius===value}
+            onClick={()=>{setRadius(value);resetResults();}}>{value} km</button>)}
+        </fieldset>
+        <div className="ac-finder-inline">
+          {mode==='service'?<label>{t('Specializare','Specialisation')}
+            <FilterSelect value={category} disabled={locked} onChange={event=>{setCategory(event.target.value as Speciality);resetResults();}}>
+              {Object.entries(serviceLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+            </FilterSelect></label>:<>
+            <label>{t('Carburant','Fuel')}<FilterSelect value={fuel} disabled={locked}
+              onChange={event=>{setFuel(event.target.value as FuelKind);resetResults();}}>
+              {fuelTypes.map(type=><option key={type} value={type}>{fuelLabels[type]}</option>)}
+            </FilterSelect></label>
+            <label>{t('Sortează','Sort by')}<FilterSelect value={sort} onChange={event=>setSort(event.target.value as typeof sort)}>
+              <option value="distance">{t('Distanță','Distance')}</option><option value="price">{t('Preț recent','Recent price')}</option>
+            </FilterSelect></label>
+          </>}
+        </div>
+      </div>
+        <button type="button" className="button primary" onClick={()=>{
+          setFilterOpen(false);
+          if(origin&&!locked&&status==='idle')void search();
+        }}>{t('Arată rezultatele','Show results')}</button>
+      </div></SignatureDialog>}
       <small><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> · {t('Distanțe în linie dreaptă','Straight-line distances')}</small>
     </div>
   </ToolPanel>;

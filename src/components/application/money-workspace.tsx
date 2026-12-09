@@ -7,7 +7,7 @@ import { FilterSelect } from '../filter-select';
 import { requestConfirmation } from '../premium-dialogs';
 import { SignatureActions, SignatureDialog, SignatureGroup } from '../signature-form';
 import { useApplicationLanguage, useApplicationLocale } from '../application-locale';
-import { SignaturePlot } from './signature-plot';
+import { SignatureDonut, SignaturePlot } from './signature-plot';
 import MoneySavings from './money-savings';
 import MoneyVehicleComparison from './money-vehicle-comparison';
 import { ronBaniFromEuroCents, type DisplayCurrency, type ExchangeRate } from '@/lib/exchange-rate';
@@ -54,6 +54,7 @@ export function MoneyWorkspace({ data, today, primaryId, preview, money, currenc
       .catch(()=>{if(!controller.signal.aborted)setCategoryBudget({key:categoryBudgetUrl,amountBani:null,error:true});});
     return ()=>controller.abort();
   },[categoryBudgetUrl,preview,data.premium]);
+  const [period,setPeriod]=useState<'month'|'year'>('year');
   const [budgetPoint,setBudgetPoint]=useState<number|null>(null);
   const extended=moneyExtended();
   const budgetReference=budgetCategory ? categoryBudget?.key===categoryBudgetUrl ? categoryBudget.amountBani:null
@@ -61,6 +62,10 @@ export function MoneyWorkspace({ data, today, primaryId, preview, money, currenc
   const budgetHistory=extended&&section==='budgets'&&budgetCar ?
     financeClosedMonths(budgetCategory ? data.records.filter(row=>financeGroup(row)===budgetCategory) : data.records,today,budgetCar.id) : [];
   const shortMonth=new Intl.DateTimeFormat(locale,{month:'short',timeZone:'UTC'});
+
+  const categories=report.categories(period).filter(row=>row.bani>0);
+  const colors=['#06728d','#3ca2ae','#455f9d','#8a659d','#58838d','#287986'];
+  const segments=categories.map((row,index)=>({key:row.group,label:groups[row.group],amount:row.bani,color:colors[index % colors.length]}));
 
   return <div className="ac-money-page signature-finance ac-premium-workspace" data-workspace-ui>
     <div className="ac-premium-intro">
@@ -76,10 +81,22 @@ export function MoneyWorkspace({ data, today, primaryId, preview, money, currenc
         if(id!=='summary'&&!vehicle) setVehicle(budgetCar?.id??'');
       }}>{label}</button>)}
     </nav>
-    {section==='summary'&&<div className="ac-premium-metrics">
-      <article className="rg-premium-metric"><span>{t('Luna curentă','Current month')}</span><strong>{report.monthKnown?money(report.monthBani):'—'}</strong></article>
-      <article><span>{t('Anul curent','Current year')}</span><strong>{report.yearKnown?money(report.yearBani):'—'}</strong></article>
-      <article><span><Gauge size={17}/> {t('Cost mediu/km','Average cost/km')}</span><strong>{report.costPerKm==null?'—':money(report.costPerKm*100)}</strong></article>
+    {section==='summary'&&<div className="ac-v34-finance-grid">
+      <section className="rg-v34-month-balance ac-v34-month-balance">
+        <Wallet size={23} aria-hidden="true"/>
+        <div><span>{t('Cheltuieli luna aceasta','Spending this month')}</span><strong>{report.monthKnown?money(report.monthBani):'—'}</strong></div>
+        <dl><div><dt>{t('Anul curent','Current year')}</dt><dd>{report.yearKnown?money(report.yearBani):'—'}</dd></div>
+          <div><dt><Gauge size={16}/> {t('Cost mediu/km','Average cost/km')}</dt><dd>{report.costPerKm==null?'—':money(report.costPerKm*100)}</dd></div></dl>
+      </section>
+      <section className="ac-finance-card ac-v34-money-split">
+        <header><h3>{t('Distribuția cheltuielilor','Spending breakdown')}</h3>
+          <div role="group" aria-label={t('Perioadă','Period')}>{(['month','year'] as const).map(item=><button type="button" key={item} aria-pressed={period===item} onClick={()=>setPeriod(item)}>{item==='month'?t('Lună','Month'):t('An','Year')}</button>)}</div>
+        </header>
+        {segments.length>0?<div className="ac-v34-money-donut">
+          <SignatureDonut key={period+':'+vehicle} segments={segments} label={t('Total','Total')} total={money(period==='month'?report.monthBani:report.yearBani)} format={money}/>
+          <ul>{segments.map(segment=><li key={segment.key}><i aria-hidden="true" style={{background:segment.color}}/><span>{segment.label}</span><b>{money(segment.amount)}</b></li>)}</ul>
+        </div>:<p role="status">{t('Nu există cheltuieli înregistrate în perioada selectată.','There is no recorded spending for this period.')}</p>}
+      </section>
     </div>}
     {section==='savings' && budgetCar && <MoneySavings key={data.profile.userId+':'+budgetCar.id} vehicleId={budgetCar.id} accountId={data.profile.userId} money={money} currency={currency} rate={rate} preview={preview}/>}
     {section!=='summary'&&!budgetCar&&<p role="status">{t('Adaugă un vehicul activ pentru a începe.','Add an active vehicle to get started.')}</p>}
