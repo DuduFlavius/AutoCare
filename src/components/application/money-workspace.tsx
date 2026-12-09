@@ -10,7 +10,7 @@ import { useApplicationLanguage, useApplicationLocale } from '../application-loc
 import { SignaturePlot } from './signature-plot';
 import MoneySavings from './money-savings';
 import MoneyVehicleComparison from './money-vehicle-comparison';
-import type { DisplayCurrency, ExchangeRate } from '@/lib/exchange-rate';
+import { ronBaniFromEuroCents, type DisplayCurrency, type ExchangeRate } from '@/lib/exchange-rate';
 import type { dashboard } from '@/lib/service';
 import './finance-center.css';
 import './premium-workspaces.css';
@@ -93,13 +93,13 @@ export function MoneyWorkspace({ data, today, primaryId, preview, money, currenc
         </label>}
         {!budgetCategory ? <FinanceBudget key={budgetCar?.id ?? 'empty'} vehicle={budgetCar} accountId={data.profile.userId}
           amount={budgetCar ? data.financeBudgets[budgetCar.id] ?? null : null} used={budgetUsage} premium={data.premium}
-          preview={preview} money={money} onRefresh={onRefresh} /> :
+          preview={preview} money={money} currency={currency} rate={rate} onRefresh={onRefresh} /> :
           categoryBudget?.key === categoryBudgetUrl || preview ? categoryBudget?.error ?
             <p role="alert">{t('Bugetul nu a putut fi încărcat.', 'The budget could not be loaded.')}</p> :
             <FinanceBudget key={categoryBudgetUrl} endpoint={categoryBudgetUrl} category={groups[budgetCategory]} vehicle={budgetCar}
               accountId={data.profile.userId} amount={categoryBudget?.amountBani ?? null}
               used={financeOverview(data.records,today,budgetCar?.id).categories('month').find(row=>row.group===budgetCategory)?.bani ?? 0}
-              premium={data.premium} preview={preview} money={money}
+              premium={data.premium} preview={preview} money={money} currency={currency} rate={rate}
               onRefresh={async amountBani=>{setCategoryBudget({key:categoryBudgetUrl,amountBani});}}/> :
             <p role="status">{t('Se încarcă bugetul…','Loading budget…')}</p>}
         {extended && data.premium && budgetHistory.length>0&&<section className="ac-finance-card">
@@ -138,14 +138,17 @@ export function MoneyWorkspace({ data, today, primaryId, preview, money, currenc
   </div>;
 }
 
-function FinanceBudget({ vehicle, accountId, amount, used, premium, preview, money, onRefresh, endpoint='/api/v1/finance/budget', category }: {
+function FinanceBudget({ vehicle, accountId, amount, used, premium, preview, money, currency, rate, onRefresh, endpoint='/api/v1/finance/budget', category }: {
   endpoint?:string; category?:string;
   vehicle?: Data['vehicles'][number]; accountId: string; amount: number | null; used: number; premium: boolean; preview: boolean;
-  money: (bani: number) => string; onRefresh: (amountBani:number|null) => Promise<void>;
+  money: (bani: number) => string; currency:DisplayCurrency; rate:ExchangeRate|null; onRefresh: (amountBani:number|null) => Promise<void>;
 }) {
   const en = useApplicationLanguage() === 'en';
   const t = (ro: string, english: string) => en ? english : ro;
-  const initial = amount == null ? '' : (amount / 100).toFixed(2);
+  const exchange=currency==='EUR'?rate:null;
+  const inputCurrency=exchange?'EUR':'RON';
+  const initial = amount == null ? '' : (amount / 100 / (exchange?Number(exchange.ronPerEuro):1)).toFixed(2);
+  const inputMax=exchange?Math.floor(100_000_000/Number(exchange.ronPerEuro))/100:1_000_000;
   const [value, setValue] = useState(initial);
   const [open, setOpen] = useState(false);
   const inFlight = useRef(false);
@@ -159,7 +162,9 @@ function FinanceBudget({ vehicle, accountId, amount, used, premium, preview, mon
     inFlight.current = true;
     setPending(true); setMessage(''); setError(false);
     try {
-      const amountBani = value === '' ? null : Math.round(Number(value) * 100);
+      const cents=Math.round(Number(value)*100);
+      const amountBani=value===''?null:amount!==null&&Number(value)===Number(initial)?amount:
+        exchange?ronBaniFromEuroCents(cents,exchange):cents;
       const response = await fetch(endpoint, {
         method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-AutoCare-Account':accountId },
         body: JSON.stringify({ vehicleId: vehicle.id, amountBani }),
@@ -193,7 +198,7 @@ function FinanceBudget({ vehicle, accountId, amount, used, premium, preview, mon
           <div className="sf-body">
             <SignatureGroup title={t('Limită de cheltuieli', 'Spending limit')} icon={Wallet}>
               <p data-user-content>{vehicle.brand} {vehicle.model} · {vehicle.plate}</p>
-              <label>{t('Limită lunară (RON)', 'Monthly limit (RON)')}<input type="number" inputMode="decimal" min=".01" max="1000000" step=".01" value={value} onChange={e => setValue(e.target.value)} placeholder="—" /></label>
+              <label>{t('Limită lunară', 'Monthly limit')} ({inputCurrency})<input type="number" inputMode="decimal" min=".01" max={inputMax} step=".01" value={value} onChange={e => setValue(e.target.value)} placeholder="—" /></label>
               {amount != null && <small>{t('Golește suma și confirmă pentru a elimina limita.', 'Clear the amount and confirm to remove the limit.')}</small>}
               {error && message && <p className="sf-error" role="alert">{message}</p>}
             </SignatureGroup>
