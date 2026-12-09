@@ -157,3 +157,18 @@ html body #workspace-main .rg-s35-atlas-map :is(.ac-road-map-canvas,.ac-road-map
   .rg-s35-masthead .ac-v34-studio-actions button,.rg-s35-segmented button,.rg-s35-filter-rail button {transition:background-color .18s ease,color .18s ease,border-color .18s ease}
   .rg-s35-dial-value {transition:stroke-dasharray .22s ease-out}
 }
+/* Compact atlas controls leave the map and its result sheet visible together. */
+.ac-v34-studio[data-signature35=finder] #signature28-service {display:none}
+.ac-v34-studio[data-signature35=finder] .ac-driver-tool:has(>.rg-s35-atlas) {padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
+.rg-s35-atlas-controls .ac-finder-location .ac-finder-suggestions {z-index:5}
+.rg-s35-obd-cockpit .ac-obd-identity>svg {color:#287994}
+.ac-v34-studio[data-signature35=obd] .ac-driver-tool:has(.rg-s35-obd-cockpit) {padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
+.ac-workspace:has(.ac-v34-studio[data-signature35]) .rg-sidebar .rg-membership {
+  background:#244c60!important;border:1px solid #456c80;color:#ecf7fb!important
+}
+.ac-workspace:has(.ac-v34-studio[data-signature35]) .rg-sidebar .rg-membership :is(strong,small,svg) {color:inherit!important}
+@media(max-width:650px){
+  .rg-s35-atlas-map {min-height:clamp(314px,43svh,410px)}
+  .rg-s35-filter-rail {flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-block-end:3px}
+  .rg-s35-filter-rail button {flex:none;white-space:nowrap;font-size:.81rem}
+}
