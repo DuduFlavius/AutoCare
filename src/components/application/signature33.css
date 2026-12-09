@@ -162,3 +162,13 @@ html body .app-shell.ac-workspace.ac-studio main#workspace-main [data-mechanic] 
   .ac-discovery-layout .ac-discovery-sheet {grid-column:1;grid-row:1}
   .ac-discovery-layout .ac-discovery-map {grid-column:2;grid-row:1}
 }
+html body #workspace-main :is(.ac-discovery-map,.ac-journey-map) {position:relative;isolation:isolate;min-height:clamp(235px,44vh,510px)}
+html body #workspace-main :is(.ac-discovery-map,.ac-journey-map) .rg-map-fallback-note,
+html body #workspace-main :is(.ac-discovery-map,.ac-journey-map) .rg-map-modes {top:auto;bottom:8px}
+@media (max-width:700px){
+  .ac-discovery-toolbar,.ac-journey-controls {padding:8px;gap:6px}
+  .ac-discovery-toolbar .ac-finder-location>.ac-finder-inline,
+  .ac-journey-controls .ac-finder-location>.ac-finder-inline {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+  .ac-journey-controls .ac-finder-location>.ac-finder-inline>button:only-child {justify-self:start;grid-column:1/-1}
+  html body #workspace-main :is(.ac-discovery-toolbar,.ac-journey-controls) .ac-finder-location>.ac-finder-inline button {min-width:0;white-space:normal}
+}

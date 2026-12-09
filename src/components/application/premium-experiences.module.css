@@ -56,3 +56,12 @@
   .hero>div {flex:1 1 175px}
   .hero>button {margin-inline-start:auto}
 }
+.parkingMap {position:relative;height:clamp(245px,44vh,520px);isolation:isolate}
+:global(#workspace-main) .parkingMap :global(.ac-road-map),
+:global(#workspace-main) .parkingMap :global(.ac-road-map-canvas) {height:100%!important}
+@layer autocare-workspace {
+  :global(html body .app-shell.ac-workspace.ac-studio #workspace-main) .hero :is(h3,h4,p),
+  :global(html body .app-shell.ac-workspace.ac-studio #workspace-main) .dropzone :is(h3,p) {
+    color:#eaf9fc!important;-webkit-text-fill-color:currentColor!important
+  }
+}
