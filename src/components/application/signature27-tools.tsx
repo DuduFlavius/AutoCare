@@ -9,6 +9,7 @@ import {homeDocument} from '@/lib/application-home';
 import {localDate} from '@/lib/config';
 import {offerRoute,takeRoute,routeHandoffEvent,type RouteDestination} from '@/lib/route-handoff';
 import {isPlannedService} from '@/lib/planned-service';
+import {FilterSelect} from '../filter-select';
 
 export type SignatureData = Awaited<ReturnType<typeof dashboard>>;
 export type Translate = (ro: string, en: string) => string;
@@ -23,10 +24,10 @@ export function ToolPanel({id, title, icon, children}: {id: string; title: strin
 export function CarSelect({cars, value, change, t}: {
   cars: SignatureData['vehicles']; value: string; change: (id: string) => void; t: Translate;
 }) {
-  return <label>{t('Vehicul', 'Vehicle')}<select value={value} onChange={event => change(event.target.value)} required>
+  return <label>{t('Vehicul', 'Vehicle')}<FilterSelect value={value} onChange={event => change(event.target.value)} required>
     <option value="">{t('Alege vehiculul', 'Select a vehicle')}</option>
     {cars.filter(car => !car.archived).map(car => <option key={car.id} value={car.id}>{car.brand} {car.model}</option>)}
-  </select></label>;
+  </FilterSelect></label>;
 }
 
 export async function signatureRequest<T>(accountId: string, path: string, {method = 'GET', body, signal}: {

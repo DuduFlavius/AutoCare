@@ -84,7 +84,7 @@ export function Signature28Workspace(props:WorkspaceProps) {
   if (!selected) return null;
   const groups = [{id:'ownership',label:t('Valoare și administrare','Value and administration')},
     {id:'travel',label:t('Pe drum','On the road')},{id:'care',label:t('Întreținere și diagnoză','Maintenance and diagnostics')}];
-  return <section className="card stack ac-advanced" id="signature28-workspace" data-workspace-ui>
+  return <section className={standalone ? "ac-premium-workspace ac-advanced-standalone" : "card stack ac-advanced"} id="signature28-workspace" data-workspace-ui>
     {!standalone&&<>
     {!legacyQa && available.map(({id}) => <span key={id} id={'signature31-'+id} className="ac-advanced-anchor"/>)}
     <h2>{t('Instrumente AutoCare Premium','AutoCare Premium tools')}</h2>
@@ -109,7 +109,7 @@ export function Signature28Workspace(props:WorkspaceProps) {
     </>}
     {data.premium && <>
       {selected!=='business' && selected!=='service' &&
-        <CarSelect cars={data.vehicles} value={car?.id ?? ''} change={setVehicleId} t={t}/>}
+        <div className={standalone ? "ac-module-vehicle" : undefined}><CarSelect cars={data.vehicles} value={car?.id ?? ''} change={setVehicleId} t={t}/></div>}
     </>}
     <ModulePanel {...props} key={props.accountId+':'+selected+':'+(car?.id ?? '')} current={selected} car={car}/>
   </section>;
