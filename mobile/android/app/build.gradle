@@ -77,7 +77,7 @@ android {
 
 androidComponents {
     onVariants(selector().withBuildType('debug')) { variant ->
-        if (signatureQa) variant.outputs.each { it.versionCode.set(34000) }
+        if (signatureQa) variant.outputs.each { it.versionCode.set(34001) }
     }
 }
 

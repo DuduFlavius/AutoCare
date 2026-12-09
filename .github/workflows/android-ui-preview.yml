@@ -7,6 +7,7 @@ on:
       - ".github/workflows/android-ui-preview.yml"
       - "src/components/application/signature33.css"
       - "src/components/application/signature28-finders.tsx"
+      - "src/components/raster-road-map.tsx"
   workflow_dispatch:
 permissions:
   contents: read
@@ -120,7 +121,7 @@ jobs:
           if [[ "$AUTOCARE_SIGNATURE_QA_BUILD" == true ]]; then
             output=app/build/outputs/apk/debug
             jq -e '.applicationId == "ro.autocare.garage.signature263.qa" and
-              (.elements | length == 1 and .[0].versionCode == 34000)' "$output/output-metadata.json" >/dev/null
+              (.elements | length == 1 and .[0].versionCode == 34001)' "$output/output-metadata.json" >/dev/null
             if [[ -n "${AUTOCARE_QA_KEYSTORE:-}" ]]; then
               apk="$output/app-debug.apk"
               fingerprint=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" |
