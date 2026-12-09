@@ -80,3 +80,32 @@ html body #workspace-main :is(.ac-diagnostic-hero,.ac-valuation-hero) :is(strong
 }
 .ac-finder :is(button,input,textarea):focus-visible {outline:2px solid var(--color-primary);outline-offset:2px}
 .ac-finder :is(p,small,strong) {overflow-wrap:anywhere}
+@layer autocare-workspace {
+  html body .app-shell.ac-workspace.ac-studio #workspace-main :is(.ac-diagnostic-hero,.ac-valuation-hero)
+    :is(strong,p,small) {color:#f5fbfd!important;-webkit-text-fill-color:currentColor!important}
+  html body .app-shell.ac-workspace.ac-studio #workspace-main :is(.ac-diagnostic-hero,.ac-valuation-hero) svg {color:#c4e7ef!important}
+  html body .app-shell.ac-workspace.ac-studio #workspace-main .ac-finder-search input {
+    background:transparent!important;border:0!important;box-shadow:none!important;padding-inline:0!important;
+  }
+  html body .app-shell.ac-workspace.ac-studio #workspace-main :is(.ac-finder-radius,.ac-finder-switch,.ac-finder-results-list) button[aria-pressed=true] {
+    background:#174c61!important;border-color:#174c61!important;color:#fff!important;
+  }
+  html body .app-shell.ac-workspace.ac-studio #workspace-main .ac-finder-radius button {
+    border-radius:999px!important;padding-inline:9px!important;white-space:nowrap!important;
+  }
+  html body .app-shell.ac-workspace.ac-studio #workspace-main .ac-module-sections details>summary {
+    display:flex!important;align-items:center;gap:6px;min-height:37px;
+    background:transparent!important;padding:4px 0!important;
+  }
+}
+.ac-module-sections summary::-webkit-details-marker {display:none}
+.ac-module-sections summary::after {
+  content:"";width:6px;height:6px;border:solid currentColor;border-width:2px 2px 0 0;
+  transform:rotate(45deg);margin-inline-start:auto;flex:none;
+}
+.ac-module-sections details[open]>summary::after {transform:rotate(135deg)}
+@layer autocare-workspace {
+  html body .app-shell.ac-workspace.ac-studio #workspace-main .ac-finder-results-list button[aria-pressed=true] :is(strong,small,span) {
+    color:#fff!important;-webkit-text-fill-color:currentColor!important;
+  }
+}
