@@ -59,6 +59,7 @@ export type AutoPoint = {
   fuels?: string[];
   website?: string;
   services?: ConfirmedService[];
+  mapLabel?: string;
 };
 
 export const defaultAutoPointsArea: MapArea = { latitude: 45.75, longitude: 21.23, zoom: 13 };

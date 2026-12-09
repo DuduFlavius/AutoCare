@@ -1,7 +1,7 @@
 'use client';
 
 import {FamilyGarage} from './application/signature27-tools';
-import { premiumWebRelease, smartAlertsEnabled, signature27Qa, signature30Enabled, predictEnabled, moneyEnabled, passportEnabled } from '@/lib/premium-release-flags';
+import { premiumWebRelease, smartAlertsEnabled, signature27Qa, signature30Enabled, signature31Enabled, predictEnabled, moneyEnabled, passportEnabled } from '@/lib/premium-release-flags';
 import MileageDashboard from './mileage-dashboard';
 import {EmptyState} from './application/empty-state';
 import {isFinancialEntry} from '@/lib/finance-overview';
@@ -748,10 +748,12 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
       );
     return true;
   }
-  async function openVehicleAssistant(id:string,question:string) {
+  async function openVehicleAssistant(id:string,question:string,target: 'AutoCare AI'|'Mechanic AI'='AutoCare AI') {
     if(!data?.vehicles.some(car=>!car.archived&&car.id===id))return;
-    if(!await navigate('AutoCare AI','push',id))return;
-    try {sessionStorage.setItem('autocare-ai-draft:'+id,question);}catch{/* The selected vehicle still opens. */}
+    const key='autocare-ai-draft:'+id;
+    try {sessionStorage.setItem(key,question);}catch{/* The selected vehicle still opens. */}
+    if(!await navigate(target,'push',id))try {sessionStorage.removeItem(key);}catch{/* Device storage is optional. */}
+
   }
   useEffect(()=>{if(!data?.profile.userId)return;try{setActiveVehicleId(sessionStorage.getItem('autocare-active-vehicle:'+data.profile.userId)||'');}catch { /* Selection stays active for this session when storage is blocked. */ }},[data?.profile.userId]);
   const displayedViewRef = useRef({ tab, vehicleDetail });
@@ -1252,10 +1254,17 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                 {tab==='Smart Alerts'&&!previewData&&accountId&&<PremiumSmartAlerts key={accountId} accountId={accountId} en={language==='en'} money={moneyDisplay}/>}
                 {tab==='Monthly Review'&&<PremiumDownloads monthlyOnly data={data} language={language} currency={currency} rate={currentRate}
                   preview={!!previewData} navigate={navigate}/>}
-                {!previewData&&accountId&&<PremiumModule tab={tab} data={data} accountId={accountId} language={language} money={moneyDisplay}
+                {tab==='Mechanic AI'&&<>
+                  <div className="ac-mechanic-actions"><button type="button" onClick={()=>navigate('AutoCare Service Finder')}>{language==='en'?'Find a workshop':'Găsește un service'}</button></div>
+                  <AutoAiWorkspace mechanic vehicles={activeCars} premium={data.premium} available={data.autoAssistantAvailable}
+                    vehicleId={selectActiveVehicle(activeCars,vehicleDetail??primaryVehicleId)?.id??''} onVehicle={id=>navigate('Mechanic AI','push',id)}
+                    onAddVehicle={openVehicleForm} preview={!!previewData} onSaved={refresh} onExit={()=>navigate('Premium')}
+                    records={data.records} timezone={data.profile.timezone} onNavigate={next=>void navigate(next)}/>
+                </>}
+                {tab!=='Mechanic AI'&&!previewData&&accountId&&<PremiumModule tab={tab} data={data} accountId={accountId} language={language} money={moneyDisplay}
                   navigate={navigate} smartDriveAvailable={(androidApk||webSmartDriveQa)&&smartDriveEnabled}
                   onRecord={record=>setModal({kind:record.kind as 'document'|'service'|'expense',record})}
-                  onAskVehicle={openVehicleAssistant}/>}
+                  onAskVehicle={(id,question)=>openVehicleAssistant(id,question,tab==='AutoCare OBD Connect'&&signature31Enabled('mechanic')?'Mechanic AI':'AutoCare AI')}/>}
               </> : <section className="ac-empty-premium"><h2>{language==='en'?'Workspace unavailable':'Spațiu indisponibil'}</h2><p>{language==='en'?'Explore the Premium modules available to your account.':'Explorează modulele Premium disponibile pentru contul tău.'}</p><button type="button" onClick={()=>navigate('Premium')}>AutoCare Premium</button></section>}
             </div>}
             {tab === 'Cheltuieli' && (needsVehicle ? <EmptyState module="expenses" needsVehicle={needsVehicle} onAction={()=>needsVehicle?openVehicleForm():setModal({kind:'expense'})}/> : <FinanceCenter

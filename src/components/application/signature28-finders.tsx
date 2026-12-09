@@ -1,9 +1,9 @@
 'use client';
 
-import {useState} from 'react';
-import {Fuel, List, Map as MapIcon, MapPin, Navigation, Phone, Search, Wrench} from 'lucide-react';
+import {useEffect,useMemo,useState} from 'react';
+import {ChevronDown, Fuel, MapPin, Navigation, Phone, Search, Star, Wrench} from 'lucide-react';
 import {signature27Qa, signature30Enabled} from '@/lib/premium-release-flags';
-import {finderRadii,type AutoPoint, type FinderRadius, type FinderService} from '@/lib/auto-points';
+import {defaultAutoPointsArea,finderRadii,type AutoPoint, type FinderRadius, type FinderService} from '@/lib/auto-points';
 import type {PricedStation} from '@/lib/fuel-price-source';
 import {offerRoute,routeHandoffEvent} from '@/lib/route-handoff';
 import {segmentMeters,type GPSFix} from '@/lib/gps-tracking';
@@ -13,6 +13,7 @@ import {signatureRequest} from './signature-request';
 import {LocationPicker,locationMapArea,type ChosenLocation} from './location-picker';
 import {EntryForm,field,type Ledger} from './signature28-ledger';
 import RoadMapView from '../road-map';
+import './signature33.css';
 import {FilterSelect} from '../filter-select';
 
 type FuelKind = typeof fuelTypes[number];
@@ -42,7 +43,18 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
   const [selectedId,setSelectedId]=useState('');
   const [litres,setLitres]=useState('');
   const [sort,setSort]=useState<'distance'|'price'>('distance');
-  const [view,setView]=useState<'list'|'map'>('list');
+  const [expanded,setExpanded]=useState(false);
+  const [nameFilter,setNameFilter]=useState('');
+  const [savedOnly,setSavedOnly]=useState(false);
+  const [favoriteIds,setFavoriteIds]=useState<string[]>([]);
+  const favoriteKey='autocare-finder-favorites:'+accountId+':'+mode;
+  useEffect(()=>{
+    try{
+      const data:unknown=JSON.parse(localStorage.getItem(favoriteKey)??'[]');
+      setFavoriteIds(Array.isArray(data)?data.filter((id):id is string=>typeof id==='string').slice(0,40):[]);
+    }catch{setFavoriteIds([]);}
+  },[favoriteKey]);
+
   const locale=t('ro-RO','en-GB');
   const fuelLabels={'petrol-standard':t('Benzină standard','Standard petrol'),'petrol-premium':t('Benzină premium','Premium petrol'),
     'diesel-premium':t('Motorină premium','Premium diesel'),diesel:t('Motorină standard','Standard diesel'),e10:t('Benzină E10','E10 petrol'),e5:t('Benzină E5','E5 petrol'),lpg:'GPL / LPG',cng:'GNC / CNG'};
@@ -51,14 +63,23 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
     inspection:t('ITP','Vehicle inspection'),body:t('Tinichigerie','Bodywork')};
   const dist=(point:AutoPoint)=>origin?segmentMeters(origin,point)/1000:0;
   const formattedDistance=(point:AutoPoint)=>dist(point).toLocaleString(locale,{maximumFractionDigits:1})+' km';
-  const visible=points.filter(point=>dist(point)<=radius&&(mode==='service'||point.providerQuote||point.fuels?.includes(fuelTags[fuel])||!point.fuels?.length))
+  const normalized=(value:string)=>value.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
+  const visible=points.filter(point=>dist(point)<=radius&&(!savedOnly||favoriteIds.includes(point.id))&&
+    normalized([point.name,point.address].filter(Boolean).join(' ')).includes(normalized(nameFilter.trim()))&&(mode==='service'||point.providerQuote||point.fuels?.includes(fuelTags[fuel])||!point.fuels?.length))
     .sort((a,b)=>(sort==='price'&&mode==='fuel' ? freshPrice(a)-freshPrice(b)||0 : 0)||dist(a)-dist(b));
+  const markers=useMemo(()=>points.map(item=>({...item,mapLabel:Number.isFinite(freshPrice(item))&&item.providerQuote
+    ?item.providerQuote.price.toLocaleString(locale,{minimumFractionDigits:2})+' RON':undefined})),[points,locale]);
   const point=visible.find(item=>item.id===selectedId);
   const note=ledger.rows.find(row=>row.kind==='fuel'&&row.station===point?.id&&row.fuel===fuel);
   const quote=point?.providerQuote;
   const isFresh=point&&Number.isFinite(freshPrice(point));
   const total=quote&&isFresh&&+litres>0&&+litres<=200?money(Math.round(quote.price*(+litres)*100)):null;
   const locked=status==='loading';
+
+  function toggleFavorite(id:string) {
+    const next=favoriteIds.includes(id)?favoriteIds.filter(value=>value!==id):[id,...favoriteIds].slice(0,40);
+    try{localStorage.setItem(favoriteKey,JSON.stringify(next));setFavoriteIds(next);}catch{/* Persistence remains optional. */}
+  }
 
   function resetResults() {
     setPoints([]);
@@ -98,8 +119,8 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
 
   return <ToolPanel id={'signature28-'+mode} title={mode==='fuel'?'AutoCare Fuel Finder':'AutoCare Service Finder'}
     icon={mode==='fuel'?<Fuel size={20}/>:<Wrench size={20}/>}>
-    <div className="ac-finder">
-      <LocationPicker accountId={accountId} t={t} label={t('Zonă de căutare','Search area')} value={origin}
+    <div className="ac-finder ac-discovery">
+      <div className="ac-discovery-toolbar"><LocationPicker accountId={accountId} t={t} label={t('Zonă de căutare','Search area')} value={origin}
         disabled={locked} onChange={zone=>{setOrigin(zone);resetResults();}}/>
       <div className="ac-finder-filters">
         <fieldset className="ac-finder-radius"><legend>{t('Rază','Radius')}</legend>
@@ -127,31 +148,48 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
       {status==='provider'&&<p role="status">{t('Harta locațiilor este temporar indisponibilă.','Location data is temporarily unavailable.')}</p>}
       {status==='done'&&priceUnavailable&&<p role="status">{t('Prețurile sunt temporar indisponibile. Poți consulta locațiile de pe hartă.','Prices are temporarily unavailable. You can still browse locations on the map.')}</p>}
       {status==='done'&&!visible.length&&<p role="status">{t('Nu există rezultate confirmate pentru acest filtru și această zonă.','There are no confirmed results for this filter and area.')}</p>}
-      {origin&&status==='done'&&<><nav className="ac-finder-switch" aria-label={t('Afișare rezultate','Results view')}>
-        <button type="button" aria-pressed={view==='list'} onClick={()=>setView('list')}><List size={17}/> {t('Listă','List')} · {visible.length}</button>
-        <button type="button" aria-pressed={view==='map'} onClick={()=>setView('map')}><MapIcon size={17}/> {t('Hartă','Map')}</button>
-      </nav>
-      <div className="ac-finder-results-grid" data-view={view}>
-        <div className="ac-finder-map" key={origin.latitude+','+origin.longitude+':'+radius}>
+      </div>
+      <div className="ac-discovery-layout">
+        <div className="ac-discovery-map ac-finder-map" key={origin?origin.latitude+','+origin.longitude+':'+radius:'default-area'}>
           <RoadMapView points={emptyTrack} active={false} english={locale==='en-GB'}
-            initialArea={locationMapArea(origin,mapZoom[radius])} autoPoints={visible} onAutoPoint={setSelectedId}/>
+            initialArea={origin?locationMapArea(origin,mapZoom[radius]):{...defaultAutoPointsArea,zoom:8}}
+            autoPoints={markers} onAutoPoint={id=>{setNameFilter('');setSavedOnly(false);setSelectedId(id);}}/>
         </div>
-        <ul className="ac-finder-results-list" aria-label={t('Locații găsite','Locations found')}>
-          {visible.map(item=><li key={item.id}>
-            <button type="button" aria-pressed={item.id===selectedId} onClick={()=>setSelectedId(item.id)}>
-              <strong>{name(item)}</strong><small>{item.address??t('Adresă nepublicată','Address unavailable')} · {formattedDistance(item)}</small>
-              {item.providerQuote&&<span>{item.providerQuote.price.toLocaleString(locale,{minimumFractionDigits:2})} RON/L
-                {!Number.isFinite(freshPrice(item))&&' · '+t('Preț vechi','Outdated price')}</span>}
-              {mode==='service'&&item.services?.length? <small>{item.services.map(type=>serviceLabels[type]).join(' · ')}</small> : null}
-              {mode==='service'&&item.category==='tyres'&&<small>{serviceLabels.tyres}</small>}
-            </button>
-          </li>)}
-        </ul>
-      </div></>}
+        <section className="ac-discovery-sheet" data-expanded={expanded}>
+          <div className="ac-discovery-grip" aria-hidden="true"/>
+          <header><div><h4>{mode==='fuel'?t('Stații în apropiere','Nearby stations'):t('Service-uri în apropiere','Nearby workshops')}</h4>
+            <small>{origin?origin.name+' · '+radius+' km':t('Alege zona pentru căutare','Choose a search area')}</small>
+            {status==='done'&&<small> · {visible.length} {t('rezultate','results')}</small>}</div>
+            <button type="button" className="ac-discovery-expand" aria-expanded={expanded}
+              onClick={()=>setExpanded(!expanded)}><ChevronDown size={16}/> {expanded?t('Restrânge','Collapse'):t('Extinde lista','Expand list')}</button>
+          </header>
+          {status==='done'&&<div className="ac-discovery-list-tools">
+            <label>{t('Filtrează după nume sau adresă','Filter by name or address')}
+              <input type="search" value={nameFilter} onChange={event=>setNameFilter(event.target.value)}/></label>
+            <button type="button" aria-pressed={savedOnly} onClick={()=>setSavedOnly(!savedOnly)}><Star size={16}/> {t('Favorite','Favourites')}</button>
+          </div>}
+          <ul className="ac-finder-results-list" aria-label={t('Locații găsite','Locations found')}>
+            {visible.map(item=><li key={item.id}>
+              <button type="button" aria-pressed={item.id===selectedId} onClick={()=>setSelectedId(item.id)}>
+                <span className="ac-discovery-result-icon">{mode==='fuel'?<Fuel size={18}/>:<Wrench size={18}/>}</span>
+                <span className="ac-discovery-result-copy"><strong>{name(item)}</strong>
+                  <small>{item.address??t('Adresă nepublicată','Address unavailable')} · {formattedDistance(item)}</small>
+                  {mode==='service'&&item.services?.length? <small>{item.services.map(type=>serviceLabels[type]).join(' · ')}</small> : null}
+                  {mode==='service'&&item.category==='tyres'&&<small>{serviceLabels.tyres}</small>}
+                  {item.providerQuote&&<span>{item.providerQuote.price.toLocaleString(locale,{minimumFractionDigits:2})} RON/L
+                    {!Number.isFinite(freshPrice(item))&&' · '+t('Preț vechi','Outdated price')}</span>}
+                </span>
+              </button>
+            </li>)}
+          </ul>
+        </section>
+      </div>
       {point&&<section className="ac-finder-place" aria-label={name(point)}>
         <header><MapPin size={20}/><div><h4>{name(point)}</h4><small>{point.address??t('Adresă nepublicată','Address unavailable')} · {formattedDistance(point)}</small></div></header>
         {point.hours&&<p>{point.hours}</p>}
         <div className="ac-finder-inline">
+          <button type="button" aria-pressed={favoriteIds.includes(point.id)} onClick={()=>toggleFavorite(point.id)}>
+            <Star size={16}/> {t('Favorite','Favourites')}</button>
           {point.phone&&<a href={'tel:'+point.phone}><Phone size={16}/> {t('Sună','Call')} · {point.phone}</a>}
           {point.website&&<a href={point.website} target="_blank" rel="noopener noreferrer">{t('Site','Website')}</a>}
           <a href={'https://www.google.com/maps/dir/?api=1&destination='+point.latitude+','+point.longitude}

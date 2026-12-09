@@ -71,7 +71,7 @@ export function normalizeWorkspaceTab(value: string | null | undefined) {
   const tab = value ? aliases[value] || value : 'Dashboard';
   return workspaceSections.some((s) => s.id === tab) || tab === 'Administrare' || tab === 'Feedback utilizatori' ? tab : 'Dashboard';
 }
-export const workspaceVehicleTab=(tab:string)=>['Garaj','AutoCare AI','Digital Passport','AutoCare Scan'].includes(tab);
+export const workspaceVehicleTab=(tab:string)=>['Garaj','AutoCare AI','Digital Passport','AutoCare Scan','Mechanic AI'].includes(tab);
 export function workspaceHref(path: string, tab: string, vehicle?: string | null) {
   const url = new URL(path, 'https://autocare.invalid');
   const section = normalizeWorkspaceTab(tab);

@@ -1,12 +1,13 @@
 'use client';
 
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import {Activity,BatteryMedium,Bluetooth,Gauge,Thermometer} from 'lucide-react';
 import {Capacitor,registerPlugin} from '@capacitor/core';
 import {localDate} from '@/lib/config';
 import type {Translate} from './signature27-tools';
 import type {Ledger} from './signature28-ledger';
 import {FilterSelect} from '../filter-select';
+import './signature33.css';
 
 type Adapter={id:string;name:string};
 type Snapshot={codes:string[];rpm:number|null;coolant:number|null;voltage:number|null;load?:number;speed?:number};
@@ -17,11 +18,22 @@ const obd=registerPlugin<{
   disconnect():Promise<void>;
 }>('AutoCareObd');
 
+const sampleSize=24;
+function DiagnosticTrace({label,values}:{label:string;values:number[]}) {
+  if(values.length<2)return null;
+  const min=Math.min(...values),max=Math.max(...values);
+  const points=values.map((value,index)=>[index/(values.length-1)*180,43-(value-min)/(max-min||1)*35].join(',')).join(' ');
+  return <figure className="ac-obd-trace"><figcaption>{label}</figcaption>
+    <svg viewBox="0 0 180 48" role="img" aria-label={label}><polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke"/></svg>
+  </figure>;
+}
+
 export function NativeObd({t,ledger,vehicle}:{t:Translate;ledger:Ledger;vehicle:string}) {
   const available=Capacitor.isNativePlatform()&&Capacitor.isPluginAvailable('AutoCareObd');
   const [adapters,setAdapters]=useState<Adapter[]>([]);
   const [selected,setSelected]=useState('');
   const [reading,setReading]=useState<Snapshot|null>(null);
+  const [samples,setSamples]=useState<Snapshot[]>([]);
   const [status,setStatus]=useState('');
   const [busy,setBusy]=useState(false);
   const [connected,setConnected]=useState(false);
@@ -34,7 +46,7 @@ export function NativeObd({t,ledger,vehicle}:{t:Translate;ledger:Ledger;vehicle:
     const disconnected=()=>{
       if(!document.hidden)return;
       generation.current++;
-      setConnected(false);setMonitoring(false);setReading(null);setBusy(false);
+      setConnected(false);setMonitoring(false);setReading(null);setSamples([]);setBusy(false);
       void obd.disconnect().catch(()=>{});
     };
     document.addEventListener('visibilitychange',disconnected);
@@ -55,9 +67,10 @@ export function NativeObd({t,ledger,vehicle}:{t:Translate;ledger:Ledger;vehicle:
         const sample=await request;
         if(!active)return;
         setReading(sample);
+        setSamples(previous=>[...previous.slice(1-sampleSize),sample]);
         timer=window.setTimeout(()=>void read(),2500);
       }catch{
-        if(active){setConnected(false);setMonitoring(false);setReading(null);setStatus('lost');}
+        if(active){setConnected(false);setMonitoring(false);setReading(null);setSamples([]);setStatus('lost');}
       }
     }
     void read();
@@ -88,22 +101,22 @@ export function NativeObd({t,ledger,vehicle}:{t:Translate;ledger:Ledger;vehicle:
   }
   async function disconnect() {
     generation.current++;
-    setConnected(false);setMonitoring(false);setReading(null);setBusy(false);
+    setConnected(false);setMonitoring(false);setReading(null);setSamples([]);setBusy(false);
     await obd.disconnect().catch(()=>{});
   }
   const metrics=[
-    {Icon:Gauge,label:t('Turație motor','Engine speed'),value:reading?.rpm,unit:'rpm'},
-    {Icon:Thermometer,label:t('Temperatură lichid','Coolant temperature'),value:reading?.coolant,unit:'°C'},
-    {Icon:BatteryMedium,label:t('Tensiune baterie','Battery voltage'),value:reading?.voltage,unit:'V'},
-    {Icon:Activity,label:t('Sarcină motor','Engine load'),value:reading?.load,unit:'%'},
-    {Icon:Gauge,label:t('Viteză','Vehicle speed'),value:reading?.speed,unit:'km/h'},
+    {Icon:Gauge,label:t('Turație motor','Engine speed'),value:reading?.rpm,maximum:7000,area:'rpm',unit:'rpm'},
+    {Icon:Thermometer,label:t('Temperatură lichid','Coolant temperature'),value:reading?.coolant,maximum:130,area:'coolant',unit:'°C'},
+    {Icon:BatteryMedium,label:t('Tensiune baterie','Battery voltage'),value:reading?.voltage,maximum:18,area:'voltage',unit:'V'},
+    {Icon:Activity,label:t('Sarcină motor','Engine load'),value:reading?.load,maximum:100,area:'load',unit:'%'},
+    {Icon:Gauge,label:t('Viteză','Vehicle speed'),value:reading?.speed,maximum:160,area:'speed',unit:'km/h'},
   ];
   const hasReadings=!!reading&&(reading.codes.length>0||metrics.some(metric=>metric.value!=null));
-  return <>
-    <section className="ac-diagnostic-hero">
-      <small>{t('Vehicul selectat','Selected vehicle')}</small><strong>{vehicle}</strong>
-      <p><Bluetooth size={17}/> {connected?t('Adaptor conectat','Adapter connected'):
-        available?t('Adaptor neconectat','Adapter disconnected'):t('Citire Bluetooth disponibilă în Android QA','Bluetooth reads available in Android QA')}</p>
+  return <div className="ac-obd-cockpit">
+    <section className="ac-obd-connection">
+      <div className="ac-obd-identity"><Bluetooth size={22} aria-hidden="true"/><div><strong>{vehicle}</strong>
+      <p><i data-connected={connected}/> {connected?t('OBD conectat','OBD connected'):
+        available?t('Adaptor neconectat','Adapter disconnected'):t('Citire Bluetooth disponibilă în Android QA','Bluetooth reads available in Android QA')}</p></div></div>
       {available&&<div className="ac-finder-inline">
         {connected?<button type="button" onClick={()=>void disconnect()}>{t('Deconectează','Disconnect')}</button>:
           <><button type="button" disabled={busy} onClick={()=>void getDevices()}>{t('Caută adaptoare asociate','Find paired adapters')}</button>
@@ -116,11 +129,23 @@ export function NativeObd({t,ledger,vehicle}:{t:Translate;ledger:Ledger;vehicle:
         status==='lost'?t('Conexiunea cu adaptorul s-a întrerupt.','The adapter connection was interrupted.'):
         t('Conectarea nu a reușit. Verifică adaptorul, permisiunile și versiunea APK QA.','Connection failed. Check the adapter, permissions and QA APK version.')}</small>}
     </section>
-    <div className="ac-diagnostic-metrics" aria-label={t('Instrumente OBD','OBD instruments')}>
-      {metrics.filter(metric=>!reading||metric.value!=null).map(({Icon,label,value,unit})=>
-        <div key={label}><Icon size={17} aria-hidden="true"/><small>{label}</small>
-          <strong>{value==null?'—':value.toLocaleString(t('ro-RO','en-GB'),{maximumFractionDigits:2})} <small>{unit}</small></strong></div>)}
+    <div className="ac-obd-instruments" id="obd-dashboard" aria-label={t('Instrumente OBD','OBD instruments')}>
+      {metrics.filter(metric=>!reading||metric.value!=null).map(({Icon,label,value,unit,maximum,area})=>{
+        const progress=value==null?0:Math.min(100,Math.max(0,value/maximum*100));
+        return <div key={area} className="ac-obd-gauge" data-meter={area}
+          style={{'--obd-progress':progress*2.7+'deg'} as CSSProperties}>
+          <div className="ac-obd-gauge-face">
+            <Icon size={20} aria-hidden="true"/>
+            <strong>{value==null?'—':value.toLocaleString(t('ro-RO','en-GB'),{maximumFractionDigits:2})}</strong>
+            <small>{unit}</small><span>{label}</span>
+          </div>
+        </div>;
+      })}
     </div>
+    {!!samples.length&&<div className="ac-obd-traces" id="obd-live">
+      <DiagnosticTrace label={t('Turație (rpm)','Engine speed (rpm)')} values={samples.flatMap(sample=>sample.rpm==null?[]:[sample.rpm])}/>
+      <DiagnosticTrace label={t('Temperatură (°C)','Temperature (°C)')} values={samples.flatMap(sample=>sample.coolant==null?[]:[sample.coolant])}/>
+    </div>}
     {reading&&!hasReadings&&<p role="status">{t('Adaptorul nu a returnat parametri suportați sau coduri.','The adapter returned no supported parameters or codes.')}</p>}
     {hasReadings&&reading&&<><div className="ac-finder-inline">
       <button type="button" onClick={()=>setMonitoring(!monitoring)}>{monitoring?t('Pauză citiri','Pause readings'):t('Reia citirile','Resume readings')}</button>
@@ -128,5 +153,5 @@ export function NativeObd({t,ledger,vehicle}:{t:Translate;ledger:Ledger;vehicle:
         date:localDate(new Date(),'Europe/Bucharest'),...reading,source:'adapter-live'})}>{t('Salvează instantaneul','Save snapshot')}</button>
     </div>
     {!!reading.codes.length&&<ul className="ac-diagnostic-codes" aria-label={t('Coduri citite','Read codes')}>{reading.codes.map(code=><li key={code}><strong>{code}</strong><small>{t('Cod observat în această sesiune','Code observed in this session')}</small></li>)}</ul>}</>}
-  </>;
+  </div>;
 }

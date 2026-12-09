@@ -51,9 +51,9 @@ function ModulePanel({current,car,...props}:WorkspaceProps & {current:ModuleId;c
     accountId={accountId} t={t} money={money} ledger={ledger} navigate={props.navigate} smartDriveAvailable={props.smartDriveAvailable}/>;
   if (!car) return <p>{t('Alege un vehicul activ pentru a deschide acest modul.','Select an active vehicle to open this module.')}</p>;
   if (current==='market') return <MarketValue car={car} t={t} ledger={ledger}/>;
-  if (current==='recall') return <RecallMonitor vehicleId={car.id} accountId={accountId} ledger={ledger} t={t}/>;
+  if (current==='recall') return <RecallMonitor car={car} accountId={accountId} ledger={ledger} t={t}/>;
   if (current==='obd') return <ObdConnect car={car} ledger={ledger} t={t} ask={()=>onAskVehicle(car.id,t('Explică numai codurile OBD înregistrate pentru vehicul și diferențiază codurile de un diagnostic confirmat.','Explain only this vehicle’s recorded OBD codes and distinguish the codes from a confirmed diagnosis.'))}/>;
-  if (current==='battery') return <><BatteryReadings ledger={ledger} t={t}/>
+  if (current==='battery') return <><BatteryReadings vehicle={car.id} ledger={ledger} t={t}/>
     <div className="ac-module-sections"><details><summary>{t('Note și service baterie','Battery notes and service')}</summary>
       <BatteryMonitorQa data={data} onRecord={onRecord} t={t} vehicleId={car.id}/>
     </details></div></>;

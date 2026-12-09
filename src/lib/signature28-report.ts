@@ -4,13 +4,13 @@ import {estimateMarket,type StoredSignatureEntry} from './signature28';
 type Vehicle={brand:string;model:string;year:number;odometer:number;engine?:string|null};
 type MarketOptions=Parameters<typeof estimateMarket>[3];
 
-export async function signature28Report(kind:'market'|'obd',vehicle:Vehicle,entries:StoredSignatureEntry[],
+export async function signature28Report(kind:'market'|'obd'|'battery',vehicle:Vehicle,entries:StoredSignatureEntry[],
   language:'ro'|'en',currency:'RON'|'EUR',options:MarketOptions) {
   const en=language==='en';
   const t=(ro:string,english:string)=>en?english:ro;
   const locale=en?'en-GB':'ro-RO';
   const date=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeZone:'Europe/Bucharest'});
-  const title=kind==='market'?'AutoCare Market Value':'AutoCare OBD Connect';
+  const title=kind==='market'?'AutoCare Market Value':kind==='battery'?'AutoCare Battery Monitor':'AutoCare OBD Connect';
   const report=await reportLayout({title,subtitle:[vehicle.brand,vehicle.model,vehicle.year,vehicle.engine].filter(Boolean).join(' · '),
     generated:date.format(new Date()),period:vehicle.odometer.toLocaleString(locale)+' km',edition:'AUTOCARE SIGNATURE',en});
   const dash='—';
@@ -27,6 +27,15 @@ export async function signature28Report(kind:'market'|'obd',vehicle:Vehicle,entr
     }else report.paragraph(t('Date insuficiente pentru o evaluare.','Insufficient data for a valuation.'));
     report.table([{label:t('Data','Date'),ratio:.2},{label:t('Preț','Asking price'),ratio:.23},{label:t('Sursă','Source'),ratio:.57}],
       data.candidates.slice(0,100).map(row=>[row.date,money(row.price),row.url]));
+  } else if(kind==='battery') {
+    const rows=entries.filter(row=>row.kind==='battery'||row.kind==='obd'&&row.voltage!==null).slice(0,100);
+    const context={resting:t('În repaus','Resting'),running:t('Motor pornit','Engine running'),unknown:t('Necunoscut','Unknown')};
+    report.paragraph(t('Tensiuni măsurate. Starea de sănătate necesită un test separat.','Measured voltages. Battery health requires separate testing.'));
+    if(!rows.length)report.paragraph(t('Nicio măsurătoare salvată.','No saved readings.'));
+    report.table([{label:t('Data','Date'),ratio:.26},{label:t('Tensiune','Voltage'),ratio:.22},{label:t('Sursă și context','Source and context'),ratio:.52}],
+      rows.map(row=>[row.date,row.voltage==null?dash:row.voltage.toLocaleString(locale)+' V',
+        row.kind==='battery'?t('Manual','Manual')+' · '+context[row.context]:row.source==='adapter-live'?t('Adaptor conectat','Connected adapter'):
+        row.source==='adapter-export'?t('Export adaptor','Adapter export'):t('Raport service','Workshop report')]));
   } else {
     const rows=entries.filter(row=>row.kind==='obd').slice(0,100);
     const source={'adapter-live':t('Adaptor conectat','Connected adapter'),'adapter-export':t('Export adaptor','Adapter export'),

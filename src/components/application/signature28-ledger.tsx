@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
-import {Activity, BatteryCharging, CircleAlert, CircleDot, ClipboardCheck, Download, History, Plus, TrendingUp} from 'lucide-react';
+import {Activity, BatteryCharging, CircleAlert, CircleDot, ClipboardCheck, CalendarDays, CarFront, Download, History, Plus, TrendingUp} from 'lucide-react';
 import {batteryAnomaly, estimateMarket, obdSystem, signatureEntry, type SignatureEntry, type StoredSignatureEntry} from '@/lib/signature28';
 import {signatureRequest, ToolPanel, type SignatureData, type Translate} from './signature27-tools';
 import {SignaturePlot} from './signature-plot';
@@ -9,6 +9,7 @@ import {NativeObd} from './signature28-obd-native';
 import {FilterSelect} from '../filter-select';
 import {ActionMenu} from '../action-menu';
 import {documentDownloadError,downloadDocument} from '@/lib/document-download-client';
+import './signature33.css';
 import {SignatureActions, SignatureDialog} from '../signature-form';
 
 export type Ledger = {
@@ -133,7 +134,7 @@ function RemoveEntry({id,ledger,t}:{id:string;ledger:Ledger;t:Translate}) {
 }
 
 function SignatureReportButton({kind,vehicle,t,params}:{
-  kind:'market'|'obd';vehicle:string;t:Translate;params?:Record<string,string>;
+  kind:'market'|'obd'|'battery';vehicle:string;t:Translate;params?:Record<string,string>;
 }) {
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -161,28 +162,42 @@ export function MarketValue({car,ledger,t}:{car:SignatureData['vehicles'][number
   const month=(value:string)=>new Intl.DateTimeFormat(locale,{month:'long',year:'numeric',timeZone:'UTC'})
     .format(new Date(value+'-01T12:00:00Z'));
   const money=(value:number)=>new Intl.NumberFormat(locale,{style:'currency',currency,maximumFractionDigits:0}).format(value);
+  const current=range.latest;
+  const histogram=current&&current.count>=8&&current.high>current.low?Array.from({length:5},(_,i)=>{
+    const step=(current.high-current.low)/5;
+    const low=current.low+i*step,high=i===4?current.high:low+step;
+    const count=current.prices.filter(price=>price>=low&&(i===4?price<=high:price<high)).length;
+    return {low,high,count};
+  }):[];
   return <ToolPanel id="signature28-market" title="AutoCare Market Value" icon={<TrendingUp size={20}/>}>
     <div className="ac-finder">
-      <section className="ac-valuation-hero">
-        <small>{t('Valoare estimată · prețuri cerute','Estimated value · asking prices')}</small>
-        <strong>{range.latest?money(range.latest.median):'—'}</strong>
-        <p>{[car.brand+' '+car.model,car.year,car.engine,car.odometer.toLocaleString(locale)+' km'].filter(Boolean).join(' · ')}</p>
-        {range.latest&&<div className="ac-valuation-range">
-          <div><small>{t('Limită inferioară','Lower bound')}</small><strong>{money(range.latest.low)}</strong></div>
-          <div><small>{t('Limită superioară','Upper bound')}</small><strong>{money(range.latest.high)}</strong></div>
-        </div>}
+      <section className="ac-value-hero">
+        <header><span><CarFront size={26}/></span><div><h4>{car.brand} {car.model}</h4>
+          <small>{[car.year,car.engine??car.fuel,car.odometer.toLocaleString(locale)+' km'].filter(Boolean).join(' · ')}</small></div></header>
+        <div className="ac-value-estimate">
+          <small><TrendingUp size={17}/> {t('Valoare estimată','Estimated value')}</small>
+          <strong>{range.latest?money(range.latest.median):'—'}</strong>
+          <p>{range.latest?t('Estimare din prețurile cerute','Estimated from asking prices'):
+            t('Pentru o evaluare sunt necesare trei oferte comparabile din aceeași lună.','A valuation needs three comparable listings from the same month.')}</p>
+          {range.latest&&<><meter min={range.latest.low} max={Math.max(range.latest.low+1,range.latest.high)}
+            value={range.latest.median} aria-label={t('Mediana în intervalul ofertelor','Median within the listing range')}/>
+            <div className="ac-value-range"><div><strong>{money(range.latest.low)}</strong><small>{t('Limită inferioară','Lower bound')}</small></div>
+              <div><strong>{money(range.latest.high)}</strong><small>{t('Limită superioară','Upper bound')}</small></div></div></>}
+        </div>
       </section>
-      {range.latest?<><div className="ac-valuation-metrics">
-        <div><small>{t('Oferte comparabile','Comparable listings')}</small><strong>{range.latest.count}</strong></div>
-        <div><small>{t('Perioada evaluării','Valuation period')}</small><strong>{month(range.latest.month)}</strong></div>
+      {range.latest&&<><div className="ac-valuation-metrics">
+        <div><CarFront size={18}/><strong>{range.latest.count}</strong><small>{t('Oferte comparabile','Comparable listings')}</small></div>
+        <div><CalendarDays size={18}/><strong>{month(range.latest.month)}</strong><small>{t('Perioada ofertelor','Listing period')}</small></div>
+        <div><TrendingUp size={18}/><strong>{range.changePercent===null?'—':new Intl.NumberFormat(locale,{style:'percent',signDisplay:'exceptZero',maximumFractionDigits:1}).format(range.changePercent/100)}</strong><small>{t('Evoluție între luni','Change between months')}</small></div>
       </div>
-      <section aria-label={t('Comparație cu piața','Market comparison')}>
-        <ul className="ac-valuation-bars">{([
-          [t('Minim','Low'),range.latest.low],[t('Mediană','Median'),range.latest.median],[t('Maxim','High'),range.latest.high],
-        ] as const).map(([label,price])=><li key={label}>
-          <div><small>{label}</small><progress aria-label={label} max={range.latest!.high} value={price}/></div>
-          <strong>{money(price)}</strong></li>)}</ul>
-      </section></>:<p>{t('Pentru o evaluare sunt necesare trei oferte comparabile din aceeași lună.','A valuation needs three comparable listings from the same month.')}</p>}
+      <section className="ac-value-chart" aria-label={t('Distribuția prețurilor pe piață','Market price distribution')}>
+        <h4>{t('Distribuția prețurilor pe piață','Market price distribution')}</h4>
+        {histogram.length?<ul>{histogram.map(({low,high,count},i)=><li key={i}>
+          <div className="ac-value-bar-track"><span style={{height:count/Math.max(...histogram.map(row=>row.count))*100+'%'}} tabIndex={0}
+            aria-label={money(low)+' – '+money(high)+' · '+count} title={money(low)+' – '+money(high)+' · '+count}/></div>
+          <small>{money(low)}</small>
+        </li>)}</ul>:<p>{t('Sunt necesare minimum opt prețuri comparabile pentru a afișa distribuția.','At least eight comparable prices are needed to show the distribution.')}</p>}
+      </section></>}
       <div className="ac-finder-inline">
         <button type="button" disabled={ledger.busy} onClick={ledger.retry}>{t('Actualizează evaluarea','Refresh valuation')}</button>
         {range.latest&&<SignatureReportButton kind="market" vehicle={car.id} t={t} params={{currency,yearWindow:String(yearWindow),
@@ -226,7 +241,9 @@ export function MarketValue({car,ledger,t}:{car:SignatureData['vehicles'][number
   </ToolPanel>;
 }
 
-export function RecallMonitor({accountId,vehicleId,ledger,t}:{accountId:string;vehicleId:string;ledger:Ledger;t:Translate}) {
+export function RecallMonitor({accountId,car,ledger,t}:{accountId:string;car:SignatureData['vehicles'][number];ledger:Ledger;t:Translate}) {
+  const vehicleId=car.id;
+  const [checkedAt,setCheckedAt]=useState<Date>();
   const [result,setResult] = useState<{id:string;component:string;summary:string;url:string}[] | null>(null);
   const [status,setStatus] = useState('');
   async function check() {
@@ -234,6 +251,7 @@ export function RecallMonitor({accountId,vehicleId,ledger,t}:{accountId:string;v
     setResult(null);
     try {
       setResult(await signatureRequest(accountId,'signature28/us-recalls/'+vehicleId));
+      setCheckedAt(new Date());
       setStatus('');
     } catch {setStatus('unavailable');}
   }
@@ -242,13 +260,15 @@ export function RecallMonitor({accountId,vehicleId,ledger,t}:{accountId:string;v
   return <ToolPanel id="signature28-recall" title="AutoCare Recall Monitor" icon={<CircleAlert size={20}/>}>
     <div className="ac-finder"><section className="ac-diagnostic-hero">
       <small>{t('Siguranța vehiculului','Vehicle safety')}</small>
-      <strong>{t('Campanii de rechemare','Recall campaigns')}</strong>
+      <strong>{car.brand} {car.model}</strong>
+      <small>{car.year} · {t('Campanii de rechemare','Recall campaigns')}</small>
       <p>{current.filter(row=>row.resolution!=='completed').length} · {t('Campanii confirmate în așteptare','Confirmed campaigns pending')}</p>
     </section>
     <p>{t('Pentru un vehicul din România, confirmă eligibilitatea VIN la rețeaua producătorului. Căutarea NHTSA verifică doar marca, modelul și anul pentru piața SUA.',
       'For a Romanian vehicle, confirm VIN eligibility with the manufacturer’s dealer network. The NHTSA lookup only checks make, model and model year for the US market.')}</p>
     <div className="ac-finder-inline">{trustedLink('https://www.rarom.ro/?page_id=300784',t('Campanii de rechemare RAR','Romanian Automotive Register recalls'))}
     <button type="button" disabled={status==='wait'} onClick={check}>{t('Caută în baza SUA (NHTSA)','Search the US database (NHTSA)')}</button></div>
+    {checkedAt&&<small>{t('Ultima verificare SUA','Last US check')} · {checkedAt.toLocaleString(t('ro-RO','en-GB'))}</small>}
     {status==='unavailable' && <p role="status">{t('Sursa NHTSA este momentan indisponibilă.','The NHTSA source is temporarily unavailable.')}</p>}
     {result && (result.length ? <ul className="ac-driver-list">{result.map(row=><li key={row.id}>
       <details><summary>{row.id} · {row.component}</summary><p lang="en">{row.summary}</p>{trustedLink(row.url,t('Campanie NHTSA','NHTSA campaign'))}</details>
@@ -271,7 +291,7 @@ export function RecallMonitor({accountId,vehicleId,ledger,t}:{accountId:string;v
   </ToolPanel>;
 }
 
-export function BatteryReadings({ledger,t}:{ledger:Ledger;t:Translate}) {
+export function BatteryReadings({ledger,t,vehicle}:{ledger:Ledger;t:Translate;vehicle:string}) {
   const readings = ledger.rows.filter(row=>row.kind==='battery');
   const rest = readings.filter(row=>row.context==='resting');
   const latest = rest[0];
@@ -285,6 +305,7 @@ export function BatteryReadings({ledger,t}:{ledger:Ledger;t:Translate}) {
       {latest&&<p>{latest.date}</p>}
     </section>
     <p>{t('Tensiunea măsurată. Starea de sănătate a bateriei necesită un test separat.','Measured voltage. Battery health requires a separate test.')}</p>
+    {!!(readings.length||obd.length)&&<div><SignatureReportButton kind="battery" vehicle={vehicle} t={t}/></div>}
     {latest && batteryAnomaly(latest.voltage,rest.slice(1,11).map(row=>row.voltage)) &&
       <p role="status">{t('Ultima citire în repaus diferă cu cel puțin 0,5 V de istoricul tău.','The latest resting reading differs by at least 0.5 V from your history.')}</p>}
     {!!rest.length && <SignaturePlot points={rest.slice(0,30).reverse().map(row=>({key:row.id,label:row.date,value:row.voltage}))}

@@ -1,0 +1,143 @@
+/* Signature 33 module surfaces share Petrol Blue, with compact controls on touch screens. */
+.ac-obd-cockpit {
+  display:grid;gap:12px;padding:clamp(10px,2vw,21px);border-radius:19px;
+  background:radial-gradient(ellipse at 48% 5%,#123b4e,#071c29 67%);color:#eafaff;
+  border:1px solid #224e60;
+}
+.ac-obd-connection {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:9px;padding:10px;border:1px solid #45859980;border-radius:13px;background:#1a52674a}
+.ac-obd-identity {display:flex;align-items:center;gap:10px}
+.ac-obd-identity>svg {flex:none;color:#9beaf5}
+.ac-obd-identity p {display:flex;align-items:center;gap:6px;margin:2px 0 0;font-size:.81rem}
+.ac-obd-identity i {width:7px;height:7px;background:#8198a2;border-radius:50%;flex:none}
+.ac-obd-identity i[data-connected=true] {background:#65d5ab}
+.ac-obd-instruments {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;gap:8px;min-width:0}
+.ac-obd-gauge {
+  aspect-ratio:1;min-width:0;max-width:180px;width:100%;justify-self:center;display:grid;place-items:center;
+  border-radius:50%;padding:clamp(4px,.75vw,9px);background:
+    conic-gradient(from 225deg,#55dbed 0deg var(--obd-progress),#1b4b60 var(--obd-progress) 270deg,#0b2533 270deg);
+}
+.ac-obd-gauge-face {width:100%;height:100%;min-width:0;min-height:0;border-radius:50%;display:grid;place-content:center;justify-items:center;gap:1px;padding:4px;
+  background:radial-gradient(circle at 50% 20%,#123648,#081e2b 82%);text-align:center;line-height:1.15}
+.ac-obd-gauge-face>svg {color:#81dce7;width:clamp(12px,3vw,20px)}
+.ac-obd-gauge-face strong {font-variant-numeric:tabular-nums;font-size:clamp(.95rem,3.8vw,2.1rem);white-space:nowrap}
+.ac-obd-gauge-face>span,.ac-obd-gauge-face>small {font-size:clamp(.57rem,1.9vw,.77rem)}
+.ac-obd-gauge[data-meter=rpm] {max-width:230px}
+.ac-obd-gauge[data-meter=rpm] strong {font-size:clamp(1.3rem,5vw,3rem)}
+.ac-obd-traces {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ac-obd-traces:empty {display:none}
+.ac-obd-trace {margin:0;padding:8px;border:1px solid #62afbc66;border-radius:11px;color:#8ce4f1;background:#0d2b3c}
+.ac-obd-trace svg {display:block;width:100%;height:42px}
+.ac-obd-trace figcaption {font-size:.76rem}
+@layer autocare-workspace {
+  html body .app-shell.ac-workspace.ac-studio #workspace-main .ac-obd-cockpit :is(strong,p,small,.ac-obd-gauge-face>span) {
+    color:#eafaff!important;-webkit-text-fill-color:currentColor!important;
+  }
+}
+@media (max-width:640px) {
+  .ac-obd-instruments {grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) minmax(0,1fr);gap:6px}
+  .ac-obd-gauge[data-meter=rpm] {grid-column:2;grid-row:1/3}
+  .ac-obd-gauge[data-meter=coolant] {grid-column:1;grid-row:1}
+  .ac-obd-gauge[data-meter=voltage] {grid-column:3;grid-row:1}
+  .ac-obd-gauge[data-meter=load] {grid-column:1;grid-row:2}
+  .ac-obd-gauge[data-meter=speed] {grid-column:3;grid-row:2}
+}
+.ac-value-hero {
+  padding:clamp(10px,2vw,18px);border-radius:18px;display:grid;gap:12px;
+  background:linear-gradient(133deg,#073242,#175564 71%,#24757c);color:#effcff;
+}
+.ac-value-hero header {display:flex;align-items:center;gap:10px;padding:2px 6px}
+.ac-value-hero header>span {display:grid;place-items:center;width:47px;height:47px;border:1px solid #6cc5ce65;border-radius:12px;color:#a8e8ed}
+.ac-value-hero h4,.ac-value-chart h4 {margin:0;font-size:1.15rem}
+.ac-value-estimate {display:grid;gap:5px;padding:12px;border-radius:14px;background:var(--surface-card,#fff);color:var(--color-text)}
+.ac-value-estimate>small {display:flex;align-items:center;gap:6px;color:var(--color-muted)}
+.ac-value-estimate>strong {font-size:clamp(1.7rem,6.1vw,3rem);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.ac-value-estimate>p {font-size:.84rem;margin:0}
+.ac-value-estimate meter {accent-color:#217986;width:100%;height:13px;margin:6px 0 0}
+.ac-value-range {display:flex;justify-content:space-between;gap:7px;flex-wrap:wrap}
+.ac-value-range>div {display:grid;gap:3px}
+.ac-value-range small {color:var(--color-muted)}
+.ac-value-chart {padding:12px;border:1px solid var(--color-border);border-radius:14px;background:var(--surface-card)}
+.ac-value-chart p {margin:6px 0 0;color:var(--color-muted)}
+.ac-value-chart ul {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:0;list-style:none}
+.ac-value-chart li {display:grid;gap:4px;text-align:center}
+.ac-value-chart li small {font-size:clamp(.53rem,1.3vw,.77rem)}
+.ac-value-bar-track {height:97px;display:flex;align-items:end;background:repeating-linear-gradient(to top,var(--color-border) 0 1px,transparent 1px 25px)}
+.ac-value-bar-track span {display:block;width:100%;background:#428695;border-radius:5px 5px 0 0}
+.ac-valuation-metrics>div svg {color:var(--color-primary)}
+@layer autocare-workspace {
+  html body .app-shell.ac-workspace.ac-studio #workspace-main .ac-value-hero header :is(h4,small) {color:#effcff!important}
+}
+.ac-discovery {gap:0;isolation:isolate}
+.ac-discovery-toolbar {padding:12px;display:grid;gap:10px;border-radius:15px 15px 0 0;background:linear-gradient(130deg,#103545,#1a5264);color:#eafaff}
+.ac-discovery-layout {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.9fr);gap:10px;align-items:start}
+.ac-discovery-map {border-radius:0 0 14px 14px}
+html body #workspace-main .ac-discovery-map :is(.ac-road-map,.ac-road-map-canvas,.ac-raster-map) {height:clamp(235px,45vh,510px)}
+.ac-discovery-sheet {position:relative;display:grid;gap:8px;min-width:0;padding:12px;border:1px solid var(--color-border);border-radius:0 0 14px 14px;background:var(--surface-card,#fff)}
+.ac-discovery-sheet header {display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ac-discovery-sheet h4 {margin:0;font-size:1.04rem}
+.ac-discovery-sheet small {color:var(--color-muted)}
+.ac-discovery-expand,.ac-discovery-grip {display:none}
+.ac-discovery-sheet .ac-finder-results-list {overflow:auto;max-height:350px}
+.ac-discovery-list-tools {display:flex;flex-wrap:wrap;gap:6px;align-items:end}
+.ac-discovery-list-tools label {flex:1;min-width:150px}
+.ac-discovery-list-tools input {width:100%;min-width:0}
+.ac-discovery-result-copy {display:grid;gap:3px;min-width:0}
+.ac-discovery-result-icon {display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:9px;color:#0b4e60;background:#d8edf0}
+html body #workspace-main .ac-discovery-sheet .ac-finder-results-list>li>button {
+  display:flex;align-items:center;gap:8px;border:1px solid var(--color-border);font-weight:550;
+}
+.ac-discovery .ac-finder-place {margin-top:8px}
+.ac-auto-point-pin[data-price-pin=true] {
+  width:max-content!important;height:auto!important;padding:4px 7px!important;white-space:nowrap;
+  border-radius:12px!important;font:750 11px/1.1 system-ui!important;color:#083749!important;background:#f8feff!important;border:1px solid #67b3c9!important;
+}
+@layer autocare-workspace {
+  html body .app-shell.ac-workspace.ac-studio #workspace-main .ac-discovery-toolbar :is(label,legend,small) {color:#eafaff!important}
+  html body .app-shell.ac-workspace.ac-studio #workspace-main .ac-discovery-toolbar .ac-finder-search {background:#f1f7f8;color:#184453}
+}
+@media (max-width:700px) {
+  .ac-discovery-layout {grid-template-columns:minmax(0,1fr);gap:0}
+  .ac-discovery-map {border-radius:0}
+  .ac-discovery-sheet {margin-top:-17px;border-radius:17px 17px 12px 12px;z-index:2;box-shadow:0 -4px 16px #163f4a1a}
+  .ac-discovery-grip {display:block;justify-self:center;width:34px;height:4px;margin:-4px 0 1px;border-radius:5px;background:#a5bdc6}
+  .ac-discovery-expand {display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+  .ac-discovery-sheet .ac-finder-results-list {max-height:155px}
+  .ac-discovery-sheet[data-expanded=true] .ac-finder-results-list {max-height:min(65vh,480px)}
+  .ac-discovery-list-tools label {font-size:.72rem}
+}
+.ac-journey-controls {position:relative;display:grid;gap:8px;padding:12px;border-radius:15px 15px 0 0;background:linear-gradient(130deg,#103545,#1a5264);color:#eafaff}
+.ac-journey .ac-travel-places {grid-template-columns:repeat(2,minmax(0,1fr)) auto}
+.ac-journey-swap {align-self:center}
+.ac-journey-map {margin-top:-14px;border-radius:0 0 15px 15px}
+html body #workspace-main .ac-journey-map :is(.ac-road-map,.ac-road-map-canvas,.ac-raster-map) {height:clamp(240px,49vh,540px)}
+@layer autocare-workspace {
+  html body .app-shell.ac-workspace.ac-studio #workspace-main .ac-journey-controls :is(label,small) {color:#eafaff!important}
+  html body .app-shell.ac-workspace.ac-studio #workspace-main .ac-journey-controls .ac-finder-search {background:#f1f7f8;color:#184453}
+}
+@media (max-width:700px) {
+  .ac-journey .ac-travel-places {grid-template-columns:minmax(0,1fr) max-content;gap:7px}
+  .ac-journey .ac-travel-places .ac-finder-location {grid-column:1}
+  .ac-journey-swap {grid-column:2;grid-row:1/3}
+}
+.ac-mechanic-symptoms {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;max-width:760px;margin:12px auto}
+.ac-mechanic-symptoms button {display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;white-space:normal}
+.ac-mechanic-symptoms svg {flex:none}
+.ac-mechanic-actions {display:flex;justify-content:end}
+[data-mechanic] .ac-ai-heading {background:linear-gradient(125deg,#0b3042,#15596a);border-radius:14px 14px 0 0;color:#eafaff}
+[data-mechanic] .ac-ai-greeting {text-align:start;margin-inline:auto;max-width:650px}
+@layer autocare-workspace {
+  html body .app-shell.ac-workspace.ac-studio #workspace-main [data-mechanic] .ac-ai-heading h3,
+  html body .app-shell.ac-workspace.ac-studio #workspace-main [data-mechanic] .ac-ai-heading .ac-ai-online {color:#f5fbfd!important}
+}
+@media (max-width:510px){.ac-mechanic-symptoms{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ac-journey .ac-travel-summary {grid-template-columns:repeat(4,minmax(0,1fr));background:linear-gradient(130deg,#103545,#1a5264);padding:4px;border-radius:13px;color:#eafaff}
+.ac-journey .ac-travel-summary>div {background:transparent;text-align:center;justify-items:center;min-width:0}
+.ac-journey .ac-travel-summary>div+div {border-inline-start:1px solid #6ea4b464;border-radius:0}
+.ac-journey .ac-travel-summary strong {font-variant-numeric:tabular-nums}
+@layer autocare-workspace {
+  html body .app-shell.ac-workspace.ac-studio #workspace-main .ac-journey .ac-travel-summary :is(strong,small,svg) {color:#eafaff!important}
+}
+@media (max-width:400px){
+ .ac-journey .ac-travel-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ac-journey .ac-travel-summary>div:nth-child(3){border-inline-start:0}
+}

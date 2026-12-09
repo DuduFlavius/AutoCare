@@ -65,7 +65,7 @@ export function estimateMarket<T extends Extract<SignatureEntry,{kind:'market'}>
     const prices = [...pricesByListing.values()].sort((a,b) => a-b);
     if (prices.length < 3) return null;
     const middle = Math.floor(prices.length / 2);
-    return {count:prices.length, low:prices[0], high:prices.at(-1)!, median:prices.length % 2 ? prices[middle] : (prices[middle - 1] + prices[middle]) / 2};
+    return {prices,count:prices.length, low:prices[0], high:prices.at(-1)!, median:prices.length % 2 ? prices[middle] : (prices[middle - 1] + prices[middle]) / 2};
   };
   const months = [...new Set(candidates.map(row => row.date.slice(0,7)))];
   const history = months.flatMap(month => {

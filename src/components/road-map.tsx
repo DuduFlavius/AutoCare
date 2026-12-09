@@ -524,6 +524,7 @@ export default function RoadMapView({
         element.setAttribute('aria-label', label);
         element.title = label;
         element.style.setProperty('--poi-color', category.color);
+        if(point.mapLabel){element.dataset.pricePin='true';element.textContent=point.mapLabel;}
         element.addEventListener('click', event => { event.stopPropagation(); autoPointAction.current?.(point.id); });
         pins.push(new Marker({ element }).setLngLat([point.longitude, point.latitude]).addTo(view));
       }

@@ -225,7 +225,7 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
         return json({error:'NOT_FOUND'},404);
       }
       if (path[1]==='report' && path.length===3 && method==='GET') {
-        const kind=z.enum(['market','obd']).parse(path[2]);
+        const kind=z.enum(['market','obd','battery']).parse(path[2]);
         if(!legacyQa&&!signature31ServerEnabled(kind))return json({error:'NOT_FOUND'},404);
         if(!await svc.premium(uid))return json({error:'PREMIUM_REQUIRED'},403);
         await rate(uid,'signature28-report',8);
