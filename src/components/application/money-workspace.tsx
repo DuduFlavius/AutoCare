@@ -64,37 +64,45 @@ export function MoneyWorkspace({ data, today, primaryId, preview, money, currenc
   const shortMonth=new Intl.DateTimeFormat(locale,{month:'short',timeZone:'UTC'});
 
   const categories=report.categories(period).filter(row=>row.bani>0);
-  const colors=['#06728d','#3ca2ae','#455f9d','#8a659d','#58838d','#287986'];
+  const colors=['#146780','#41a3b6','#567cb0','#8079a4','#7795a0','#237485'];
+  const trend=useMemo(()=>financeClosedMonths(data.records,today,vehicle),[data.records,today,vehicle]);
+  const categoryTotal=categories.reduce((total,row)=>total+row.bani,0);
   const segments=categories.map((row,index)=>({key:row.group,label:groups[row.group],amount:row.bani,color:colors[index % colors.length]}));
 
   return <div className="ac-money-page signature-finance ac-premium-workspace" data-workspace-ui>
-    <div className="ac-premium-intro">
-      <div><Wallet size={23}/><p>{t('Costuri, bugete și obiective pentru garajul tău.','Costs, budgets and goals for your garage.')}</p></div>
-      <label>{t('Vehicul','Vehicle')}<FilterSelect value={vehicle} onChange={event=>{setVehicle(event.target.value);setBudgetPoint(null);}}>
+    <div className="rg-s35-money-control">
+      <label><Wallet size={15}/>{t('Vehicul','Vehicle')}<FilterSelect value={vehicle} onChange={event=>{setVehicle(event.target.value);setBudgetPoint(null);}}>
         {section==='summary'&&<option value="">{t('Toate vehiculele','All vehicles')}</option>}
         {active.map(car=><option key={car.id} value={car.id}>{car.brand} {car.model} · {car.plate}</option>)}
       </FilterSelect></label>
-    </div>
-    <nav className="signature-view-nav" aria-label="AutoCare Money">
+    <nav className="rg-s35-segmented" aria-label="AutoCare Money">
       {([['summary',t('Situație financiară','Financial overview')],['budgets',t('Bugete','Budgets')],['savings',t('Economii și obiective','Savings and goals')]] as const).map(([id,label])=><button type="button" key={id} aria-pressed={section===id} onClick={()=>{
         setSection(id);
         if(id!=='summary'&&!vehicle) setVehicle(budgetCar?.id??'');
       }}>{label}</button>)}
-    </nav>
-    {section==='summary'&&<div className="ac-v34-finance-grid">
-      <section className="rg-v34-month-balance ac-v34-month-balance">
+    </nav></div>
+    {section==='summary'&&<div className="rg-s35-money-grid">
+      <section className="rg-s35-money-headline">
         <Wallet size={23} aria-hidden="true"/>
         <div><span>{t('Cheltuieli luna aceasta','Spending this month')}</span><strong>{report.monthKnown?money(report.monthBani):'—'}</strong></div>
         <dl><div><dt>{t('Anul curent','Current year')}</dt><dd>{report.yearKnown?money(report.yearBani):'—'}</dd></div>
           <div><dt><Gauge size={16}/> {t('Cost mediu/km','Average cost/km')}</dt><dd>{report.costPerKm==null?'—':money(report.costPerKm*100)}</dd></div></dl>
       </section>
-      <section className="ac-finance-card ac-v34-money-split">
+      <section className="rg-s35-money-trend">
+        <h3>{t('Evoluția cheltuielilor','Spending trend')}</h3>
+        <p>{t('Ultimele șase luni încheiate','Last six completed months')}</p>
+        <SignaturePlot accent="cost" mode="bar" zeroBaseline roundedAxis compact
+          points={trend.map(item=>({key:item.period,label:shortMonth.format(new Date(item.period+'-01T12:00:00Z')),value:item.bani}))}
+          title={t('Evoluția cheltuielilor','Spending trend')} selectLabel={t('Alege luna','Choose month')}
+          empty={t('Nu există încă luni cu cheltuieli complete.','There are no completed months with recorded spending.')} format={money}/>
+      </section>
+      <section className="rg-s35-money-split">
         <header><h3>{t('Distribuția cheltuielilor','Spending breakdown')}</h3>
-          <div role="group" aria-label={t('Perioadă','Period')}>{(['month','year'] as const).map(item=><button type="button" key={item} aria-pressed={period===item} onClick={()=>setPeriod(item)}>{item==='month'?t('Lună','Month'):t('An','Year')}</button>)}</div>
+          <div className="rg-s35-segmented" role="group" aria-label={t('Perioadă','Period')}>{(['month','year'] as const).map(item=><button type="button" key={item} aria-pressed={period===item} onClick={()=>setPeriod(item)}>{item==='month'?t('Lună','Month'):t('An','Year')}</button>)}</div>
         </header>
-        {segments.length>0?<div className="ac-v34-money-donut">
+        {segments.length>0?<div className="rg-s35-money-breakdown">
           <SignatureDonut key={period+':'+vehicle} segments={segments} label={t('Total','Total')} total={money(period==='month'?report.monthBani:report.yearBani)} format={money}/>
-          <ul>{segments.map(segment=><li key={segment.key}><i aria-hidden="true" style={{background:segment.color}}/><span>{segment.label}</span><b>{money(segment.amount)}</b></li>)}</ul>
+          <ul>{segments.map(segment=><li key={segment.key}><i aria-hidden="true" style={{background:segment.color}}/><span>{segment.label}</span><b>{money(segment.amount)}</b><progress max={categoryTotal} value={segment.amount} aria-label={segment.label}/></li>)}</ul>
         </div>:<p role="status">{t('Nu există cheltuieli înregistrate în perioada selectată.','There is no recorded spending for this period.')}</p>}
       </section>
     </div>}

@@ -1255,7 +1255,6 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                 {tab==='Monthly Review'&&<PremiumDownloads monthlyOnly data={data} language={language} currency={currency} rate={currentRate}
                   preview={!!previewData} navigate={navigate}/>}
                 {tab==='Mechanic AI'&&<>
-                  <div className="ac-mechanic-actions"><button type="button" onClick={()=>navigate('AutoCare Service Finder')}>{language==='en'?'Find a workshop':'Găsește un service'}</button></div>
                   <AutoAiWorkspace mechanic vehicles={activeCars} premium={data.premium} available={data.autoAssistantAvailable}
                     vehicleId={selectActiveVehicle(activeCars,vehicleDetail??primaryVehicleId)?.id??''} onVehicle={id=>navigate('Mechanic AI','push',id)}
                     onAddVehicle={openVehicleForm} preview={!!previewData} onSaved={refresh} onExit={()=>navigate('Premium')}

@@ -158,11 +158,8 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
     legacy?.scrollIntoView({block:'start'});
   }
 
-  return <ToolPanel id={'signature28-'+mode} title={mode==='fuel'?'AutoCare Fuel Finder':'AutoCare Service Finder'}
-    icon={mode==='fuel'?<Fuel size={20}/>:<Wrench size={20}/>}>
-    <div className="ac-finder ac-discovery" data-finder={mode}>
-      <SignatureMapWorkspace label={mode==='fuel'?t('Hartă stații','Station map'):t('Hartă service-uri','Workshop map')}
-        tools={<div className="ac-discovery-toolbar"><LocationPicker compact accountId={accountId} t={t} label={t('Zonă de căutare','Search area')} value={origin}
+  const service = mode==='service';
+  const tools=<div className="ac-discovery-toolbar"><LocationPicker compact accountId={accountId} t={t} label={t('Zonă de căutare','Search area')} value={origin}
         disabled={locked} onChange={zone=>{setOrigin(zone);resetResults();}}/>
         <div className="ac-v34-finder-command"><button type="button" onClick={()=>setFilterOpen(true)} aria-label={t('Filtre și sortare','Filters and sorting')}><SlidersHorizontal size={17}/> {radius} km</button>
           <button type="button" className="primary"  disabled={!origin||locked} onClick={search}>
@@ -171,16 +168,16 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
       {status==='provider'&&<p role="status">{t('Harta locațiilor este temporar indisponibilă.','Location data is temporarily unavailable.')}</p>}
       {status==='done'&&priceUnavailable&&<p role="status">{t('Prețurile sunt temporar indisponibile. Poți consulta locațiile de pe hartă.','Prices are temporarily unavailable. You can still browse locations on the map.')}</p>}
       {status==='done'&&!visible.length&&<p role="status">{t('Nu există rezultate confirmate pentru acest filtru și această zonă.','There are no confirmed results for this filter and area.')}</p>}
-      </div>}
-        map={<div className="ac-discovery-map ac-finder-map" id={'finder-map-'+mode} key={origin?origin.latitude+','+origin.longitude+':'+radius:'default-area'}>
+      </div>;
+  const map=<div className="ac-discovery-map ac-finder-map" id={'finder-map-'+mode} key={origin?origin.latitude+','+origin.longitude+':'+radius:'default-area'}>
           <RoadMapView points={emptyTrack} active={false} english={locale==='en-GB'}
             initialArea={origin?locationMapArea(origin,mapZoom[radius]):{...defaultAutoPointsArea,zoom:8}}
             autoPoints={markers} plannedRoute={point?previewRoute?.geometry.coordinates:undefined}
             routeStart={point&&previewRoute&&origin?[origin.longitude,origin.latitude]:undefined}
             destination={point&&previewRoute?point:undefined}
             onAutoPoint={id=>{setNameFilter('');setSavedOnly(false);selectPoint(id);}}/>
-        </div>}
-        sheet={<section className="ac-discovery-sheet" data-expanded={expanded}>
+        </div>;
+  const results=<section className="ac-discovery-sheet" data-expanded={expanded}>
           <div className="ac-discovery-grip" aria-hidden="true"/>
           <header><div><h4>{mode==='fuel'?t('Stații în apropiere','Nearby stations'):t('Service-uri în apropiere','Nearby workshops')}</h4>
             <small>{origin?origin.name+' · '+radius+' km':t('Alege zona pentru căutare','Choose a search area')}</small>
@@ -251,7 +248,26 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
           }}>{t('Șterge observația','Delete observation')}</button>}
         </>}
       </section>}
-        </section>}/>
+        </section>;
+
+  return <ToolPanel id={'signature28-'+mode} title={service?'AutoCare Service Finder':'AutoCare Fuel Finder'}
+    icon={service?<Wrench size={20}/>:<Fuel size={20}/>}>
+    <div className={service?'rg-s35-atlas':'ac-finder ac-discovery'} data-finder={mode}>
+      {service?<div className="rg-s35-atlas-layout">
+        <header className="rg-s35-atlas-controls">
+          {tools}
+          <div className="rg-s35-filter-rail" role="group" aria-label={t('Specializări','Specialties')}>
+            {(['general','mechanic','electrical','tyres'] as const).map(key=><button
+              key={key} type="button" disabled={locked} aria-pressed={category===key} onClick={()=>{setCategory(key);resetResults();}}>
+              {serviceLabels[key]}</button>)}
+          </div>
+        </header>
+        <div className="rg-s35-atlas-map" role="region" aria-label={t('Hartă service-uri','Workshop map')}>{map}</div>
+        <aside className="rg-s35-atlas-results">{results}
+          {status==='idle'&&<div className="rg-s35-atlas-empty"><MapPin size={24}/><p>{t('Alege o zonă pentru a găsi service-uri în apropiere.','Choose an area to find nearby workshops.')}</p></div>}
+        </aside>
+      </div>:<SignatureMapWorkspace label={t('Hartă stații','Station map')} tools={tools} map={map} sheet={results}/> }
+
       {filterOpen&&<SignatureDialog title={t('Filtre și sortare','Filters and sorting')} icon={SlidersHorizontal}
         compact busy={false} onClose={()=>setFilterOpen(false)}><div className="sf-body">
       <div className="ac-finder-filters">

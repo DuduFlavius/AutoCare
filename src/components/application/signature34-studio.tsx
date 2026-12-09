@@ -5,6 +5,12 @@ import {ArrowLeft, ChevronRight, LayoutGrid} from 'lucide-react';
 import {SignatureDialog} from '../signature-form';
 import {premiumModuleEntries} from './premium-intelligence-hub';
 import './signature34.css';
+import './signature35.css';
+
+const signature35Modules: Record<string, string> = {
+  "AutoCare Service Finder":"finder", "Mechanic AI":"mechanic", "AutoCare Money":"money",
+  "AutoCare OBD Connect":"obd", "AutoCare Scan":"scan",
+};
 
 export function SignatureStudio({tab,language,preview,premium,navigate,children}:{
   tab:string;language:'ro'|'en';preview:boolean;premium:boolean;navigate:(tab:string)=>unknown;children:ReactNode;
@@ -14,9 +20,10 @@ export function SignatureStudio({tab,language,preview,premium,navigate,children}
   const entries=premium?premiumModuleEntries(language,preview).filter(entry=>entry.enabled):[];
   const item=entries.find(entry=>entry.name===tab);
   const Icon=item?.icon??LayoutGrid;
-  return <section className="ac-standalone-premium ac-v34-studio" aria-labelledby="workspace-page-title" data-workspace-ui>
-    <header className="rg-v34-identity ac-v34-identity">
-      <div className="ac-v34-brand-token" aria-hidden="true"><Icon size={22}/></div>
+  const edition=signature35Modules[tab];
+  return <section data-signature35={edition} className="ac-standalone-premium ac-v34-studio" aria-labelledby="workspace-page-title" data-workspace-ui>
+    <header className={edition?"rg-s35-masthead":"rg-v34-identity ac-v34-identity"}>
+      <div className={edition?"rg-s35-mark":"ac-v34-brand-token"} aria-hidden="true"><Icon size={22}/></div>
       <h1 id="workspace-page-title" tabIndex={-1}>{tab}</h1>
       <div className="ac-v34-studio-actions">
         <button type="button" className="ac-v34-back" onClick={()=>navigate('Premium')}>

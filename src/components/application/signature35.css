@@ -1,0 +1,159 @@
+/* Signature 35 visual system, scoped to the five modules in the visual review. */
+.ac-v34-studio[data-signature35] {
+  --s35-navy:#091d2d;--s35-petrol:#124b61;--s35-cyan:#8eddec;
+  --s35-ink:#132a3c;--s35-muted:#496171;--s35-paper:#fff;--s35-wash:#f5f8fa;--s35-line:#d8e4ea;
+  --s35-radius:20px;--s35-shadow:0 12px 40px #13324a10;
+  max-width:1580px;gap:16px;
+}
+[data-theme=dark] .ac-v34-studio[data-signature35] {
+  --s35-ink:#e7f2f6;--s35-muted:#b1c8d3;--s35-paper:#132b3b;--s35-wash:#0c1f2c;--s35-line:#375262;
+}
+.rg-s35-masthead {display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:13px;
+  min-height:69px;padding:8px 0 14px;border-bottom:1px solid var(--s35-line);color:var(--s35-ink)}
+.rg-s35-masthead h1 {margin:0;font-size:clamp(1.35rem,2.4vw,2.45rem);font-weight:690;letter-spacing:-.043em;line-height:1.04}
+.rg-s35-mark {width:46px;height:46px;display:grid;place-items:center;border-radius:14px;color:#c2f0f9;
+  background:linear-gradient(145deg,#1d657a,#0a273d);box-shadow:inset 0 1px 0 #fff3}
+.rg-s35-masthead .ac-v34-studio-actions button {color:var(--s35-ink);background:var(--s35-paper);border:1px solid var(--s35-line);border-radius:11px}
+.rg-s35-atlas-layout {display:grid;grid-template-areas:"controls controls" "results map";grid-template-columns:minmax(285px,.70fr) minmax(0,1.52fr);gap:12px}
+.rg-s35-atlas-controls {grid-area:controls;padding:12px;background:var(--s35-navy);border-radius:var(--s35-radius);color:#e8f6fb;position:relative;z-index:3}
+.rg-s35-atlas-controls .ac-discovery-toolbar {background:transparent;padding:0;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.rg-s35-atlas-controls .ac-discovery-toolbar>p {grid-column:1/-1;color:#e8f6fb}
+.rg-s35-atlas-controls .ac-finder-location {min-width:0}
+.rg-s35-filter-rail {display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.rg-s35-atlas-controls .rg-s35-filter-rail button {background:#133447;color:#e8f6fb;border:1px solid #456173;border-radius:999px;min-height:44px;padding-inline:12px}
+.rg-s35-atlas-controls .rg-s35-filter-rail button[aria-pressed=true] {background:#c9ecf4;color:#0b2940;border-color:transparent}
+.rg-s35-atlas-map {grid-area:map;min-width:0;position:relative;min-height:620px;border-radius:var(--s35-radius);background:#dce7ea;border:1px solid var(--s35-line);isolation:isolate}
+.rg-s35-atlas-map>.ac-finder-map {position:absolute;inset:0;height:100%!important;border-radius:inherit!important;overflow:hidden}
+html body #workspace-main .rg-s35-atlas-map :is(.ac-road-map-canvas,.ac-road-map,.ac-raster-map,.rg-map-fallback) {height:100%!important;min-height:0!important}
+.rg-s35-atlas-results {grid-area:results;align-self:start;background:var(--s35-paper);padding:17px;border-radius:var(--s35-radius);border:1px solid var(--s35-line);min-width:0;box-shadow:var(--s35-shadow)}
+.rg-s35-atlas-results .ac-discovery-sheet {padding:0;border:0;background:none;margin:0;box-shadow:none}
+.rg-s35-atlas-results .ac-finder-results-list>li>button {width:100%;text-align:left}
+.rg-s35-atlas-empty {display:grid;justify-items:center;text-align:center;padding:35px 10px;color:var(--s35-muted)}
+.rg-s35-money-control {display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.rg-s35-money-control label {display:grid;grid-template-columns:17px 1fr;align-items:center;gap:5px;width:min(100%,21rem);color:var(--s35-muted)}
+.rg-s35-money-control label>:last-child {grid-column:1/-1}
+.rg-s35-segmented {display:inline-flex;flex-wrap:wrap;gap:3px;padding:4px;background:var(--s35-wash);border:1px solid var(--s35-line);border-radius:12px}
+.rg-s35-segmented button {min-height:40px;border:0;background:transparent;color:var(--s35-ink);border-radius:8px}
+.rg-s35-segmented button[aria-pressed=true] {background:var(--s35-navy);color:#e6f4fa}
+.rg-s35-money-grid {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(290px,.85fr);gap:14px;margin:12px 0}
+.rg-s35-money-headline {grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr) minmax(275px,.58fr);align-items:center;gap:16px;
+  padding:clamp(19px,3vw,34px);border-radius:var(--s35-radius);color:#f0fbff;
+  background:radial-gradient(ellipse at 99% 14%,#236d82,transparent 58%),linear-gradient(135deg,#0b2132,#11394c)}
+.rg-s35-money-headline>svg {align-self:start;color:#9be2ed}
+.rg-s35-money-headline>div {display:grid;gap:5px}
+.rg-s35-money-headline>div strong {font-size:clamp(2rem,4vw,3.8rem);line-height:1.01;letter-spacing:-.05em;color:white}
+.rg-s35-money-headline dl {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0;border-inline-start:1px solid #b5dee752;padding-inline-start:16px}
+.rg-s35-money-headline dt {font-size:.77rem;display:flex;align-items:center;gap:4px;color:#c5e0e9}
+.rg-s35-money-headline dd {margin:4px 0 0;font-weight:690;color:#fff}
+.rg-s35-money-trend,.rg-s35-money-split,.rg-s35-scan-history {min-width:0;padding:16px;border:1px solid var(--s35-line);border-radius:var(--s35-radius);background:var(--s35-paper);color:var(--s35-ink);box-shadow:var(--s35-shadow)}
+.rg-s35-money-trend h3,.rg-s35-money-split h3,.rg-s35-scan-history h3 {margin:0;font-size:1.08rem;letter-spacing:-.015em}
+.rg-s35-money-trend p {color:var(--s35-muted)}
+.rg-s35-money-split header {display:flex;justify-content:space-between;align-items:center;gap:7px;flex-wrap:wrap}
+.rg-s35-money-breakdown {display:grid;grid-template-columns:minmax(115px,.87fr) minmax(0,1.13fr);align-items:center;gap:11px}
+.rg-s35-money-breakdown ul {padding:0;list-style:none;display:grid;gap:10px}
+.rg-s35-money-breakdown li {display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:4px;align-items:center;font-size:.78rem}
+.rg-s35-money-breakdown li i {width:8px;height:8px;border-radius:50%}
+.rg-s35-money-breakdown li progress {grid-column:2/-1;width:100%;height:4px;accent-color:#24829c}
+.rg-s35-obd-cockpit {min-width:0;display:grid;gap:12px}
+.rg-s35-obd-cockpit .ac-obd-connection {background:var(--s35-paper);color:var(--s35-ink);padding:11px 15px;border-color:var(--s35-line)}
+.rg-s35-obd-console {min-width:0;padding:16px;border:1px solid #33586a;border-radius:var(--s35-radius);
+  background:radial-gradient(ellipse at 50% 100%,#1d4d62 0%,transparent 65%),linear-gradient(155deg,#102d40,#091a29);
+  color:#e7f7ff;box-shadow:var(--s35-shadow)}
+.rg-s35-obd-status {display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;border-bottom:1px solid #3b5a68;padding:0 0 9px}
+.rg-s35-obd-status span {display:flex;align-items:center;gap:6px;font-size:.81rem}
+.rg-s35-obd-status i {width:8px;height:8px;border-radius:50%;background:#a0b0b9}
+.rg-s35-obd-status i[data-live=true] {background:#84e3f0}
+.rg-s35-obd-cluster {display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.52fr) repeat(2,minmax(0,1fr));align-items:center;
+  gap:4px;max-width:980px;margin:12px auto 0}
+.rg-s35-instrument {position:relative;min-width:0;aspect-ratio:160/150;display:grid;place-items:center}
+.rg-s35-instrument[data-meter=rpm] {grid-column:3;grid-row:1}
+.rg-s35-instrument-face {display:block;width:100%;height:auto;stroke:#7695a6;fill:none;stroke-width:1}
+.rg-s35-instrument-face .rg-s35-major-tick {stroke:#d3edf3;stroke-width:1.55}
+.rg-s35-dial-rail {stroke:#365f73;stroke-width:6;stroke-linecap:round}
+.rg-s35-dial-value {stroke:#8ad6e5;stroke-width:6;stroke-linecap:round}
+.rg-s35-instrument-display {position:absolute;inset:23% 10% auto;display:grid;justify-items:center;gap:1px;line-height:1.06;text-align:center;color:#e7f7ff}
+.rg-s35-instrument-display strong {font-variant-numeric:tabular-nums;font-size:clamp(1.05rem,2.4vw,2rem);color:inherit}
+.rg-s35-instrument[data-meter=rpm] strong {font-size:clamp(1.6rem,3.8vw,3rem)}
+.rg-s35-instrument-display span,.rg-s35-instrument-display small {font-size:clamp(.65rem,1.1vw,.85rem);color:#bfdae6;overflow-wrap:anywhere}
+.rg-s35-obd-cockpit .ac-obd-traces {padding:10px;border-radius:15px;background:#102e42;color:#c4e7ef}
+.rg-s35-scan {display:grid;gap:11px}
+.rg-s35-scan-context {width:min(100%,520px)}
+.rg-s35-scan-workbench {display:grid;grid-template-columns:minmax(0,1.45fr) minmax(235px,.75fr);gap:14px;align-items:start}
+.rg-s35-scan-workbench>.ac-ai-feedback {grid-column:1/-1;grid-row:2}
+.rg-s35-scan-workbench>.ac-ai-feedback:empty {display:none}
+.rg-s35-scan-workbench [data-scan-viewfinder] {background:#0d2b40;color:#effaff;border:1px solid #41697a;border-radius:var(--s35-radius);
+  min-height:0;padding:15px;display:grid;justify-items:center;gap:8px}
+.rg-s35-scan-workbench [data-scan-viewfinder] p {color:#b9d1de}
+.rg-s35-scan-workbench [data-scan-viewfinder] h3,.rg-s35-scan-workbench [data-scan-viewfinder] p {margin:0}
+.rg-s35-scan-workbench [data-scan-viewfinder] button {min-height:44px}
+.rg-s35-scan-optics {width:100%;min-height:224px;display:grid;place-items:center;border:1px solid #4f748380;border-radius:14px;
+  background:radial-gradient(ellipse at 50% 42%,#316477 0%,#102b3c 64%,#0a1f2c);position:relative;overflow:hidden}
+.rg-s35-scan-optics::before {content:"";position:absolute;inset:0;opacity:.40;background-image:linear-gradient(#8ad9ee22 1px,transparent 1px),linear-gradient(90deg,#8ad9ee22 1px,transparent 1px);background-size:27px 27px;mask-image:radial-gradient(ellipse,#000 20%,transparent 83%)}
+.rg-s35-scan-reticle {width:132px;height:160px;display:grid;place-items:center;position:relative}
+.rg-s35-scan-reticle i {width:22px;height:22px;border:2px solid #a8e7f2;position:absolute;z-index:1}
+.rg-s35-scan-reticle i:nth-child(1) {inset:0 auto auto 0;border-right:none;border-bottom:none;border-radius:5px 0 0}
+.rg-s35-scan-reticle i:nth-child(2) {inset:0 0 auto auto;border-left:none;border-bottom:none;border-radius:0 5px 0 0}
+.rg-s35-scan-reticle i:nth-child(3) {inset:auto auto 0 0;border-right:none;border-top:none;border-radius:0 0 0 5px}
+.rg-s35-scan-reticle i:nth-child(4) {inset:auto 0 0 auto;border-left:none;border-top:none;border-radius:0 0 5px}
+.rg-s35-scan-paper {display:grid;place-items:center;width:78px;height:108px;border:1px solid #b1dbeb9f;border-radius:9px;color:#c4f1ff;
+  background:linear-gradient(150deg,#6eabbe58,#19465e38);transform:rotate(-8deg)}
+.rg-s35-scan-history li {display:grid;grid-template-columns:19px 1fr;gap:4px;align-items:center}
+.rg-s35-scan-history li time {grid-column:2;color:var(--s35-muted)}
+.rg-s35-dialogue .ac-ai-chat {border:1px solid var(--s35-line);border-radius:var(--s35-radius)}
+.rg-s35-dialogue .ac-ai-heading {background:var(--s35-paper);color:var(--s35-ink);border-bottom:1px solid var(--s35-line);gap:7px;min-height:54px}
+.rg-s35-dialogue .ac-ai-heading .ac-ai-vehicle-header {flex:1;min-width:0}
+.rg-s35-dialogue .ac-ai-vehicle select {min-width:0}
+.rg-s35-dialogue .ac-ai-heading .ac-ai-header-actions {flex:none}
+.rg-s35-dialogue .sig-ai-context:empty {display:none}
+.rg-s35-dialogue .ac-ai-message-scroll .ac-ai-welcome {max-width:680px;margin:auto;padding:12px;min-height:0}
+.rg-s35-mechanic-opening {text-align:start;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:5px 12px;
+  padding:clamp(15px,3vw,26px);border-radius:18px;background:linear-gradient(130deg,#0d2639,#1d5165);color:#f1fbff}
+.rg-s35-mechanic-opening h4 {margin:0;color:inherit;font-size:clamp(1.2rem,2.7vw,2rem);letter-spacing:-.03em;line-height:1.12}
+.rg-s35-mechanic-opening p {grid-column:2;margin:0;color:#cee4ee;font-size:.86rem}
+.rg-s35-mechanic-emblem {grid-row:1/3;display:grid;place-items:center;width:48px;height:48px;color:#c1eff6;background:#79b9cc30;border-radius:13px;border:1px solid #75b3c8}
+.rg-s35-dialogue .ac-mechanic-symptoms {justify-content:start;padding:8px 0 0;margin-top:3px}
+@media(max-width:900px){
+  .rg-s35-masthead {grid-template-columns:35px minmax(0,1fr) max-content;gap:8px;min-height:53px;padding:4px 0 8px}
+  .rg-s35-mark {width:35px;height:35px;border-radius:11px}
+  .rg-s35-mark svg {width:18px;height:18px}
+  .rg-s35-masthead h1 {font-size:clamp(1.05rem,4.6vw,1.45rem)}
+  .rg-s35-atlas-layout {grid-template-areas:"controls" "map" "results";grid-template-columns:minmax(0,1fr);gap:0}
+  .rg-s35-atlas-controls {border-radius:16px 16px 0 0;padding:8px}
+  .rg-s35-atlas-map {border-radius:0;min-height:clamp(360px,57svh,510px)}
+  .rg-s35-atlas-results {position:relative;z-index:2;margin-top:-18px;border-radius:17px;padding:11px}
+  .rg-s35-atlas-results .ac-discovery-sheet[data-expanded=true] .ac-finder-results-list {max-height:53svh;overflow:auto}
+  .rg-s35-obd-cluster {grid-template-columns:1fr 1.33fr 1fr;max-width:580px}
+  .rg-s35-instrument[data-meter=rpm] {grid-area:1/2/3/3}
+  .rg-s35-instrument[data-meter=coolant] {grid-area:1/1}
+  .rg-s35-instrument[data-meter=voltage] {grid-area:1/3}
+  .rg-s35-instrument[data-meter=load] {grid-area:2/1}
+  .rg-s35-instrument[data-meter=speed] {grid-area:2/3}
+  .rg-s35-money-headline {padding:17px;grid-template-columns:auto minmax(0,1fr);gap:11px}
+  .rg-s35-money-headline dl {grid-column:1/-1;border-inline-start:0;padding:9px 0 0;border-top:1px solid #b5dee752}
+}
+@media(max-width:650px){
+  .ac-v34-studio[data-signature35] {gap:10px}
+  .rg-s35-atlas-controls .ac-discovery-toolbar {grid-template-columns:minmax(0,1fr)}
+  .rg-s35-atlas-controls .ac-v34-finder-command {justify-content:space-between}
+  .rg-s35-money-grid,.rg-s35-scan-workbench {grid-template-columns:minmax(0,1fr);gap:10px}
+  .rg-s35-money-control label {width:100%}
+  .rg-s35-money-control .rg-s35-segmented {width:100%;display:grid;grid-template-columns:1.04fr .74fr 1.12fr}
+  .rg-s35-money-control .rg-s35-segmented button {padding:4px 3px;font-size:.76rem}
+  .rg-s35-scan-optics {min-height:181px}
+  .rg-s35-scan-workbench [data-scan-viewfinder] {padding:10px}
+  .rg-s35-scan-workbench>.ac-ai-feedback {grid-row:auto}
+  .rg-s35-dialogue .ac-ai-heading .ac-ai-vehicle>span:not(.ac-filter-select) {display:none}
+  .rg-s35-dialogue .ac-ai-heading .ac-ai-new-chat {display:none}
+  .rg-s35-dialogue .ac-ai-heading .ac-ai-vehicle-header {padding:0;background:transparent;border:0}
+  .rg-s35-money-trend .rg-signature-chart-drawing {max-height:128px}
+  .rg-s35-obd-console {padding:9px}
+}
+@media(max-width:390px){
+  .rg-s35-money-breakdown {grid-template-columns:minmax(0,1fr)}
+  .rg-s35-money-breakdown .rg-signature-ring {max-width:130px}
+  .rg-s35-obd-status span {font-size:.72rem}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .rg-s35-masthead .ac-v34-studio-actions button,.rg-s35-segmented button,.rg-s35-filter-rail button {transition:background-color .18s ease,color .18s ease,border-color .18s ease}
+  .rg-s35-dial-value {transition:stroke-dasharray .22s ease-out}
+}

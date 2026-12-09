@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect,useRef,useState,type CSSProperties} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Activity,BatteryMedium,Bluetooth,Gauge,Thermometer} from 'lucide-react';
 import {Capacitor,registerPlugin} from '@capacitor/core';
 import {localDate} from '@/lib/config';
@@ -26,6 +26,18 @@ function DiagnosticTrace({label,values}:{label:string;values:number[]}) {
   return <figure className="ac-obd-trace"><figcaption>{label}</figcaption>
     <svg viewBox="0 0 180 48" role="img" aria-label={label}><polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke"/></svg>
   </figure>;
+}
+
+const dialTicks = Array.from({length:25}, (_, index) => index);
+
+function InstrumentScale({ratio}:{ratio:number|null}) {
+  return <svg viewBox="0 0 160 150" aria-hidden="true" className="rg-s35-instrument-face">
+    <path d="M 33 122 A 66 66 0 1 1 127 122" className="rg-s35-dial-rail" pathLength={100}/>
+    {ratio!==null&&<path d="M 33 122 A 66 66 0 1 1 127 122" className="rg-s35-dial-value" pathLength={100}
+      strokeDasharray={String(ratio*100)+' 100'}/>}
+    {dialTicks.map(tick=><line key={tick} x1={80} x2={80} y1={tick%4===0?18:22} y2={30}
+      className={tick%4===0?'rg-s35-major-tick':undefined} transform={`rotate(${-135+tick*11.25} 80 75)`}/>)}
+  </svg>;
 }
 
 export function NativeObd({t,ledger,vehicle}:{t:Translate;ledger:Ledger;vehicle:string}) {
@@ -112,7 +124,7 @@ export function NativeObd({t,ledger,vehicle}:{t:Translate;ledger:Ledger;vehicle:
     {Icon:Gauge,label:t('Viteză','Vehicle speed'),value:reading?.speed,maximum:160,area:'speed',unit:'km/h'},
   ];
   const hasReadings=!!reading&&(reading.codes.length>0||metrics.some(metric=>metric.value!=null));
-  return <div className="ac-obd-cockpit">
+  return <div className="rg-s35-obd-cockpit">
     <section className="ac-obd-connection">
       <div className="ac-obd-identity"><Bluetooth size={22} aria-hidden="true"/><div><strong>{vehicle}</strong>
       <p><i data-connected={connected}/> {connected?t('OBD conectat','OBD connected'):
@@ -129,18 +141,22 @@ export function NativeObd({t,ledger,vehicle}:{t:Translate;ledger:Ledger;vehicle:
         status==='lost'?t('Conexiunea cu adaptorul s-a întrerupt.','The adapter connection was interrupted.'):
         t('Conectarea nu a reușit. Verifică adaptorul, permisiunile și versiunea APK QA.','Connection failed. Check the adapter, permissions and QA APK version.')}</small>}
     </section>
-    <div className="ac-obd-instruments" id="obd-dashboard" aria-label={t('Instrumente OBD','OBD instruments')}>
-      {metrics.filter(metric=>!reading||metric.value!=null).map(({Icon,label,value,unit,maximum,area})=>{
-        const progress=value==null?0:Math.min(100,Math.max(0,value/maximum*100));
-        return <div key={area} className="ac-obd-gauge" data-meter={area}
-          style={{'--obd-progress':progress*2.7+'deg'} as CSSProperties}>
-          <div className="ac-obd-gauge-face">
-            <Icon size={20} aria-hidden="true"/>
-            <strong>{value==null?'—':value.toLocaleString(t('ro-RO','en-GB'),{maximumFractionDigits:2})}</strong>
-            <small>{unit}</small><span>{label}</span>
-          </div>
-        </div>;
-      })}
+    <div className="rg-s35-obd-console" id="obd-dashboard">
+      <div className="rg-s35-obd-status"><span><Activity size={17}/> {t('Telemetrie vehicul','Vehicle telemetry')}</span>
+        <span><i data-live={connected&&monitoring}/> {connected&&monitoring?t('Citire activă','Live readings'):t('În așteptarea citirilor','Waiting for readings')}</span></div>
+      <div className="rg-s35-obd-cluster" aria-label={t('Instrumente OBD','OBD instruments')}>
+        {metrics.map(({Icon,label,value,unit,maximum,area})=>{
+          const ratio=value==null?null:Math.min(1,Math.max(0,value/maximum));
+          return <div key={area} className="rg-s35-instrument" data-meter={area}>
+            <InstrumentScale ratio={ratio}/>
+            <div className="rg-s35-instrument-display">
+              <Icon size={16} aria-hidden="true"/>
+              <strong>{value==null?'—':value.toLocaleString(t('ro-RO','en-GB'),{maximumFractionDigits:2})}</strong>
+              <small>{unit}</small><span>{label}</span>
+            </div>
+          </div>;
+        })}
+      </div>
     </div>
     {!!samples.length&&<div className="ac-obd-traces" id="obd-live">
       <DiagnosticTrace label={t('Turație (rpm)','Engine speed (rpm)')} values={samples.flatMap(sample=>sample.rpm==null?[]:[sample.rpm])}/>

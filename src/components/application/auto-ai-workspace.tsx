@@ -12,7 +12,7 @@ import {ActionMenu} from '../action-menu';
 import {PremiumDateInput} from '@/components/premium-date-input';
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import {  ArrowUpRight, Camera, Upload, FileScan, MapPin, Sparkles, Trash2, ShieldCheck, Copy, ChevronDown, MessageSquareText, Wrench, CalendarDays, BarChart3, CheckCheck, Square, RotateCcw, ThumbsUp, ThumbsDown, History, CarFront, X, ChevronLeft, Plus, Search, Pencil, Flag, Star, Archive, ArchiveRestore, PanelLeft, Pin, Share2, ArrowUp, ChevronRight } from 'lucide-react';
+import {  ArrowUpRight, Camera, Upload, FileScan, FileText, MapPin, Sparkles, Trash2, ShieldCheck, Copy, ChevronDown, MessageSquareText, Wrench, CalendarDays, BarChart3, CheckCheck, Square, RotateCcw, ThumbsUp, ThumbsDown, History, CarFront, X, ChevronLeft, Plus, Search, Pencil, Flag, Star, Archive, ArchiveRestore, PanelLeft, Pin, Share2, ArrowUp, ChevronRight } from 'lucide-react';
 import { AI_HISTORY_LIMIT, conversationGroups, conversationKey, conversationSections, type AiConversationFlags, type AiTurn } from '@/lib/ai-conversations';
 import { streamLines } from '@/lib/ai-stream';
 import type { dashboard } from '@/lib/service';
@@ -70,7 +70,7 @@ export function AutoAiWorkspace({ vehicles, vehicleId, onVehicle, premium, prici
       {!premium ? <section className="card ac-ai-membership-gate" aria-labelledby="ai-membership-title"><span className="ac-ai-icon"><Sparkles size={30}/></span><h2 id="ai-membership-title">{en?'AutoCare AI — Your intelligent car assistant':'AutoCare AI — Asistentul tău auto inteligent'}</h2><p>{en?'AutoCare AI is exclusively available to Premium members. Activate Premium to understand your vehicle information and receive helpful recommendations.':'AutoCare AI este o funcție exclusivă pentru membrii Premium. Activează Premium pentru a înțelege mai ușor informațiile despre mașina ta și pentru recomandări utile.'}</p><ul><li>{en?'Understand recorded vehicle costs':'Înțelege costurile înregistrate ale mașinii'}</li><li>{en?'Prepare maintenance using your saved history':'Pregătește întreținerea folosind istoricul salvat'}</li><li>{en?'Extract document details and confirm before saving':'Extrage date din documente și confirmă înainte de salvare'}</li></ul><div className="ac-ai-gate-actions"><a className="button primary" href="/cont?tab=Premium">{en?'Activate Premium':'Activează Premium'} <ArrowUpRight size={15}/></a><a className="button" href="/cont?tab=Dashboard">{en?'Back to Dashboard':'Înapoi la Dashboard'}</a></div>{pricing&&<p className="small">{new Intl.NumberFormat(en?'en-GB':'ro-RO',{style:'currency',currency:pricing.currency}).format(pricing.monthlyBani/100)} {en?'/ month':'/ lună'}</p>}<p className="small muted">{en?'Already had Premium? Reactivate it to continue. Expiry does not automatically delete your chat history.':'Ai avut Premium? Reactivează-l pentru a continua. Expirarea nu șterge automat istoricul conversațiilor.'}</p></section>
         : !vehicles.length ? <EmptyState module="ai" needsVehicle onAction={onAddVehicle??(()=>window.location.assign('/cont?tab=Garaj'))}/>
         : <>
-          <AiConversation mechanic={mechanic} scanOnly={scanOnly} insights={records&&timezone&&onNavigate?(question=><AiVehicleInsights question={question} vehicle={vehicle} records={records} timezone={timezone} onNavigate={onNavigate}/>):undefined} vehiclePicker={<div className="ac-ai-vehicle-header"><label className="ac-ai-vehicle"><CarFront size={17} aria-hidden="true"/><span>{en ? 'Vehicle' : 'Vehicul'}</span>
+          <AiConversation searchWorkshops={mechanic&&onNavigate?()=>onNavigate('AutoCare Service Finder'):undefined} mechanic={mechanic} scanOnly={scanOnly} insights={records&&timezone&&onNavigate?(question=><AiVehicleInsights question={question} vehicle={vehicle} records={records} timezone={timezone} onNavigate={onNavigate}/>):undefined} vehiclePicker={<div className="ac-ai-vehicle-header"><label className="ac-ai-vehicle"><CarFront size={17} aria-hidden="true"/><span>{en ? 'Vehicle' : 'Vehicul'}</span>
             <FilterSelect aria-label={en?'Vehicle for AutoCare AI':'Mașina pentru AutoCare AI'} value={vehicleId} onChange={event => onVehicle(event.target.value)}>
               {vehicles.map(vehicle => <option value={vehicle.id} key={vehicle.id}>{vehicle.brand} {vehicle.model} · {vehicle.plate}</option>)}
             </FilterSelect>
@@ -80,7 +80,7 @@ export function AutoAiWorkspace({ vehicles, vehicleId, onVehicle, premium, prici
   );
 }
 
-function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehiclePicker, insights, scanOnly=false, mechanic=false }: { mechanic?:boolean; scanOnly?:boolean; insights?:(question:string)=>ReactNode; vehiclePicker?:ReactNode; vehicleId: string; available: boolean; preview: boolean; onSaved: () => Promise<void>; onExit?:()=>void }) {
+function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehiclePicker, insights, searchWorkshops, scanOnly=false, mechanic=false }: { mechanic?:boolean; scanOnly?:boolean; searchWorkshops?:()=>void; insights?:(question:string)=>ReactNode; vehiclePicker?:ReactNode; vehicleId: string; available: boolean; preview: boolean; onSaved: () => Promise<void>; onExit?:()=>void }) {
   const canChat = available || localChat;
   const language = useApplicationLanguage();
   const locale = useApplicationLocale();
@@ -453,7 +453,7 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
             event.preventDefault();setDraggingScan(false);
             if(!scanBlocked&&event.dataTransfer.files.length===1){setScanPreview(false);extract(event.dataTransfer.files[0]);}
           }}>
-            {scanOnly?<div className="ac-v34-viewfinder" aria-hidden="true"><i/><i/><i/><i/><FileScan size={34}/></div>:<FileScan size={30} aria-hidden="true"/>}
+            {scanOnly?<div className="rg-s35-scan-optics" aria-hidden="true"><div className="rg-s35-scan-reticle"><i/><i/><i/><i/><span className="rg-s35-scan-paper"><FileScan size={34}/></span></div></div>:<FileScan size={30} aria-hidden="true"/>}
             <h3>{t('Scanează un document','Scan a document')}</h3>
             <p>{t(`Trage aici un PDF, JPEG sau PNG de până la ${maxScanMb} MB.`, `Drop a PDF, JPEG or PNG of up to ${maxScanMb} MB here.`)}</p>
             {!localScan&&<p>{t('Fișierul ales este trimis furnizorului AI pentru extragere.', 'The selected file is sent to the AI provider for extraction.')}</p>}
@@ -494,17 +494,17 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
           onClose={()=>setScanPreview(false)}/>}
         <div aria-live="polite" className="ac-ai-feedback">{pending && !extractingScan && <p>{t('Se procesează…', 'Processing…')}</p>}{notice && <p>{notice}</p>}{error && <p role="alert">{error}</p>}</div>
   </>;
-  if(scanOnly)return <div className="ac-scan-workspace ac-premium-workspace">{vehiclePicker}{scanTools}
-    {scanConfirmationEnabled()&&!preview&&<section className={styles.empty}>
+  if(scanOnly)return <div className="rg-s35-scan"><div className="rg-s35-scan-context">{vehiclePicker}</div><div className="rg-s35-scan-workbench">{scanTools}
+    {scanConfirmationEnabled()&&!preview&&<section className="rg-s35-scan-history">
       <h3>{t('Scanări recente','Recent scans')}</h3>
       {scanHistoryError?<p role="alert">{t('Istoricul scanărilor nu este disponibil.','Scan history is unavailable.')}{' '}
         <button type="button" onClick={()=>{setScanHistoryError(false);setScanHistoryRefresh(value=>value+1);}}>{t('Reîncearcă','Retry')}</button></p>
         :scanHistory===null?<p role="status">{t('Se încarcă istoricul…','Loading scan history…')}</p>
         :scanHistory.length===0?<p>{t('Nu există încă scanări în istoricul acestui vehicul.','There are no scans in this vehicle’s history yet.')}</p>
-        :<ul className="ac-driver-list">{scanHistory.map(item=><li key={item.id}><strong data-user-content>{item.title}</strong>
+        :<ul className="ac-driver-list">{scanHistory.map(item=><li key={item.id}><FileText size={17} aria-hidden="true"/><strong data-user-content>{item.title}</strong>
           <time dateTime={item.date}>{new Date(item.date).toLocaleDateString(locale)}</time></li>)}</ul>}
     </section>}
-  </div>;
+  </div></div>;
 
   const symptoms=[
     {label:t('Pornire dificilă','Hard starting'),question:t('Motorul pornește greu. Ce simptome și verificări ar ajuta?','The engine is hard to start. Which observations and checks would help?')},
@@ -524,23 +524,24 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
   ];
   const submitQuestion = () => ask(question, suggestions.find(item => item.question === question)?.mode);
   return (
-    <div className="ac-ai-layout" data-history={historyOpen}>
+    <div className={mechanic?"ac-ai-layout rg-s35-dialogue":"ac-ai-layout"} data-history={historyOpen}>
       <div className="ac-ai-main" inert={drawerOpen}>
       <section className="ac-ai-chat" aria-label={mechanic?t('Conversație Mechanic AI','Mechanic AI conversation'):t('Conversație AutoCare AI','AutoCare AI conversation')}>
-        <div className="ac-ai-heading"><button type="button" className="ac-ai-back" aria-label={t('Înapoi la Acasă','Back to Home')} onClick={()=>onExit?onExit():window.location.assign('/cont?tab=Dashboard')}><ChevronLeft size={22}/></button>
-          <div className="ac-ai-brand"><span className="ac-ai-brand-icon"><Sparkles size={21}/></span><div><h3>{mechanic?'Mechanic AI':'AutoCare AI'}</h3><span className="ac-ai-online" data-available={canChat}><i/>{available ? t('Asistentul tău auto', 'Your car assistant') : localChat ? t('Analiză locală', 'Local analysis') : t('Indisponibil', 'Unavailable')}</span></div></div>
+        <div className="ac-ai-heading">{mechanic?vehiclePicker:<><button type="button" className="ac-ai-back" aria-label={t('Înapoi la Acasă','Back to Home')} onClick={()=>onExit?onExit():window.location.assign('/cont?tab=Dashboard')}><ChevronLeft size={22}/></button>
+          <div className="ac-ai-brand"><span className="ac-ai-brand-icon"><Sparkles size={21}/></span><div><h3>{mechanic?'Mechanic AI':'AutoCare AI'}</h3><span className="ac-ai-online" data-available={canChat}><i/>{available ? t('Asistentul tău auto', 'Your car assistant') : localChat ? t('Analiză locală', 'Local analysis') : t('Indisponibil', 'Unavailable')}</span></div></div></>}
           <div className="ac-ai-header-actions">
             <button type="button" ref={historyTrigger} className="ac-ai-history-trigger" title={t('Istoric conversații', 'Conversation history')} aria-label={t('Istoric conversații', 'Conversation history')} aria-expanded={historyOpen} aria-controls={historyOpen ? 'ac-ai-history' : undefined} onClick={() => historyOpen ? closeHistory() : setHistoryOpen(true)}><PanelLeft size={20}/></button>
             <button className="ac-ai-new-chat" type="button" aria-label={t('Conversație nouă', 'New chat')} disabled={pending || loading} onClick={() => newConversation()}><Pencil size={18}/><span>{t('Chat nou', 'New chat')}</span></button>
 
             <ActionMenu label={t('Opțiuni conversație', 'Conversation options')}>
               <button type="button" disabled={pending || loading} onClick={() => newConversation()}><MessageSquareText size={17}/>{t('Conversație nouă','New chat')}</button>
+              {searchWorkshops&&<button type="button" onClick={searchWorkshops}><MapPin size={17}/>{t('Găsește un service','Find a workshop')}</button>}
               <button type="button" onClick={() => setToolsOpen(open => !open)}><FileScan size={17}/>{t('Documente și rapoarte', 'Documents and reports')}</button>
               <button type="button" disabled={pending || loading || !activeConversation || !visibleTurns.length} onClick={() => activeConversation && void removeConversation(activeConversation)}><Trash2 size={17}/>{t('Șterge conversația', 'Delete conversation')}</button>
             </ActionMenu>
           </div>
         </div>
-        <div className="sig-ai-context">{vehiclePicker}
+        <div className="sig-ai-context">{!mechanic&&vehiclePicker}
           {visibleTurns.length>0&&selectedGroup?.title&&<strong data-user-content title={selectedGroup.title}>{selectedGroup.title}</strong>}
         </div>
 
@@ -573,8 +574,8 @@ function AiConversation({ vehicleId, available, preview, onSaved, onExit, vehicl
             </li>}
 
           </ol> : <div className="ac-ai-welcome">
-            <div className="ac-ai-greeting">
-              <span className="ac-ai-welcome-orbit" aria-hidden="true"><Sparkles size={31}/></span>
+            <div className={mechanic?'rg-s35-mechanic-opening':'ac-ai-greeting'}>
+              <span className={mechanic?"rg-s35-mechanic-emblem":"ac-ai-welcome-orbit"} aria-hidden="true">{mechanic?<Wrench size={29}/>:<Sparkles size={31}/>}</span>
               <h4>{mechanic?t('Ce ai observat la mașină?','What did you notice about your car?'):t('Cu ce te pot ajuta?', 'How can I help?')}</h4>
               <p>{mechanic?t('Descrie simptomele sau adaugă un cod DTC. Cauza trebuie confirmată în service.','Describe symptoms or add a DTC. Confirm the cause at a workshop.'):t('Inteligență dedicată mașinii tale.','Intelligence for your car.')}</p>
             </div>
