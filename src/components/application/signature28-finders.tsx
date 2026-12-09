@@ -11,6 +11,7 @@ import {fuelSaving,fuelTypes} from '@/lib/signature28';
 import {signatureRequest, ToolPanel, type Translate} from './signature27-tools';
 import {EntryForm,field,type Ledger} from './signature28-ledger';
 import RoadMapView from '../road-map';
+import {FilterSelect} from '../filter-select';
 
 type Coordinate = {latitude:number;longitude:number};
 type FuelKind = typeof fuelTypes[number];
@@ -41,13 +42,21 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money}:{mode:'fuel'|'s
   const saving = quote && isFresh && +price>0 && +price<=100 && +litres>0 && +litres<=200
     ? fuelSaving(quote.price,+price,+litres) : null;
 
+  function changeArea(next:Coordinate) {
+    setOrigin(next);
+    setPosition(null);
+    setPoints([]);
+    setSelectedId('');
+    setShowMap(false);
+    setStatus('');
+  }
+
   function locate() {
     setStatus('locating');
     if (!navigator.geolocation) {setStatus('location');return;}
     navigator.geolocation.getCurrentPosition(({coords})=>{
       if (coords.accuracy>2000 || Math.abs(coords.latitude)>85) {setStatus('location');return;}
-      setOrigin({latitude:coords.latitude,longitude:coords.longitude});
-      setStatus('');
+      changeArea({latitude:coords.latitude,longitude:coords.longitude});
     },()=>setStatus('location'),{timeout:10000});
   }
 
@@ -56,10 +65,8 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money}:{mode:'fuel'|'s
     const form = new FormData(event.currentTarget);
     const latitude = +field(form,'latitude');
     const longitude = +field(form,'longitude');
-    if (Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude)<=85 && Math.abs(longitude)<=180) {
-      setOrigin({latitude,longitude});
-      setStatus('');
-    }
+    if (field(form,'latitude').trim()&&field(form,'longitude').trim()&&Number.isFinite(latitude)&&Number.isFinite(longitude)&&Math.abs(latitude)<=85&&Math.abs(longitude)<=180)
+      changeArea({latitude,longitude});
   }
 
   async function search() {
@@ -93,12 +100,12 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money}:{mode:'fuel'|'s
       </form>
     </details>
     {origin && <p>{t('Zona de căutare','Search area')} · {origin.latitude.toFixed(5)}, {origin.longitude.toFixed(5)}</p>}
-    {mode==='service' ? <label>{t('Specializare','Specialisation')}<select value={category} disabled={locked} onChange={event=>{
+    {mode==='service' ? <label>{t('Specializare','Specialisation')}<FilterSelect value={category} disabled={locked} onChange={event=>{
       setCategory(event.target.value as 'service'|'tyres');setPoints([]);setStatus('');
-    }}><option value="service">{t('Reparații auto','Vehicle repairs')}</option><option value="tyres">{t('Anvelope','Tyres')}</option></select></label> :
-      <label>{t('Carburant','Fuel')}<select value={fuel} disabled={locked} onChange={event=>{setFuel(event.target.value as FuelKind);setPoints([]);setSelectedId('');setStatus('');}}>
+    }}><option value="service">{t('Reparații auto','Vehicle repairs')}</option><option value="tyres">{t('Anvelope','Tyres')}</option></FilterSelect></label> :
+      <label>{t('Carburant','Fuel')}<FilterSelect value={fuel} disabled={locked} onChange={event=>{setFuel(event.target.value as FuelKind);setPoints([]);setSelectedId('');setStatus('');}}>
         {fuelTypes.map(type=><option key={type} value={type}>{labels[type]}</option>)}
-      </select></label>}
+      </FilterSelect></label>}
     <button type="button" className="button primary" disabled={!origin||locked} onClick={search}>
       {locked?t('Se caută…','Searching…'):t('Caută în zonă','Search this area')}</button>
     {status==='location' && <p role="status">{t('Locația nu este disponibilă. Poți introduce coordonatele.','Location is unavailable. You can enter coordinates.')}</p>}

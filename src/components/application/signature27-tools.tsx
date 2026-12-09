@@ -131,7 +131,7 @@ export function FamilyTool({data, accountId, t}: {data: SignatureData; accountId
 }
 
 export function MechanicTool({data, t, navigate, onAskVehicle}: {data: SignatureData; t: Translate; navigate: (tab: string) => void; onAskVehicle:(id:string,question:string)=>void}) {
-  const [vehicle, setVehicle] = useState('');
+  const [vehicle, setVehicle] = useState(()=>data.vehicles.find(car=>car.id===data.primaryVehicleId&&!car.archived)?.id??data.vehicles.find(car=>!car.archived)?.id??'');
   const [area, setArea] = useState('service');
   const car = data.vehicles.find(row => row.id === vehicle && !row.archived);
   const today = localDate(new Date(), data.profile?.timezone ?? 'Europe/Bucharest');
@@ -147,11 +147,11 @@ export function MechanicTool({data, t, navigate, onAskVehicle}: {data: Signature
     <p>{t('Verificare locală a simptomului și a istoricului salvat.', 'Local symptom checklist and saved maintenance history.')}</p>
     <div className="ac-driver-form">
       <CarSelect cars={data.vehicles} value={vehicle} change={setVehicle} t={t}/>
-      <label>{t('Simptom', 'Symptom')}<select value={area} onChange={event => setArea(event.target.value)}>
+      <label>{t('Simptom', 'Symptom')}<FilterSelect value={area} onChange={event => setArea(event.target.value)}>
         <option value="service">{t('Comportament neobișnuit', 'Unusual behaviour')}</option>
         <option value="noise">{t('Zgomot sau vibrații', 'Noise or vibration')}</option>
         <option value="warning">{t('Martor de bord', 'Dashboard warning')}</option>
-      </select></label>
+      </FilterSelect></label>
     </div>
     {car && <><p>{notes[area as keyof typeof notes]}</p>
       {history.length ? <ul className="ac-driver-list">{history.map(row => <li key={row.id}><strong>{row.title}</strong><time dateTime={row.date ?? undefined}>{row.date}</time></li>)}</ul> :
@@ -231,21 +231,24 @@ export function TravelTool({data, accountId, t, money, navigate, smartDriveAvail
 
   async function search(event: FormEvent) {
     event.preventDefault();
-    if (!start) return;
+    const searchTerm=query.trim();
+    if (!start||busy||searchTerm.length<3) return;
     setBusy(true);
     setStatus('');
     setRoute(null);
     setResults([]);
+    const useSavedPlaces=()=>{
+      const saved=findSavedDrivePlaces(accountId,searchTerm);
+      setResults(saved.map(place=>({...place,details:place.details??''})));
+      return saved.length>0;
+    };
     try {
-      const destinations = await signatureRequest<RouteDestination[]>(accountId, 'smartdrive/destinations', {method: 'POST', body: {...start, query: query.trim()}});
-      setResults(destinations);
-      if (!destinations.length) setStatus('empty');
+      const destinations = await signatureRequest<RouteDestination[]>(accountId, 'smartdrive/destinations', {method: 'POST', body: {...start, query: searchTerm}});
+      if(destinations.length)setResults(destinations);
+      else setStatus(useSavedPlaces()?'saved-no-match':'empty');
     } catch {
-      const saved = findSavedDrivePlaces(accountId,query);
-      setResults(saved.map(place => ({...place,details:place.details ?? ''})));
-      setStatus(saved.length ? 'saved-destinations' : 'geocoder');
-    }
-    finally {setBusy(false);}
+      setStatus(useSavedPlaces()?'saved-destinations':'geocoder');
+    } finally {setBusy(false);}
   }
 
   async function plan(destination: RouteDestination) {
@@ -319,6 +322,7 @@ export function TravelTool({data, accountId, t, money, navigate, smartDriveAvail
     </>}
     {status && <p role="status">{status === 'empty' ? t('Nu s-au găsit rezultate.', 'No results found.') :
       status === 'location' ? t('Poziția nu este disponibilă sau suficient de precisă.', 'A sufficiently accurate location is unavailable.') :
+      status === 'saved-no-match' ? t('Căutarea online nu a găsit potriviri. Vezi destinațiile salvate pe dispozitiv.', 'Online search found no matches. Showing places saved on this device.') :
       status === 'saved-destinations' ? t('Căutarea online este indisponibilă. Sunt afișate destinațiile salvate pe acest dispozitiv.',
         'Online search is unavailable. Showing destinations saved on this device.') :
       status === 'geocoder' ? t('Căutarea după nume este indisponibilă. Poți calcula traseul folosind coordonatele destinației.',

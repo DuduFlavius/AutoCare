@@ -9,7 +9,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState,t
 import { autoPointCategories, defaultAutoPointsArea, type AutoPoint, type MapArea } from '@/lib/auto-points';
 import {routeHandoffEvent,takeRoute} from '@/lib/route-handoff';
 import { browserGPSFix, latestGPSFix, segmentMeters, type GPSFix } from '@/lib/gps-tracking';
-import { guidanceFix, initialGuidanceObservation, maneuverVoiceStage, navigationProgress, observeGuidance, rerouteDue, routeDisplayFix, type Coordinate, type DrivingRoute, type RouteCameraMatch } from '@/lib/road-navigation';
+import { guidanceFix, initialGuidanceObservation, maneuverVoiceStage, navigationProgress, observeGuidance, rerouteDue, routeDisplayFix, routePlanningFix, type Coordinate, type DrivingRoute, type RouteCameraMatch } from '@/lib/road-navigation';
 import {drivePlacesKey,parseSavedDestinations,rememberDestination,destinationIdentity,type SavedDestination} from '@/lib/drive-destinations';
 import {useRoadSpeed} from './use-road-speed';
 import {gpsSignal,gpsTelemetry} from '@/lib/gps-status';
@@ -133,7 +133,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
       setLocationError(mapLocationError(0, english));
       return;
     }
-    if (position && position.accuracy <= 500 && Date.now() - position.timestamp < 10000) {
+    if (routePlanningFix(position,Date.now(),10000)) {
       setLocationError('');
       after(position);
       return;
@@ -158,7 +158,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
   }
 
   async function plan(start: GPSFix, end: Coordinate, startGuidance = false) {
-    if (start.accuracy <= 0 || start.accuracy > 500 || Date.now() - start.timestamp > 20000) {
+    if (!routePlanningFix(start,Date.now())) {
       setRouteError(t('Așteaptă o poziție GPS recentă și mai precisă.', 'Wait for a recent, more accurate GPS position.'));
       return;
     }
@@ -231,7 +231,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
     setLocationError('');
     setFindingLocation(false);
     ++locationRevision.current;
-    if (position && position.accuracy <= 500 && Date.now() - position.timestamp < 10000) void plan(position, point, startGuidance);
+    if (routePlanningFix(position,Date.now(),10000)) void plan(position, point, startGuidance);
     else locate(fix => { if (revision === destinationRevision.current) void plan(fix, point, startGuidance); });
 
   }

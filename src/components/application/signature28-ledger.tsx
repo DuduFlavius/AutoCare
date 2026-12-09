@@ -6,10 +6,12 @@ import {batteryAnomaly, estimateMarket, obdSystem, signatureEntry, type Signatur
 import {signatureRequest, ToolPanel, type SignatureData, type Translate} from './signature27-tools';
 import {SignaturePlot} from './signature-plot';
 import {NativeObd} from './signature28-obd-native';
+import {FilterSelect} from '../filter-select';
 
 export type Ledger = {
   rows: StoredSignatureEntry[];
   status: string;
+  retry: () => void;
   busy: boolean;
   save: (entry: SignatureEntry) => Promise<boolean>;
   remove: (id:string) => Promise<void>;
@@ -20,6 +22,7 @@ export function useSignatureLedger(accountId:string, vehicleId:string) {
   const [status,setStatus] = useState('');
   const [busy,setBusy] = useState(false);
   const [loading,setLoading] = useState(Boolean(vehicleId));
+  const [reload,setReload] = useState(0);
   const scope = useRef(vehicleId);
   scope.current = vehicleId;
   const saving = useRef(false);
@@ -29,14 +32,20 @@ export function useSignatureLedger(accountId:string, vehicleId:string) {
 
   useEffect(() => {
     const controller = new AbortController();
-    if (vehicleId) signatureRequest<StoredSignatureEntry[]>(accountId,path+'?vehicle='+encodeURIComponent(vehicleId),{signal:controller.signal})
-      .then(data => {if (!controller.signal.aborted) setRows(data);})
-      .catch(() => {if (!controller.signal.aborted) setStatus('unavailable');})
+    if(!vehicleId)return;
+    void signatureRequest<StoredSignatureEntry[]>(accountId,path+'?vehicle='+encodeURIComponent(vehicleId),{signal:controller.signal})
+      .then(data => {if (!controller.signal.aborted) {setRows(data);setStatus('');}})
+      .catch(() => {if (!controller.signal.aborted) setStatus('load-error');})
       .finally(() => {if (!controller.signal.aborted) setLoading(false);});
     return () => controller.abort();
-  },[accountId,vehicleId]);
+  },[accountId,vehicleId,reload]);
 
-  return {rows, status, busy:busy||loading,
+  return {rows, status, busy:busy||loading||status==='load-error',
+    retry() {
+      setLoading(true);
+      setStatus('');
+      setReload(value=>value+1);
+    },
     async save(entry:SignatureEntry) {
       if (!vehicleId || loading || saving.current) return false;
       const parsed = signatureEntry.safeParse(entry);
@@ -81,7 +90,9 @@ export function EntryForm({onSave, children, ledger,t}:{
     {children}
     <label>{t('Data','Date')}<input type="date" name="date" required/></label>
     <button className="button primary" disabled={ledger.busy}>{t('Salvează','Save')}</button>
-    {ledger.status && <p role="status">{ledger.status === 'saved' ? t('Salvat.','Saved.') :
+    {ledger.status==='load-error'&&<div role="status">{t('Înregistrările nu s-au încărcat.','Records failed to load.')}{' '}
+      <button type="button" onClick={ledger.retry}>{t('Reîncearcă','Retry')}</button></div>}
+    {ledger.status && ledger.status!=='load-error' && <p role="status">{ledger.status === 'saved' ? t('Salvat.','Saved.') :
       ledger.status === 'invalid' ? t('Verifică valorile introduse.','Check the entered values.') :
       t('Cererea nu a reușit. Verifică sursa, data și conexiunea.','Request failed. Check source, date and connection.')}</p>}
   </form>;
@@ -104,7 +115,7 @@ export function MarketValue({car,ledger,t}:{car:SignatureData['vehicles'][number
   return <ToolPanel id="signature28-market" title="AutoCare Market Value" icon={<TrendingUp size={20}/>}>
     <p>{t('Adaugă oferte verificabile pentru aceeași marcă, model și motorizare. Intervalul folosește cel puțin trei surse distincte în aceeași lună, cu an și kilometraj apropiate. Prețurile cerute pot diferi de cele de vânzare.',
       'Add verifiable listings for the same make, model and engine. The range uses at least three distinct sources from the same month, with similar model year and mileage. Asking prices may differ from sale prices.')}</p>
-    <label>{t('Moneda comparației','Comparison currency')}<select value={currency} onChange={event=>setCurrency(event.target.value as 'RON'|'EUR')}><option>RON</option><option>EUR</option></select></label>
+    <label>{t('Moneda comparației','Comparison currency')}<FilterSelect value={currency} onChange={event=>setCurrency(event.target.value as 'RON'|'EUR')}><option>RON</option><option>EUR</option></FilterSelect></label>
     {range.latest ? <dl>
       <dt>{t('Interval estimat','Estimated range')} · {range.latest.month}</dt>
       <dd>{money(range.latest.low)} – {money(range.latest.high)} · {range.latest.count} {t('oferte','listings')}</dd>
@@ -154,10 +165,10 @@ export function RecallMonitor({accountId,vehicleId,ledger,t}:{accountId:string;v
       url:field(form,'url'),resolution:field(form,'resolution') as 'confirmed'|'booked'|'completed'})}>
       <label>{t('ID campanie confirmată pentru mașină','Confirmed vehicle campaign ID')}<input name="campaign" minLength={3} maxLength={100} required/></label>
       <label>{t('Referință oficială RAR / NHTSA / CE','Official RAR / NHTSA / EC reference')}<input name="url" type="url" required/></label>
-      <label>{t('Stare','Status')}<select name="resolution">
+      <label>{t('Stare','Status')}<FilterSelect name="resolution">
         <option value="confirmed">{t('Confirmată','Confirmed')}</option><option value="booked">{t('Programată','Booked')}</option>
         <option value="completed">{t('Rezolvată','Completed')}</option>
-      </select></label>
+      </FilterSelect></label>
     </EntryForm>
     <ul className="ac-driver-list">{recalls.map(row=><li key={row.id}>
       <span>{row.date} · {trustedLink(row.url,row.campaign)} · {{confirmed:t('Confirmată','Confirmed'),booked:t('Programată','Booked'),completed:t('Rezolvată','Completed')}[row.resolution]}</span>
@@ -180,10 +191,10 @@ export function BatteryReadings({ledger,t}:{ledger:Ledger;t:Translate}) {
     <EntryForm ledger={ledger} t={t} onSave={form=>({kind:'battery',date:field(form,'date'),
       voltage:numeric(form,'voltage'),context:field(form,'context') as 'resting'|'running'|'unknown'})}>
       <label>{t('Tensiune măsurată (V)','Measured voltage (V)')}<input name="voltage" type="number" min="1" max="35" step=".01" required/></label>
-      <label>{t('Condiții de măsurare','Measurement conditions')}<select name="context">
+      <label>{t('Condiții de măsurare','Measurement conditions')}<FilterSelect name="context">
         <option value="resting">{t('În repaus','Resting')}</option><option value="running">{t('Motor pornit','Engine running')}</option>
         <option value="unknown">{t('Necunoscute','Unknown')}</option>
-      </select></label>
+      </FilterSelect></label>
     </EntryForm>
     <ul className="ac-driver-list">{readings.map(row=><li key={row.id}>
       <span>{row.date} · {row.voltage} V · {{resting:t('În repaus','Resting'),running:t('Motor pornit','Engine running'),unknown:t('Necunoscute','Unknown')}[row.context]}</span>
@@ -207,7 +218,7 @@ export function ObdConnect({ledger,t,ask}:{ledger:Ledger;t:Translate;ask:()=>voi
       <label>{t('Tensiune (V)','Voltage (V)')}<input name="voltage" type="number" min="1" max="35" step=".01"/></label>
       <label>{t('Turație (rpm)','Engine speed (rpm)')}<input name="rpm" type="number" min="0" max="16000"/></label>
       <label>{t('Lichid răcire (°C)','Coolant (°C)')}<input name="coolant" type="number" min="-40" max="215"/></label>
-      <label>{t('Origine','Source')}<select name="source"><option value="adapter-export">{t('Export adaptor','Adapter export')}</option><option value="workshop-report">{t('Raport service','Workshop report')}</option></select></label>
+      <label>{t('Origine','Source')}<FilterSelect name="source"><option value="adapter-export">{t('Export adaptor','Adapter export')}</option><option value="workshop-report">{t('Raport service','Workshop report')}</option></FilterSelect></label>
     </EntryForm>
     <ul className="ac-driver-list">{ledger.rows.filter(row=>row.kind==='obd').map(row=><li key={row.id}>
       <span>{row.date} · {row.codes.map(code=>code+' ('+systems[obdSystem(code)]+')').join(', ')}
@@ -227,7 +238,7 @@ export function TyreMeasurements({ledger,t,history}:{ledger:Ledger;t:Translate;h
     <h4><ClipboardCheck size={16}/> {t('Uzură măsurată','Measured tread wear')}</h4>
     <EntryForm ledger={ledger} t={t} onSave={form=>({kind:'tyre',date:field(form,'date'),depth:numeric(form,'depth'),
       position:field(form,'position') as keyof typeof positions,mileage:numeric(form,'mileage')})}>
-      <label>{t('Poziție','Position')}<select name="position">{Object.entries(positions).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+      <label>{t('Poziție','Position')}<FilterSelect name="position">{Object.entries(positions).map(([id,label])=><option key={id} value={id}>{label}</option>)}</FilterSelect></label>
       <label>{t('Adâncime profil (mm)','Tread depth (mm)')}<input name="depth" type="number" min="0" max="30" step=".1" required/></label>
       <label>{t('Kilometraj','Odometer')}<input name="mileage" type="number" min="0" max="3000000" required/></label>
     </EntryForm>

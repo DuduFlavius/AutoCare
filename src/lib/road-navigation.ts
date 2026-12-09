@@ -123,11 +123,15 @@ export function routeCameraPath(from: GPSFix, to: GPSFix, previous: RouteCameraM
   return length <= Math.min(150, direct * 1.8 + 5, speed * (to.timestamp - from.timestamp) / 1000 * 1.7 + 12) ? path : null;
 }
 
-export function guidanceFix(fix: GPSFix | null, now: number): fix is GPSFix {
-  return !!fix && Number.isFinite(fix.timestamp) && fix.timestamp <= now + 1500 && now - fix.timestamp <= 8000 &&
-    Number.isFinite(fix.accuracy) && fix.accuracy > 0 && fix.accuracy <= 50 &&
+export function routePlanningFix(fix: GPSFix | null, now: number, maxAge = 20000, maxAccuracy = 500): fix is GPSFix {
+  return !!fix && Number.isFinite(fix.timestamp) && fix.timestamp <= now + 1500 && now - fix.timestamp <= maxAge &&
+    Number.isFinite(fix.accuracy) && fix.accuracy > 0 && fix.accuracy <= maxAccuracy &&
     Number.isFinite(fix.latitude) && Math.abs(fix.latitude) <= 85 &&
     Number.isFinite(fix.longitude) && Math.abs(fix.longitude) <= 180;
+}
+
+export function guidanceFix(fix: GPSFix | null, now: number): fix is GPSFix {
+  return routePlanningFix(fix,now,8000,50);
 }
 
 export const initialGuidanceObservation = { timestamp: 0, offRouteFixes: 0, offRouteSince: 0, arrivalFixes: 0 };

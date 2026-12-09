@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { test } from 'node:test';
 import { segmentMeters, type GPSFix } from '../src/lib/gps-tracking';
-import { guidanceFix, initialGuidanceObservation, navigationProgress, observeGuidance, rerouteDue, routeDisplayFix, type DrivingRoute, type RoadStep } from '../src/lib/road-navigation';
+import { guidanceFix, initialGuidanceObservation, navigationProgress, observeGuidance, rerouteDue, routeDisplayFix, routePlanningFix, type DrivingRoute, type RoadStep } from '../src/lib/road-navigation';
 import { parseDrivingRoutes } from '../src/lib/road-provider-data';
 
 const startTime = Date.UTC(2026, 10, 25, 10);
@@ -24,6 +24,14 @@ test('cold start, stale readings, timestamps in the future and low-accuracy fixe
   assert.equal(guidanceFix(fix(21, 45, 3), startTime), false);
   assert.equal(guidanceFix(fix(21, NaN), startTime), false);
   assert.equal(guidanceFix(fix(21), startTime), true);
+});
+
+test('route planning accepts recent coarse fixes and rejects unusable origins', () => {
+  assert.equal(routePlanningFix(fix(21, 45, -19, { accuracy: 450 }), startTime), true);
+  assert.equal(routePlanningFix(fix(21, 45, -21), startTime), false);
+  assert.equal(routePlanningFix(fix(21, 45, 2), startTime), false);
+  assert.equal(routePlanningFix(fix(21, 91), startTime), false);
+  assert.equal(routePlanningFix(fix(21, 45, 0, { accuracy: NaN }), startTime), false);
 });
 
 test('route progress stays on the aligned road and does not attach to a parallel road', () => {
