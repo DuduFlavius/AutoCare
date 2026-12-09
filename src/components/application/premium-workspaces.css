@@ -211,7 +211,16 @@ html body .ac-workspace .ac-passport-list button.ac-record-title { display:block
 .ac-passport-actions { display:flex;flex-wrap:wrap }
 .ac-passport-actions button { display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px }
 .ac-passport-month>h4 { color:var(--color-muted);font-size:.83rem;margin:5px 0 }
-.ac-savings-card progress,.ac-finance-budget progress { height:11px;width:100%;accent-color:var(--color-primary) }
+.ac-ledger-summary { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:6px 0 }
+.ac-ledger-summary>div {
+  display:grid;gap:3px;min-width:0;padding:7px 9px;border-radius:9px;background:var(--color-surface-muted);
+}
+.ac-ledger-summary span { color:var(--color-muted);font-size:.73rem }
+.ac-ledger-summary strong { white-space:nowrap;font-variant-numeric:tabular-nums }
+.ac-savings-card progress,.ac-finance-budget progress {
+  appearance:none;border:0;border-radius:999px;background:var(--color-surface-muted);
+  height:11px;width:100%;accent-color:var(--color-primary);
+}
 .ac-savings-card progress::-webkit-progress-bar,.ac-finance-budget progress::-webkit-progress-bar { background:var(--color-surface-muted);border-radius:999px }
 .ac-savings-card progress::-webkit-progress-value,.ac-finance-budget progress::-webkit-progress-value { background:var(--color-primary);border-radius:999px }
 .ac-savings-card progress::-moz-progress-bar,.ac-finance-budget progress::-moz-progress-bar { background:var(--color-primary);border-radius:999px }
@@ -264,7 +273,9 @@ html body .app-shell.ac-workspace>a.ws-skip:not(:focus) {
   .ac-ledger-line small,.ac-ledger-details summary { font-size:.72rem;color:var(--color-muted) }
   .ac-ledger-value { font-size:.86rem;white-space:nowrap;font-variant-numeric:tabular-nums }
   .ac-ledger-details { grid-column:2/-1;font-size:.8rem }
-  .ac-ledger-details summary { cursor:pointer;min-height:22px;padding-block:2px }
+  html body #workspace-main .ac-ledger-details summary {
+    cursor:pointer;min-height:22px;padding:2px 0;background:transparent;
+  }
   .ac-ledger-details p { margin:2px 0 5px }
   .ac-ledger-details .ac-file-actions { display:inline-flex;max-width:100% }
   .ac-ledger-actions { min-width:0 }
