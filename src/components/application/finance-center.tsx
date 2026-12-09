@@ -21,7 +21,7 @@ import './premium-workspaces.css';
 
 type Data = Awaited<ReturnType<typeof dashboard>>;
 type Entry = Data['records'][number];
-const pageSize = 10;
+const pageSize = 8;
 export function FinanceCenter({ data, today, preview, money, currency, onEdit, onArchive, onDelete, onRestore, onMoney }: {
   data: Data; today: string; preview: boolean; money: (bani: number) => string; currency: 'RON' | 'EUR';
   onDelete?: (row: Entry) => void; onEdit: (row: Entry) => void; onArchive: (row: Entry) => void; onRestore: (row: Entry) => void; onMoney: () => void;
@@ -122,6 +122,14 @@ export function FinanceCenter({ data, today, preview, money, currency, onEdit, o
   const segments=selection.categories.map(item=>({key:item.name,label:categoryName(item.name),amount:item.bani,color:categoryColor(item.name)}));
   const date = (value: string | null) => value ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value + 'T12:00:00Z')) : '—';
 
+  const visibleRows=rows.slice(visiblePage*pageSize,(visiblePage+1)*pageSize);
+  const documentsFor=(row:Entry)=>byRecord.get(row.id)?.map(file=><span key={file.id} className="ac-file-actions"><DocumentActions file={file} compact/></span>)??'—';
+  const actionsFor=(row:Entry)=><ActionMenu label={t('Acțiuni pentru ','Actions for ')+row.title}>
+    <button type="button" onClick={()=>onEdit(row)}>{t('Editează','Edit')}</button>
+    <button type="button" onClick={()=>row.cancelled?onRestore(row):onArchive(row)}>{row.cancelled?t('Restaurează','Restore'):t('Arhivează','Archive')}</button>
+    {onDelete&&<button className="ac-action-danger" onClick={()=>onDelete(row)}>{t('Șterge definitiv','Delete permanently')}</button>}
+  </ActionMenu>;
+
   return <div className="ac-finance signature-finance" data-workspace-ui>
     {reportStatus&&<p role="status">{reportStatus}</p>}
     {reportError&&<p role="alert">{reportError}</p>}
@@ -193,21 +201,43 @@ export function FinanceCenter({ data, today, preview, money, currency, onEdit, o
         [t('Cea mai mare cheltuială','Largest expense'), historyKnown.length ? money(Math.max(...historyKnown.map(row=>row.amountBani))) : '—'],
       ].map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
 
-      {rows.length ? <table className="ac-finance-table"><thead><tr>{[
+      {rows.length ? <>
+      <ul className="ac-mobile-ledger" aria-label={t('Tranzacții','Transactions')}>
+        {visibleRows.map(row=>{
+          const group=financeGroup(row);
+          const Icon=categoryIcons[group];
+          const files=byRecord.get(row.id);
+          return <li key={row.id}>
+            <span className="ac-premium-icon"><Icon size={17} aria-hidden="true"/></span>
+            <div className="ac-ledger-line">
+              <strong data-user-content>{row.title}</strong>
+              <small>{date(row.date)} · {groups[group]}{row.cancelled&&' · '+t('Arhivată','Archived')}</small>
+            </div>
+            <strong className="ac-ledger-value">{row.amountKnown===false?'—':money(row.amountBani)}</strong>
+            <div className="ac-ledger-actions">{actionsFor(row)}</div>
+            <details className="ac-ledger-details">
+              <summary>{t('Detalii','Details')}</summary>
+              <p data-user-content>{vehicleNames.get(row.vehicleId)??'—'}{row.odometer!=null?' · '+row.odometer.toLocaleString(locale)+' km':''}</p>
+              {!!files?.length&&<div>{documentsFor(row)}</div>}
+            </details>
+          </li>;
+        })}
+      </ul>
+      <table className="ac-finance-table"><thead><tr>{[
         t('Data', 'Date'), t('Vehicul', 'Vehicle'), t('Categorie', 'Category'), t('Descriere', 'Description'),
         t('Valoare', 'Amount'), t('Kilometraj', 'Mileage'), t('Documente', 'Documents'), t('Acțiuni', 'Actions'),
       ].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead><tbody>
-        {rows.slice(visiblePage * pageSize, (visiblePage + 1) * pageSize).map(row => <tr key={row.id}>
+        {visibleRows.map(row => <tr key={row.id}>
           <td data-label={t('Data', 'Date')}>{date(row.date)}</td>
           <td data-label={t('Vehicul', 'Vehicle')} data-user-content>{vehicleNames.get(row.vehicleId) ?? '—'}</td>
           <td data-label={t('Categorie', 'Category')}><span className="ac-category-badge">{groups[financeGroup(row)]}</span></td>
           <td data-label={t('Descriere', 'Description')} data-user-content>{row.title}{row.cancelled && <small> · {t('Arhivată', 'Archived')}</small>}</td>
           <td data-label={t('Valoare', 'Amount')}><strong>{row.amountKnown === false ? '—' : money(row.amountBani)}</strong></td>
           <td data-label={t('Kilometraj', 'Mileage')}>{row.odometer == null ? '—' : row.odometer.toLocaleString(locale) + ' km'}</td>
-          <td data-label={t('Documente', 'Documents')}>{byRecord.has(row.id) ? byRecord.get(row.id)!.map(file => <span key={file.id} className="ac-file-actions"><DocumentActions file={file} compact/></span>) : '—'}</td>
-          <td data-label={t('Acțiuni', 'Actions')}><ActionMenu label={t('Acțiuni pentru ','Actions for ')+row.title}><button type="button" onClick={() => onEdit(row)}>{t('Editează', 'Edit')}</button><button type="button" onClick={() => row.cancelled ? onRestore(row) : onArchive(row)}>{row.cancelled ? t('Restaurează','Restore') : t('Arhivează', 'Archive')}</button>{onDelete&&<button className="ac-action-danger" onClick={()=>onDelete(row)}>{t('Șterge definitiv','Delete permanently')}</button>}</ActionMenu></td>
+          <td data-label={t('Documente', 'Documents')}>{documentsFor(row)}</td>
+          <td data-label={t('Acțiuni', 'Actions')}>{actionsFor(row)}</td>
         </tr>)}
-      </tbody></table> : <p role="status">{t('Nu există cheltuieli care să corespundă selecției.', 'No expenses match the selection.')}</p>}
+      </tbody></table></> : <p role="status">{t('Nu există cheltuieli care să corespundă selecției.', 'No expenses match the selection.')}</p>}
       {pages > 1 && <nav className="ac-finance-toggle" aria-label={t('Pagini istoric', 'Expense history pages')}><button type="button" disabled={!visiblePage} onClick={() => setPage(visiblePage - 1)}>{t('Anterior', 'Previous')}</button><span>{visiblePage + 1} / {pages}</span><button type="button" disabled={visiblePage + 1 >= pages} onClick={() => setPage(visiblePage + 1)}>{t('Următor', 'Next')}</button></nav>}
     </section>}
   </div>;

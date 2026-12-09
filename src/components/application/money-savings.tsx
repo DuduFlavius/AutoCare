@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Pencil, Plus, Shield, Target } from 'lucide-react';
 import { requestConfirmation } from '../premium-dialogs';
-import { SignatureActions, SignatureDialog, SignatureGroup } from '../signature-form';
+import { SignatureActions, SignatureDialog } from '../signature-form';
 import { useApplicationLanguage, useApplicationLocale } from '../application-locale';
 import { emptySavings, savingsProgress, type VehicleSavings } from '@/lib/finance-savings';
 import { formatDisplayMoney, ronBaniFromEuroCents, type DisplayCurrency, type ExchangeRate } from '@/lib/exchange-rate';
@@ -101,7 +101,7 @@ export default function MoneySavings({vehicleId,accountId,preview,money,currency
     {editor&&<SignatureDialog title={editor.mode==='balance'?t('Actualizează economiile','Update savings'):title(editor.bucket)}
       compact icon={editor.bucket==='repair'?Shield:Target} busy={phase==='saving'} onClose={()=>void close()}>
       <form className="sf-form" aria-busy={phase==='saving'} onChange={()=>setDirty(true)} onSubmit={save}>
-        <div className="sf-body"><SignatureGroup title={title(editor.bucket)} icon={editor.bucket==='repair'?Shield:Target}>
+        <div className="sf-body"><div className="sf2-group"><div className="sf2-group-content">
           {editor.bucket==='goal'&&editor.mode==='details'&&<label>{t('Numele obiectivului','Goal name')}<input name="title" defaultValue={values.goal.title} maxLength={80}/></label>}
           <label>{t('Economisit','Saved')} ({inputCurrency})<input name="saved" inputMode="decimal" type="number" step=".01" min={0} required
             max={exchange?Math.floor(100_000_000/Number(exchange.ronPerEuro))/100:1_000_000} defaultValue={inUnits(values[editor.bucket].savedBani)}/></label>
@@ -109,7 +109,7 @@ export default function MoneySavings({vehicleId,accountId,preview,money,currency
             max={exchange?Math.floor(100_000_000/Number(exchange.ronPerEuro))/100:1_000_000} defaultValue={inUnits(values[editor.bucket].targetBani)}/></label>}
           {exchange&&<small>{formatDisplayMoney(locale,'RON',null)(Number(exchange.ronPerEuro)*100)} / EUR · {exchange.date}</small>}
           {phase==='error'&&<small className="sf-error" role="alert">{t('Salvarea a eșuat. Valorile introduse sunt încă aici.','Could not save. Your input is still here.')}</small>}
-        </SignatureGroup></div>
+        </div></div></div>
         <SignatureActions onCancel={()=>void close()} busy={phase==='saving'} label={t('Salvează','Save')}/>
       </form>
     </SignatureDialog>}

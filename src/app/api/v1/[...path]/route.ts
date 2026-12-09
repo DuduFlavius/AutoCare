@@ -801,6 +801,18 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
           const params=new URL(req.url).searchParams;
           const query=z.object({from:verifiedDate.optional(),to:verifiedDate.optional(),language:z.enum(['ro','en']).optional()}).parse(Object.fromEntries(params));
           if(query.from&&query.to&&query.from>query.to)throw new svc.AppError(400,'Interval invalid.');
+          if(params.has('passportOffset')){
+            if(!passportEnabled() || !await svc.premium(uid))throw new svc.AppError(403,'Disponibil în Premium.');
+            const offset=z.coerce.number().int().min(0).parse(params.get('passportOffset'));
+            const [rows,total]=await Promise.all([
+              db().select({id:s.mileageReadings.id,recordedAt:s.mileageReadings.recordedAt,odometer:s.mileageReadings.odometer})
+                .from(s.mileageReadings).where(scope)
+                .orderBy(desc(s.mileageReadings.recordedAt),desc(s.mileageReadings.createdAt),desc(s.mileageReadings.id))
+                .limit(30).offset(offset),
+              db().$count(s.mileageReadings,scope),
+            ]);
+            return json({rows,total,next:offset+rows.length<total&&rows.length ? offset+rows.length : null});
+          }
           const entries=await db().select().from(s.mileageReadings).where(scope);
           if(params.get('format')==='pdf'){
             const timezone=(await svc.profile(uid)).timezone;
