@@ -2,7 +2,11 @@ name: Android UI preview validation
 on:
   push:
     branches: [fix/global-controls-gps-fullscreen-20261120, fix/pearl-brand-assets-20261120, feature/signature-26-qa-followup]
-    paths: ["mobile/**", ".github/workflows/android-ui-preview.yml"]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/android-ui-preview.yml"
+      - "src/components/application/signature33.css"
+      - "src/components/application/signature28-finders.tsx"
   workflow_dispatch:
 permissions:
   contents: read

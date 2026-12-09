@@ -150,7 +150,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
       {status==='done'&&!visible.length&&<p role="status">{t('Nu există rezultate confirmate pentru acest filtru și această zonă.','There are no confirmed results for this filter and area.')}</p>}
       </div>
       <div className="ac-discovery-layout">
-        <div className="ac-discovery-map ac-finder-map" key={origin?origin.latitude+','+origin.longitude+':'+radius:'default-area'}>
+        <div className="ac-discovery-map ac-finder-map" id={'finder-map-'+mode} key={origin?origin.latitude+','+origin.longitude+':'+radius:'default-area'}>
           <RoadMapView points={emptyTrack} active={false} english={locale==='en-GB'}
             initialArea={origin?locationMapArea(origin,mapZoom[radius]):{...defaultAutoPointsArea,zoom:8}}
             autoPoints={markers} onAutoPoint={id=>{setNameFilter('');setSavedOnly(false);setSelectedId(id);}}/>
@@ -162,6 +162,9 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
             {status==='done'&&<small> · {visible.length} {t('rezultate','results')}</small>}</div>
             <button type="button" className="ac-discovery-expand" aria-expanded={expanded}
               onClick={()=>setExpanded(!expanded)}><ChevronDown size={16}/> {expanded?t('Restrânge','Collapse'):t('Extinde lista','Expand list')}</button>
+            {expanded&&<button type="button" className="ac-discovery-map-shortcut" aria-controls={'finder-map-'+mode}
+              onClick={()=>{setExpanded(false);document.getElementById('finder-map-'+mode)?.scrollIntoView({block:'start'});}}>
+              {t('Hartă','Map')}</button>}
           </header>
           {status==='done'&&<div className="ac-discovery-list-tools">
             <label>{t('Filtrează după nume sau adresă','Filter by name or address')}
