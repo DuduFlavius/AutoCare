@@ -1,3 +1,5 @@
+import {signature28Report} from '@/lib/signature28-report';
+import {marketMileageWindows,marketYearWindows} from '@/lib/signature28';
 import * as advanced from '@/lib/signature28-server';
 import * as business from '@/lib/signature28-business';
 import {fuelTypes,signatureEntry} from '@/lib/signature28';
@@ -19,7 +21,7 @@ import {mileageOrder,mileageSeries} from '@/lib/mileage-history';
 import {mileageReport} from '@/lib/mileage-report';
 import {date as verifiedDate} from '@/lib/validation';
 import {validTripTiming} from '@/lib/drive-session';
-import {loadDrivingRoutes,loadRoadDestinations,roadCoordinate} from '@/lib/road-navigation-server';
+import {loadDrivingRoutes,loadRoadDestinations,reverseRoadDestination,roadCoordinate} from '@/lib/road-navigation-server';
 import * as feedback from '@/lib/feedback';
 import {documentDownloadName,documentDisposition} from '@/lib/document-presentation';
 import {accountPreferences,accountPreferencesKey,accountPreferencesSchema} from '@/lib/account-preferences';
@@ -35,7 +37,7 @@ import { financeCategoryBudgetKey, financeGroup, financeGroups, isFinancialEntry
 import { isPlannedService } from '@/lib/planned-service';
 import { localDate } from '@/lib/config';
 import { aiModes, askAutoAssistant, autoAssistantHistory, clearAutoAssistantHistory, feedbackAutoAssistant, reportAutoAssistant, renameAiConversation, scanAutoDocument, updateAiConversationFlags } from '@/lib/auto-assistant';
-import { autoPointCategories } from '@/lib/auto-points';
+import { autoPointCategories, finderRadii, finderServices } from '@/lib/auto-points';
 import { loadAutoPoints } from '@/lib/auto-points-server';
 import {automaticTripBatch} from '@/lib/automatic-trips';
 import { revalidatePath, revalidateTag } from 'next/cache';
@@ -222,6 +224,23 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
         }
         return json({error:'NOT_FOUND'},404);
       }
+      if (path[1]==='report' && path.length===3 && method==='GET') {
+        const kind=z.enum(['market','obd']).parse(path[2]);
+        if(!legacyQa&&!signature31ServerEnabled(kind))return json({error:'NOT_FOUND'},404);
+        if(!await svc.premium(uid))return json({error:'PREMIUM_REQUIRED'},403);
+        await rate(uid,'signature28-report',8);
+        const params=new URL(req.url).searchParams;
+        const vehicleId=uuid.parse(params.get('vehicle'));
+        const vehicle=await svc.ownedVehicle(uid,vehicleId);
+        const language=z.enum(['ro','en']).parse(params.get('language')??'ro');
+        const currency=z.enum(['RON','EUR']).parse(params.get('currency')??'RON');
+        const yearWindow=params.has('yearWindow')?z.coerce.number().pipe(z.literal(marketYearWindows)).parse(params.get('yearWindow')):undefined;
+        const mileageWindow=params.has('mileageWindow')?z.coerce.number().pipe(z.literal(marketMileageWindows)).parse(params.get('mileageWindow')):undefined;
+        const pdf=await signature28Report(kind,vehicle,await advanced.readSignatureLedger(uid,vehicleId),language,currency,
+          {yearWindow,mileageWindow,engineOnly:params.get('engineOnly')==='1'});
+        return new Response(new Uint8Array(pdf),{headers:{'Content-Type':'application/pdf','Cache-Control':'private, no-store',
+          'Content-Disposition':'attachment; filename="autocare-'+kind+'.pdf"'}});
+      }
       const enabled = path[1] === 'entries' ? kinds.length > 0
         : path[1] === 'fuel' ? signature31ServerEnabled('fuel')
         : path[1] === 'us-recalls' && signature31ServerEnabled('recall');
@@ -229,8 +248,8 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       if (!await svc.premium(uid)) return json({error:'PREMIUM_REQUIRED'},403);
       if (route === 'signature28/fuel' && method === 'POST') {
         await rate(uid,'signature28-fuel',12);
-        const {fuel,...coordinate}=roadCoordinate.extend({fuel:z.enum(fuelTypes)}).strict().parse(await body(req));
-        try {return json(await publishedFuelPrices(coordinate,fuel));}
+        const {fuel,radius,...coordinate}=roadCoordinate.extend({fuel:z.enum(fuelTypes),radius:z.literal(finderRadii).optional()}).strict().parse(await body(req));
+        try {return json(await publishedFuelPrices(coordinate,fuel,radius));}
         catch {return json({error:'FUEL_SOURCE_UNAVAILABLE'},503);}
       }
       if (route === 'signature28/entries' && method === 'GET') {
@@ -472,8 +491,13 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
     }
     if(route==='smartdrive/destinations'&&method==='POST'){
       await rate(uid,'drive-search',12);
-      const input=roadCoordinate.extend({query:z.string().trim().min(3).max(160)}).parse(await body(req));
+      const input=roadCoordinate.partial().extend({query:z.string().trim().min(3).max(160)})
+        .refine(value=>(value.latitude===undefined)===(value.longitude===undefined)).parse(await body(req));
       return json(await loadRoadDestinations(input.query,input.latitude,input.longitude,req.signal));
+    }
+    if (route==='smartdrive/place-label'&&method==='POST') {
+      await rate(uid,'drive-place-label',8);
+      return json(await reverseRoadDestination(roadCoordinate.parse(await body(req)),req.signal));
     }
     if (route === 'smartdrive/speed-roads' && method === 'POST') {
       await rate(uid, 'drive-speed-roads', 24);
@@ -491,13 +515,15 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
     }
     if (route === 'smartdrive/auto-points' && method === 'POST') {
       await rate(uid, 'auto-points', 10);
-      const { latitude, longitude, category } = z.object({
+      const { latitude, longitude, category, radius, speciality } = z.object({
         latitude: z.number().min(-90).max(90),
         longitude: z.number().min(-180).max(180),
+        radius: z.literal(finderRadii).optional(),
+        speciality: z.enum(Object.keys(finderServices) as [keyof typeof finderServices, ...(keyof typeof finderServices)[]]).optional(),
         category: z.enum(Object.keys(autoPointCategories) as [keyof typeof autoPointCategories, ...(keyof typeof autoPointCategories)[]]),
       }).parse(await body(req));
       try {
-        return json(await loadAutoPoints(Number(latitude.toFixed(2)), Number(longitude.toFixed(2)), category));
+        return json(await loadAutoPoints(Number(latitude.toFixed(radius?3:2)), Number(longitude.toFixed(radius?3:2)), category, radius, speciality));
       } catch {
         throw new svc.AppError(503, 'Punctele auto sunt temporar indisponibile. Reîncearcă.');
       }

@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONObject;
 
@@ -36,6 +37,8 @@ public class AutoCareObdPlugin extends Plugin {
     private static final int MAX_RESPONSE = 4096;
     private final AtomicBoolean reading = new AtomicBoolean(false);
     private volatile BluetoothSocket activeSocket;
+    private volatile BluetoothSocket sessionSocket;
+    private final AtomicInteger sessionRevision = new AtomicInteger(0);
 
     @PluginMethod
     public void pairedDevices(PluginCall call) {
@@ -64,7 +67,7 @@ public class AutoCareObdPlugin extends Plugin {
                 if (device.getType() == BluetoothDevice.DEVICE_TYPE_LE) continue;
                 JSObject value = new JSObject();
                 value.put("id", device.getAddress());
-                value.put("name", device.getName() == null ? device.getAddress() : device.getName());
+                value.put("name", device.getName() == null ? "" : device.getName());
                 devices.put(value);
             }
             JSObject result = new JSObject();
@@ -92,38 +95,104 @@ public class AutoCareObdPlugin extends Plugin {
     }
 
     @SuppressLint("MissingPermission")
+    private BluetoothSocket pairedSocket(String address) throws IOException {
+        BluetoothAdapter adapter = adapter();
+        if (adapter == null || !adapter.isEnabled()) throw new IOException("Bluetooth unavailable.");
+        BluetoothDevice device = adapter.getBondedDevices().stream()
+            .filter(row -> row.getAddress().equals(address) && row.getType() != BluetoothDevice.DEVICE_TYPE_LE)
+            .findFirst().orElseThrow(() -> new IOException("Paired adapter unavailable."));
+        return device.createRfcommSocketToServiceRecord(SPP);
+    }
+
+    @SuppressLint("MissingPermission")
+    @PluginMethod
+    public void connect(PluginCall call) {
+        String address = call.getString("id", "");
+        if (!BluetoothAdapter.checkBluetoothAddress(address) ||
+                (Build.VERSION.SDK_INT >= 31 && getPermissionState("pairedBluetooth") != PermissionState.GRANTED)) {
+            call.reject("Select a paired adapter.", "OBD_PERMISSION");
+            return;
+        }
+        if (!reading.compareAndSet(false, true)) { call.reject("Adapter busy.", "OBD_BUSY"); return; }
+        closeSession();
+        int revision = sessionRevision.get();
+        new Thread(() -> {
+            var deadline = Executors.newSingleThreadScheduledExecutor();
+            BluetoothSocket socket = null;
+            try {
+                socket = pairedSocket(address);
+                BluetoothSocket attempt = socket;
+                activeSocket = socket;
+                deadline.schedule(() -> closeSocket(attempt), TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                socket.connect();
+                exchange(socket,"ATE0");
+                exchange(socket,"ATH0");
+                synchronized (this) {
+                    if (revision != sessionRevision.get()) throw new IOException("Connection cancelled.");
+                    sessionSocket = socket;
+                }
+                call.resolve();
+            } catch (IOException | SecurityException error) {
+                closeSocket(socket);
+                call.reject("Adapter connection failed.", "OBD_UNAVAILABLE");
+            } finally { activeSocket = null; deadline.shutdownNow(); reading.set(false); }
+        },"AutoCare-OBD-connect").start();
+    }
+
+    @PluginMethod
+    public void disconnect(PluginCall call) {
+        closeSession();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void readLive(PluginCall call) {
+        BluetoothSocket socket = sessionSocket;
+        if (socket == null || !socket.isConnected()) { call.reject("Adapter unavailable.", "OBD_UNAVAILABLE"); return; }
+        if (!reading.compareAndSet(false, true)) { call.reject("Adapter busy.", "OBD_BUSY"); return; }
+        new Thread(() -> {
+            var deadline = Executors.newSingleThreadScheduledExecutor();
+            try {
+                deadline.schedule(() -> closeSocket(socket), TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                call.resolve(measurements(socket));
+            } catch (IOException | SecurityException error) {
+                closeSession();
+                call.reject("The adapter did not complete the read.", "OBD_UNAVAILABLE");
+            } finally { deadline.shutdownNow(); reading.set(false); }
+        },"AutoCare-OBD-live").start();
+    }
+
+    private static JSObject measurements(BluetoothSocket socket) throws IOException {
+        // Only fixed read-only OBD requests are accepted. AT commands configure the serial adapter.
+        List<String> codes = ObdReader.codes(exchange(socket,"03"));
+        Integer rpm = ObdReader.rpm(exchange(socket,"010C"));
+        Integer coolant = ObdReader.coolant(exchange(socket,"0105"));
+        Double voltage = ObdReader.voltage(exchange(socket,"0142"));
+        Double load = ObdReader.engineLoad(exchange(socket,"0104"));
+        Integer speed = ObdReader.speed(exchange(socket,"010D"));
+        JSArray returnedCodes = new JSArray();
+        for (String code : codes) returnedCodes.put(code);
+        JSObject result = new JSObject();
+        result.put("codes",returnedCodes);
+        result.put("rpm",rpm == null ? JSONObject.NULL : rpm);
+        result.put("coolant",coolant == null ? JSONObject.NULL : coolant);
+        result.put("voltage",voltage == null ? JSONObject.NULL : voltage);
+        if (load != null) result.put("load",load);
+        if (speed != null) result.put("speed",speed);
+        return result;
+    }
+
+    @SuppressLint("MissingPermission")
     private void performRead(PluginCall call, String address) {
         var deadline = Executors.newSingleThreadScheduledExecutor();
         try {
-            BluetoothAdapter adapter = adapter();
-            if (adapter == null || !adapter.isEnabled()) throw new IOException("Bluetooth unavailable.");
-            BluetoothDevice device = adapter.getBondedDevices().stream()
-                .filter(row -> row.getAddress().equals(address) && row.getType() != BluetoothDevice.DEVICE_TYPE_LE)
-                .findFirst().orElseThrow(() -> new IOException("Paired adapter unavailable."));
-            try (BluetoothSocket socket = device.createRfcommSocketToServiceRecord(SPP)) {
+            try (BluetoothSocket socket = pairedSocket(address)) {
                 activeSocket = socket;
                 deadline.schedule(() -> closeSocket(socket), TIMEOUT_SECONDS, TimeUnit.SECONDS);
                 socket.connect();
-                // These AT commands configure the serial adapter only. ECU commands are fixed, read-only requests.
                 exchange(socket,"ATE0");
                 exchange(socket,"ATH0");
-                String dtc = exchange(socket,"03");
-                List<String> codes = ObdReader.codes(dtc);
-                Integer rpm = ObdReader.rpm(exchange(socket,"010C"));
-                Integer coolant = ObdReader.coolant(exchange(socket,"0105"));
-                Double voltage = ObdReader.voltage(exchange(socket,"0142"));
-                if (codes.isEmpty() && rpm == null && coolant == null && voltage == null) {
-                    call.reject("The adapter returned no supported measurements.", "OBD_NO_DATA");
-                    return;
-                }
-                JSObject result = new JSObject();
-                JSArray returnedCodes = new JSArray();
-                for (String code : codes) returnedCodes.put(code);
-                result.put("codes",returnedCodes);
-                result.put("rpm",rpm == null ? JSONObject.NULL : rpm);
-                result.put("coolant",coolant == null ? JSONObject.NULL : coolant);
-                result.put("voltage",voltage == null ? JSONObject.NULL : voltage);
-                call.resolve(result);
+                call.resolve(measurements(socket));
             }
         } catch (IOException | SecurityException error) {
             call.reject("The adapter did not complete the read.", "OBD_UNAVAILABLE");
@@ -160,11 +229,14 @@ public class AutoCareObdPlugin extends Plugin {
         }
     }
 
-    @Override protected void handleOnStop() {
+    private synchronized void closeSession() {
+        sessionRevision.incrementAndGet();
         closeSocket(activeSocket);
+        closeSocket(sessionSocket);
+        sessionSocket = null;
     }
 
-    @Override protected void handleOnDestroy() {
-        closeSocket(activeSocket);
-    }
+    @Override protected void handleOnStop() { closeSession(); }
+
+    @Override protected void handleOnDestroy() { closeSession(); }
 }

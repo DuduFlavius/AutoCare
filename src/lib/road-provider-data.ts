@@ -37,7 +37,12 @@ const feature = z.object({
 });
 const destinationResult = z.object({ features: z.array(z.unknown()).max(30) });
 
-export function parseRoadDestinations(value:unknown,latitude:number,longitude:number,query=''){
+type RoadDestinationResult = {
+  latitude:number;longitude:number;name:string;details:string;category:DestinationCategory;distanceKm:number|undefined;
+};
+export function parseRoadDestinations(value:unknown,latitude:number,longitude:number,query?:string): (RoadDestinationResult & {distanceKm:number})[];
+export function parseRoadDestinations(value:unknown,latitude:number|undefined,longitude:number|undefined,query?:string): RoadDestinationResult[];
+export function parseRoadDestinations(value:unknown,latitude:number|undefined,longitude:number|undefined,query=''){
     const { features } = destinationResult.parse(value);
     const seen = new Set<string>();
     const houseNumber=query.match(/(?:^|\s)(\d+[a-zA-Z]?)(?=\s|,|$)/)?.[1]?.toLocaleLowerCase();
@@ -60,6 +65,6 @@ export function parseRoadDestinations(value:unknown,latitude:number,longitude:nu
         : [name.toLocaleLowerCase(),lat.toFixed(4),lon.toFixed(4)].join(':');
       if (seen.has(identity)) return [];
       seen.add(identity);
-      return [{ latitude: lat, longitude: lon, name, details, category: destinationCategory(p.type, p.osm_key, p.osm_value), distanceKm: segmentMeters({ latitude, longitude }, { latitude: lat, longitude: lon }) / 1000, numberMatch:matchesNumber(p.housenumber) }];
+      return [{ latitude: lat, longitude: lon, name, details, category: destinationCategory(p.type, p.osm_key, p.osm_value), distanceKm: latitude !== undefined && longitude !== undefined ? segmentMeters({ latitude, longitude }, { latitude: lat, longitude: lon }) / 1000 : undefined, numberMatch:matchesNumber(p.housenumber) }];
     }).sort((a,b)=>Number(b.numberMatch)-Number(a.numberMatch)).slice(0,6).map(({numberMatch:_numberMatch,...destination})=>destination);
 }

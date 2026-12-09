@@ -1,0 +1,158 @@
+'use client';
+
+import {useEffect,useId,useRef,useState} from 'react';
+import {LocateFixed, MapPin, Search} from 'lucide-react';
+import type {Coordinate} from '@/lib/road-navigation';
+import type {RouteDestination} from '@/lib/route-handoff';
+import type {GPSFix} from '@/lib/gps-tracking';
+import {findSavedDrivePlaces} from '@/lib/drive-destinations';
+import RoadMapView from '../road-map';
+import {signatureRequest} from './signature-request';
+import type {Translate} from './signature27-tools';
+import './finder-experience.css';
+
+export type ChosenLocation = RouteDestination & {accuracy?:number};
+const emptyTrack: GPSFix[] = [];
+const countryView = {latitude:45.8,longitude:24.9,zoom:6.5};
+export const locationMapArea = (point: Coordinate, zoom:number) => ({...point,zoom});
+
+export function LocationPicker({accountId,t,label,value,onChange,bias,usePosition=true,disabled=false}: {
+  accountId:string;t:Translate;label:string;value:ChosenLocation|null;onChange:(point:ChosenLocation)=>void;
+  bias?:Coordinate|null;usePosition?:boolean;disabled?:boolean;
+}) {
+  const id=useId();
+  const [query,setQuery]=useState('');
+  const [editing,setEditing]=useState(false);
+  const [mapOpen,setMapOpen]=useState(false);
+  const [suggestions,setSuggestions]=useState<ChosenLocation[]>([]);
+  const [status,setStatus]=useState<'idle'|'loading'|'empty'|'unavailable'|'saved'>('idle');
+  const [locating,setLocating]=useState(false);
+  const [locationError,setLocationError]=useState(false);
+  const geoRevision=useRef(0);
+  const mapRequest=useRef<AbortController|null>(null);
+  const [resolving,setResolving]=useState(false);
+  const latestQuery=useRef('');
+  const latitude=bias?.latitude;
+  const longitude=bias?.longitude;
+  useEffect(()=>{
+    const term=query.trim();
+    if(!editing||term.length<3||disabled) return;
+    const controller=new AbortController();
+    const timer=window.setTimeout(async ()=>{
+      if (latestQuery.current!==query) return;
+      setStatus('loading');
+      try {
+        const results=await signatureRequest<ChosenLocation[]>(accountId,'smartdrive/destinations',{
+          method:'POST',signal:controller.signal,body:{query:term,...(latitude===undefined?{}:{latitude,longitude})},
+        });
+        if(controller.signal.aborted||latestQuery.current!==query)return;
+        setSuggestions(results);
+        setStatus(results.length?'idle':'empty');
+      } catch {
+        if(controller.signal.aborted||latestQuery.current!==query)return;
+        const saved=findSavedDrivePlaces(accountId,term);
+        setSuggestions(saved.map(point=>({...point,details:point.details??''})));
+        setStatus(saved.length?'saved':'unavailable');
+      }
+    },450);
+    return ()=>{window.clearTimeout(timer);controller.abort();};
+  },[accountId,disabled,editing,latitude,longitude,query]);
+  useEffect(()=>()=>{geoRevision.current++;mapRequest.current?.abort();},[]);
+
+  function choose(point:ChosenLocation) {
+    geoRevision.current++;
+    mapRequest.current?.abort();
+    setResolving(false);
+    latestQuery.current='';
+    setQuery('');
+    setEditing(false);
+    setMapOpen(false);
+    setSuggestions([]);
+    setStatus('idle');
+    setLocating(false);
+    setLocationError(false);
+    onChange(point);
+  }
+
+  async function pickPoint(point:Coordinate) {
+    mapRequest.current?.abort();
+    const controller=new AbortController();
+    mapRequest.current=controller;
+    setResolving(true);
+    const fallback={name:t('Punct pe hartă','Point on map'),details:''};
+    let label=fallback;
+    try {
+      label=await signatureRequest<Pick<ChosenLocation,'name'|'details'>|null>(accountId,'smartdrive/place-label',{
+        method:'POST',body:point,signal:controller.signal,
+      })??fallback;
+    } catch { /* The picked map pin remains available without a street label. */ }
+    if(!controller.signal.aborted)choose({...point,...label});
+  }
+
+  function locate() {
+    setLocationError(false);
+    if(!navigator.geolocation){setLocationError(true);return;}
+    const revision=++geoRevision.current;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(({coords})=>{
+      if(revision!==geoRevision.current)return;
+      if(coords.accuracy>2000||Math.abs(coords.latitude)>85){
+        setLocating(false);setLocationError(true);return;
+      }
+      choose({latitude:coords.latitude,longitude:coords.longitude,accuracy:coords.accuracy,
+        name:t('Locația mea','My location'),details:''});
+    },()=>{
+      if(revision===geoRevision.current){setLocating(false);setLocationError(true);}
+    },{timeout:10000,maximumAge:30000});
+  }
+
+  function changeQuery(value:string) {
+    latestQuery.current=value;
+    setQuery(value);
+    setEditing(true);
+    setStatus('idle');
+    setSuggestions([]);
+    setLocationError(false);
+  }
+
+  const message=status==='loading'?t('Se caută adrese…','Searching addresses…'):
+    status==='empty'?t('Nu am găsit o adresă. Încearcă alt oraș sau alege pe hartă.','No address found. Try another city or pick on the map.'):
+    status==='saved'?t('Căutarea online este indisponibilă. Sunt afișate locațiile salvate.','Online search is unavailable. Showing saved places.'):
+    status==='unavailable'?t('Căutarea adreselor este indisponibilă. Poți alege un punct pe hartă.','Address search is unavailable. You can pick a point on the map.'):'';
+
+  return <section className="ac-finder-location" aria-labelledby={id+'-label'} onBlur={event=>{
+    if(!query.trim()&&!event.currentTarget.contains(event.relatedTarget)){setEditing(false);setStatus('idle');}
+  }}>
+    <label htmlFor={id} id={id+'-label'}>{label}</label>
+    <div className="ac-finder-search">
+      <Search size={18} aria-hidden="true"/>
+      <input id={id} type="search" autoComplete="off" maxLength={160} disabled={disabled}
+        placeholder={value?.name??t('Oraș, stradă sau adresă','City, street or address')}
+        value={editing?query:value?.name??''} onFocus={()=>{if(!editing){changeQuery('');}}}
+        onChange={event=>changeQuery(event.target.value)} onKeyDown={event=>{
+          if(event.key==='Enter'&&suggestions.length){event.preventDefault();choose(suggestions[0]);}
+          if(event.key==='Escape'){setEditing(false);setSuggestions([]);setStatus('idle');}
+        }}/>
+    </div>
+    {!!suggestions.length&&<ul className="ac-finder-suggestions" aria-label={t('Adrese sugerate','Suggested addresses')}>
+      {suggestions.map((point,index)=><li key={point.name+':'+index}><button type="button" disabled={disabled} onClick={()=>choose(point)}>
+        <MapPin size={16} aria-hidden="true"/><span><strong>{point.name}</strong>{point.details&&<small>{point.details}</small>}</span>
+      </button></li>)}
+    </ul>}
+    {message&&<small role="status">{message}</small>}
+    <div className="ac-finder-inline">
+      {usePosition&&<button type="button" disabled={disabled||locating} onClick={locate}><LocateFixed size={16}/>
+        {locating?t('Se caută locația…','Finding your location…'):t('Folosește locația mea','Use my location')}</button>}
+      <button type="button" disabled={disabled} aria-expanded={mapOpen} onClick={()=>{if(mapOpen){mapRequest.current?.abort();setResolving(false);}setMapOpen(!mapOpen);}}>
+        <MapPin size={16}/> {t('Alege pe hartă','Pick on map')}
+      </button>
+    </div>
+    {locationError&&<small role="status">{t('Locația nu este disponibilă. Caută o adresă sau alege pe hartă.','Location is unavailable. Search for an address or pick on the map.')}</small>}
+    {resolving&&<small role="status">{t('Se caută numele zonei…','Finding the area name…')}</small>}
+    {mapOpen&&<div className="ac-finder-map">
+      <RoadMapView points={emptyTrack} active={false} english={t('ro','en')==='en'}
+        initialArea={value||bias?locationMapArea((value??bias)!,13):countryView}
+        onDestination={point=>void pickPoint(point)}/>
+    </div>}
+  </section>;
+}

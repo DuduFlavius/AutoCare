@@ -25,6 +25,15 @@ final class ObdReader {
         return raw == null ? null : raw - 40;
     }
 
+    static Double engineLoad(String response) {
+        Integer raw = pid(response, "4104", 1);
+        return raw == null ? null : Math.round(raw * 1000.0 / 255.0) / 10.0;
+    }
+
+    static Integer speed(String response) {
+        return pid(response, "410D", 1);
+    }
+
     private static Integer pid(String response, String prefix, int count) {
         Integer result = null;
         for (String line : response.split("[\r\n]+")) {

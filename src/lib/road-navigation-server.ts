@@ -25,36 +25,54 @@ export async function loadDrivingRoutes(origin: Coordinate, destination: Coordin
 
 const destinationRedirects = new Set([301, 302, 307, 308]);
 
-export async function loadRoadDestinations(query: string, latitude: number, longitude: number, signal?: AbortSignal) {
+async function geocoderPayload(url:URL,params:URLSearchParams,signal?:AbortSignal) {
+  url.search = params.toString();
+  const timeout = AbortSignal.timeout(12_000);
+  const options: RequestInit = {
+    cache: 'no-store', redirect: 'manual',
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    headers: { Accept: 'application/json', 'User-Agent': 'AutoCare/5.1 (+https://www.autocareapp.ro)' },
+  };
+  let response = await fetch(url, options);
+  if (destinationRedirects.has(response.status)) {
+    const location = response.headers.get('location');
+    if (!location) throw new Error('Geocoder redirect has no destination');
+    const canonical = new URL(location, url);
+    const stripTrailingSlash = (path: string) => path.replace(/\/$/, '');
+    // Photon installations can canonicalise the trailing slash. Keep search terms on the configured endpoint.
+    if (canonical.origin !== url.origin || canonical.username || canonical.password ||
+        canonical.pathname === url.pathname || stripTrailingSlash(canonical.pathname) !== stripTrailingSlash(url.pathname))
+      throw new Error('Unexpected geocoder redirect');
+    canonical.search = params.toString();
+    canonical.hash = '';
+    response = await fetch(canonical, options);
+  }
+  if (!response.ok) throw new Error('Search provider unavailable');
+  return response.json() as Promise<unknown>;
+}
+
+export async function loadRoadDestinations(query: string, latitude: number | undefined, longitude: number | undefined, signal?: AbortSignal) {
   try {
-    const url = new URL(process.env.AUTOCARE_GEOCODING_URL || 'https://photon.komoot.io/api');
-    const params = new URLSearchParams({
-      q: query.trim(), limit: '12', lat: latitude.toFixed(2), lon: longitude.toFixed(2),
-    });
-    url.search = params.toString();
-    const timeout = AbortSignal.timeout(12_000);
-    const options: RequestInit = {
-      cache: 'no-store', redirect: 'manual',
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      headers: { Accept: 'application/json', 'User-Agent': 'AutoCare/5.1 (+https://www.autocareapp.ro)' },
-    };
-    let response = await fetch(url, options);
-    if (destinationRedirects.has(response.status)) {
-      const location = response.headers.get('location');
-      if (!location) throw new Error('Geocoder redirect has no destination');
-      const canonical = new URL(location, url);
-      const stripTrailingSlash = (path: string) => path.replace(/\/$/, '');
-      // Photon installations can canonicalise the trailing slash. Keep search terms on the configured endpoint.
-      if (canonical.origin !== url.origin || canonical.username || canonical.password ||
-          canonical.pathname === url.pathname || stripTrailingSlash(canonical.pathname) !== stripTrailingSlash(url.pathname))
-        throw new Error('Unexpected geocoder redirect');
-      canonical.search = params.toString();
-      canonical.hash = '';
-      response = await fetch(canonical, options);
+    const url=new URL(process.env.AUTOCARE_GEOCODING_URL||'https://photon.komoot.io/api');
+    const params=new URLSearchParams({q:query.trim(),limit:'12'});
+    if(latitude!==undefined&&longitude!==undefined) {
+      params.set('lat',latitude.toFixed(2));
+      params.set('lon',longitude.toFixed(2));
     }
-    if (!response.ok) throw new Error('Search provider unavailable');
-    return parseRoadDestinations(await response.json(), latitude, longitude, query);
+    return parseRoadDestinations(await geocoderPayload(url,params,signal),latitude,longitude,query);
   } catch {
     throw new AppError(503, 'Căutarea destinațiilor este indisponibilă momentan.');
   }
+}
+
+
+export async function reverseRoadDestination(point:Coordinate,signal?:AbortSignal) {
+  try {
+    const url=new URL(process.env.AUTOCARE_GEOCODING_URL||'https://photon.komoot.io/api');
+    if(!/\/api\/?$/.test(url.pathname))return null;
+    url.pathname=url.pathname.replace(/\/api\/?$/,'/reverse');
+    const params=new URLSearchParams({lat:point.latitude.toFixed(4),lon:point.longitude.toFixed(4),limit:'1'});
+    const [result]=parseRoadDestinations(await geocoderPayload(url,params,signal),undefined,undefined);
+    return result?{name:result.name,details:result.details}:null;
+  }catch{return null;}
 }

@@ -441,15 +441,17 @@ export default function RoadMapView({
       if(!shown||shown.longitude!==point.longitude||shown.latitude!==point.latitude||heading!==displayBearing.current)
         marker.current?.setLngLat([point.longitude,point.latitude]).setRotation(heading);
       displayPosition.current=point;displayBearing.current=heading;
-      const center=view.getCenter(),currentPadding=view.getPadding();
-      const nextPitch=startPitch+(pitch-startPitch)*ease,nextZoom=startZoom+(zoom-startZoom)*ease;
-      const nextPadding={top:initialTop+(padding.top-initialTop)*ease,bottom:initialBottom+(padding.bottom-initialBottom)*ease,
-        left:initialLeft*(1-ease),right:initialRight*(1-ease)};
-      if(follow.current&&(Math.abs(point.latitude-center.lat)>1e-8||Math.abs(point.longitude-center.lng)>1e-8||
-        Math.abs(((heading-view.getBearing()+540)%360)-180)>.025||Math.abs(nextPitch-view.getPitch())>.04||
-        Math.abs(nextZoom-view.getZoom())>.001||Math.abs(nextPadding.top-(currentPadding.top??0))+Math.abs(nextPadding.bottom-(currentPadding.bottom??0))>.25||
-        Math.abs(nextPadding.left-(currentPadding.left??0))+Math.abs(nextPadding.right-(currentPadding.right??0))>.25))
-        view.jumpTo({center:[point.longitude,point.latitude],bearing:heading,pitch:nextPitch,zoom:nextZoom,padding:nextPadding});
+      if(follow.current){
+        const center=view.getCenter(),currentPadding=view.getPadding();
+        const nextPitch=startPitch+(pitch-startPitch)*ease,nextZoom=startZoom+(zoom-startZoom)*ease;
+        const nextPadding={top:initialTop+(padding.top-initialTop)*ease,bottom:initialBottom+(padding.bottom-initialBottom)*ease,
+          left:initialLeft*(1-ease),right:initialRight*(1-ease)};
+        if(Math.abs(point.latitude-center.lat)>1e-8||Math.abs(point.longitude-center.lng)>1e-8||
+          Math.abs(((heading-view.getBearing()+540)%360)-180)>.025||Math.abs(nextPitch-view.getPitch())>.04||
+          Math.abs(nextZoom-view.getZoom())>.001||Math.abs(nextPadding.top-(currentPadding.top??0))+Math.abs(nextPadding.bottom-(currentPadding.bottom??0))>.25||
+          Math.abs(nextPadding.left-(currentPadding.left??0))+Math.abs(nextPadding.right-(currentPadding.right??0))>.25)
+          view.jumpTo({center:[point.longitude,point.latitude],bearing:heading,pitch:nextPitch,zoom:nextZoom,padding:nextPadding});
+      }
       if(!final)animationFrame.current=window.requestAnimationFrame(draw);
     };
     animationFrame.current=window.requestAnimationFrame(draw);

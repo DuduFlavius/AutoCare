@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import type {AutoPoint} from './auto-points';
+import type {AutoPoint,FinderRadius} from './auto-points';
 import {segmentMeters} from './gps-tracking';
 import {fuelTypes} from './signature28';
 
@@ -36,13 +36,13 @@ export function parseFuelDataset(data:unknown) {
   });
 }
 
-export function nearbyPriceStations(rows:PriceRow[],coordinate:Coordinate,fuel:FinderFuel,now=Date.now()):PricedStation[] {
+export function nearbyPriceStations(rows:PriceRow[],coordinate:Coordinate,fuel:FinderFuel,now=Date.now(),radius?:FinderRadius):PricedStation[] {
   const code=fuelProviderGrades[fuel as keyof typeof fuelProviderGrades];
   if (!code) return [];
   const stations=new Map<string, PriceRow>();
   const near=rows.filter(row=>row.fuel_slug===code && Date.parse(row.last_updated)<=now+60000)
     .map(row=>({row,distance:segmentMeters(coordinate,{latitude:row.lat,longitude:row.lng})}))
-    .filter(item=>item.distance<=8000)
+    .filter(item=>item.distance<=(radius?radius*1000:8000))
     .sort((a,b)=>a.distance-b.distance || Date.parse(b.row.last_updated)-Date.parse(a.row.last_updated));
   for (const {row} of near) {
     const previous=stations.get(row.station_id);
@@ -79,12 +79,12 @@ async function fetchFuelRows() {
   } finally {await reader.cancel().catch(()=>{});}
 }
 
-export async function publishedFuelPrices(coordinate:Coordinate,fuel:FinderFuel) {
-  if (!(fuel in fuelProviderGrades) || coordinate.latitude<43.5 || coordinate.latitude>48.5 ||
-      coordinate.longitude<20 || coordinate.longitude>30) return [];
+export async function publishedFuelPrices(coordinate:Coordinate,fuel:FinderFuel,radius?:FinderRadius) {
+  if (!(fuel in fuelProviderGrades) || coordinate.latitude<42.5 || coordinate.latitude>49.5 ||
+      coordinate.longitude<18.5 || coordinate.longitude>31.5) return [];
   if (!cached || cached.expiresAt<=Date.now()) {
     loading??=fetchFuelRows().finally(()=>{loading=null;});
-    return nearbyPriceStations(await loading,coordinate,fuel);
+    return nearbyPriceStations(await loading,coordinate,fuel,Date.now(),radius);
   }
-  return nearbyPriceStations(cached.rows,coordinate,fuel);
+  return nearbyPriceStations(cached.rows,coordinate,fuel,Date.now(),radius);
 }

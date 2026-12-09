@@ -10,6 +10,9 @@ public class ObdReaderTest {
         assertEquals(1726, ObdReader.rpm("010C\r41 0C 1A F8").intValue());
         assertEquals(90, ObdReader.coolant("41 05 82").intValue());
         assertEquals(12.5, ObdReader.voltage("41 42 30 D4"), 0.0001);
+        assertEquals(50.2, ObdReader.engineLoad("41 04 80"), 0.0001);
+        assertEquals(64, ObdReader.speed("41 0D 40").intValue());
+        assertNull(ObdReader.speed("NO DATA"));
         assertNull(ObdReader.voltage("NO DATA"));
         assertNull(ObdReader.rpm("41 0C 1A F8\r41 0C 00 00"));
     }

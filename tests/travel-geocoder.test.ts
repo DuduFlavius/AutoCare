@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { loadRoadDestinations } from '../src/lib/road-navigation-server';
+import { loadRoadDestinations, reverseRoadDestination } from '../src/lib/road-navigation-server';
 
 const payload = { features: [{
   geometry: { type: 'Point', coordinates: [21.2257, 45.7556] },
@@ -36,4 +36,26 @@ test('Travel distinguishes an empty successful result from provider unavailabili
   assert.deepEqual(await loadRoadDestinations('Timișoara', 45.75, 21.22), []);
   request.mock.mockImplementation(async () => new Response(null, { status: 503 }));
   await assert.rejects(loadRoadDestinations('Timișoara', 45.75, 21.22), { status: 503 });
+});
+
+
+test('destination lookup works without sending a location or inventing distance', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (input:URL) => {
+    assert.equal(input.searchParams.has('lat'),false);
+    assert.equal(input.searchParams.has('lon'),false);
+    return Response.json(payload);
+  });
+  const result=await loadRoadDestinations('Timișoara',undefined,undefined);
+  assert.equal(result[0].name,'Timișoara');
+  assert.equal(result[0].distanceKm,undefined);
+});
+
+test('reverse lookup returns a label without replacing the selected point',async (t)=>{
+  t.mock.method(globalThis,'fetch',async (input:URL)=>{
+    assert.match(input.pathname,/\/reverse$/);
+    assert.equal(input.searchParams.get('lat'),'45.7556');
+    assert.equal(input.searchParams.get('limit'),'1');
+    return Response.json(payload);
+  });
+  assert.equal((await reverseRoadDestination({latitude:45.7556,longitude:21.2257}))?.name,'Timișoara');
 });

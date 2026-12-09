@@ -15,13 +15,15 @@ const diagnostics = z.object({
   voltage: z.number().min(1).max(35).nullable(),
   rpm: z.number().int().min(0).max(16384).nullable(),
   coolant: z.number().min(-40).max(215).nullable(),
+  speed: z.number().int().min(0).max(255).optional(),
+  load: z.number().min(0).max(100).optional(),
   source: z.enum(['adapter-export', 'workshop-report', 'adapter-live']),
-}).strict().refine(value => value.codes.length || value.voltage !== null || value.rpm !== null || value.coolant !== null);
+}).strict().refine(value => value.codes.length || value.voltage !== null || value.rpm !== null || value.coolant !== null || value.speed !== undefined || value.load !== undefined);
 
 export const signatureEntry = z.discriminatedUnion('kind', [
   z.object({kind:z.literal('market'), date, price:amount, currency:z.enum(['RON','EUR']),
     year:z.number().int().min(1900).max(2100), mileage:z.number().int().min(0).max(3000000),
-    url:sourceUrl}).strict(),
+    engine:z.string().trim().min(1).max(100).optional(),url:sourceUrl}).strict(),
   z.object({kind:z.literal('fuel'), date, station:z.string().regex(/^(?:(node|way|relation)\/[1-9]\d{0,15}|autometric\/[A-Za-z0-9_-]{1,48})$/),
     fuel:z.enum(fuelTypes), price:z.number().positive().max(100), url:sourceUrl}).strict(),
   z.object({kind:z.literal('recall'), date, campaign:z.string().trim().min(3).max(100),
@@ -39,10 +41,15 @@ export function officialRecallReference(raw: string) {
   return ['nhtsa.gov', 'rarom.ro', 'ec.europa.eu'].some(domain => host === domain || host.endsWith('.' + domain));
 }
 
-export function estimateMarket(entries: Extract<SignatureEntry,{kind:'market'}>[], vehicle: {year:number; odometer:number}, currency: 'RON'|'EUR') {
-  const mileageTolerance = Math.max(30000, Math.round(vehicle.odometer * .25));
-  const candidates = entries.filter(row => row.currency === currency && Math.abs(row.year - vehicle.year) <= 1 &&
-    Math.abs(row.mileage - vehicle.odometer) <= mileageTolerance)
+export const marketYearWindows = [0,1] as const;
+export const marketMileageWindows = [15000,30000] as const;
+export function estimateMarket<T extends Extract<SignatureEntry,{kind:'market'}>>(entries: T[], vehicle: {year:number; odometer:number;engine?:string|null}, currency: 'RON'|'EUR',
+  options:{yearWindow?:typeof marketYearWindows[number];mileageWindow?:typeof marketMileageWindows[number];engineOnly?:boolean}={}) {
+  const mileageTolerance = options.mileageWindow ?? Math.max(30000, Math.round(vehicle.odometer * .25));
+  const engineKey=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]/g,'');
+  const candidates = entries.filter(row => row.currency === currency && Math.abs(row.year - vehicle.year) <= (options.yearWindow??1) &&
+    Math.abs(row.mileage - vehicle.odometer) <= mileageTolerance &&
+    (!options.engineOnly || Boolean(row.engine && vehicle.engine && engineKey(row.engine)===engineKey(vehicle.engine))))
     .sort((a,b) => b.date.localeCompare(a.date));
   const getRange = (rows: typeof candidates) => {
     const pricesByListing = new Map<string, number>();

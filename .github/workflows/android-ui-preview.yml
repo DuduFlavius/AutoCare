@@ -28,6 +28,7 @@ jobs:
           const routing='https://routing.openstreetmap.de/routed-car/route/v1/driving/21.2257,45.7556;21.2450,45.7660?overview=false';
           const checks=[
             ['Photon','https://photon.komoot.io/api?q=Timisoara&limit=1',{},data=>data.features?.length],
+            ['Photon reverse','https://photon.komoot.io/reverse?lat=45.7556&lon=21.2257&limit=1',{},data=>data.features?.length],
             ['OSRM',routing,{},data=>data.code==='Ok'&&data.routes?.length],
             ['AutoMetric','https://www.autometric.ro/data/exports/latest.json',{},data=>data.rows?.some(row=>Number.isFinite(row.price_ron_per_unit)&&row.last_updated)],
             ['NHTSA','https://api.nhtsa.gov/recalls/recallsByVehicle?make=acura&model=rdx&modelYear=2012',{},data=>data.results?.some(row=>row.NHTSACampaignNumber)],
@@ -115,7 +116,7 @@ jobs:
           if [[ "$AUTOCARE_SIGNATURE_QA_BUILD" == true ]]; then
             output=app/build/outputs/apk/debug
             jq -e '.applicationId == "ro.autocare.garage.signature263.qa" and
-              (.elements | length == 1 and .[0].versionCode == 32000)' "$output/output-metadata.json" >/dev/null
+              (.elements | length == 1 and .[0].versionCode == 32100)' "$output/output-metadata.json" >/dev/null
             if [[ -n "${AUTOCARE_QA_KEYSTORE:-}" ]]; then
               apk="$output/app-debug.apk"
               fingerprint=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" |
@@ -133,7 +134,7 @@ jobs:
         if: github.ref == 'refs/heads/feature/signature-26-qa-followup'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: AutoCare-Signature-32.0-QA-APK
+          name: AutoCare-Signature-32.1-QA-APK
           path: ${{ runner.temp }}/autocare-qa-artifact/
           if-no-files-found: error
           retention-days: 7

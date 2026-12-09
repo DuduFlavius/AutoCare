@@ -32,6 +32,19 @@ export const autoPointCategories = {
   },
 } as const;
 
+export const finderRadii = [5, 10, 25, 50, 100] as const;
+export type FinderRadius = typeof finderRadii[number];
+export const finderServices = {
+  general: null,
+  mechanic: 'mechanics',
+  electrical: 'electrical',
+  diagnostics: 'diagnostics',
+  inspection: 'inspection',
+  body: 'body_repair',
+} as const;
+export type FinderService = keyof typeof finderServices;
+export type ConfirmedService = Exclude<FinderService,'general'>;
+
 export type AutoPointCategory = keyof typeof autoPointCategories;
 export type MapArea = { latitude: number; longitude: number; zoom: number };
 export type AutoPoint = {
@@ -45,13 +58,16 @@ export type AutoPoint = {
   phone?: string;
   fuels?: string[];
   website?: string;
+  services?: ConfirmedService[];
 };
 
 export const defaultAutoPointsArea: MapArea = { latitude: 45.75, longitude: 21.23, zoom: 13 };
 
-export function autoPointQuery(latitude: number, longitude: number, category: AutoPointCategory) {
+export function autoPointQuery(latitude: number, longitude: number, category: AutoPointCategory, radius?: FinderRadius, speciality: FinderService = 'general') {
   const { tag, value } = autoPointCategories[category];
-  return `[out:json][timeout:8];nwr(around:4000,${latitude.toFixed(2)},${longitude.toFixed(2)})["${tag}"="${value}"];out center 120;`;
+  const serviceTag = finderServices[speciality];
+  const serviceFilter = category==='service' && serviceTag ? '["service:vehicle:'+serviceTag+'"="yes"]' : '';
+  return `[out:json][timeout:8];nwr(around:${radius ? radius*1000 : 4000},${latitude.toFixed(radius ? 3 : 2)},${longitude.toFixed(radius ? 3 : 2)})["${tag}"="${value}"]${serviceFilter};out center 120;`;
 }
 
 export function parseAutoPoints(data: unknown, category: AutoPointCategory): AutoPoint[] {
@@ -75,6 +91,8 @@ export function parseAutoPoints(data: unknown, category: AutoPointCategory): Aut
     const street = [clean(tags?.['addr:street']), clean(tags?.['addr:housenumber'])].filter(Boolean).join(' ');
     const phone = clean(tags?.['contact:phone'] ?? tags?.phone);
     const fuels = ['diesel','lpg','cng','octane_95','octane_98','e10','e5'].filter(fuel => tags?.['fuel:' + fuel] === 'yes');
+    const services = (Object.keys(finderServices) as FinderService[]).filter((key): key is ConfirmedService =>
+      key!=='general' && tags?.['service:vehicle:'+finderServices[key]] === 'yes');
     const webpage = clean(tags?.['contact:website'] ?? tags?.website);
     const website = webpage && URL.canParse(webpage) && new URL(webpage).protocol === 'https:' ? webpage : undefined;
     return [
@@ -86,6 +104,7 @@ export function parseAutoPoints(data: unknown, category: AutoPointCategory): Aut
         address: clean(tags?.['addr:full']) ?? ([street, clean(tags?.['addr:city'])].filter(Boolean).join(', ') || undefined),
         hours: clean(tags?.opening_hours),
         ...(fuels.length && {fuels}),
+        ...(services.length && {services}),
         ...(website && {website}),
         phone: phone && /^\+?[\d ().-]{5,25}$/.test(phone) ? phone : undefined,
         name: typeof name === 'string' ? name.trim().slice(0, 160) || null : null,

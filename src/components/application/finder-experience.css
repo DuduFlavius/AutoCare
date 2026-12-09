@@ -1,0 +1,82 @@
+.ac-finder { display:grid;gap:14px;min-width:0 }
+.ac-finder-location { display:grid;gap:7px;min-width:0 }
+.ac-finder-location>label,.ac-finder-filters label,.ac-finder-radius legend {font-size:.77rem;font-weight:650;color:var(--color-muted)}
+.ac-finder-search {display:flex;align-items:center;gap:9px;min-width:0;padding:0 10px;border:1px solid var(--color-border);border-radius:11px;background:var(--color-surface-muted);color:var(--color-primary)}
+html body #workspace-main .ac-finder-search input {width:100%;min-width:0;background:transparent;border:0;box-shadow:none;padding-inline:0}
+.ac-finder-inline {display:flex;flex-wrap:wrap;align-items:end;gap:7px}
+.ac-finder-inline label {min-width:0;flex:0 1 205px}
+.ac-finder-inline button,.ac-finder-inline a,.ac-finder-switch button,.ac-finder-filters button {display:inline-flex;align-items:center;justify-content:center;gap:6px;max-width:100%}
+.ac-finder-inline svg,.ac-finder-search svg {flex:none}
+.ac-finder-inline a {min-height:44px;padding-inline:8px}
+.ac-finder-location small,.ac-finder-place small,.ac-finder>small {color:var(--color-muted)}
+.ac-finder-suggestions,.ac-finder-results-list {list-style:none;padding:0;margin:0;display:grid;gap:5px;min-width:0}
+.ac-finder-suggestions {max-height:250px;overflow:auto}
+html body #workspace-main :is(.ac-finder-suggestions,.ac-finder-results-list)>li>button {
+  display:flex;width:100%;justify-content:start;gap:8px;text-align:start;white-space:normal;
+}
+.ac-finder-suggestions button>span {display:grid;gap:2px;min-width:0}
+.ac-finder-filters {display:grid;gap:8px}
+.ac-finder-radius {display:flex;flex-wrap:wrap;gap:5px;border:0;margin:0;padding:0}
+.ac-finder-radius legend {margin-bottom:5px}
+.ac-finder-switch {display:none;gap:6px}
+html body #workspace-main :is(.ac-finder-switch,.ac-finder-radius,.ac-finder-results-list) button[aria-pressed=true] {
+  border-color:var(--color-primary);background:var(--color-primary);color:var(--color-on-primary,#fff);
+}
+.ac-finder-results-grid {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;align-items:start}
+.ac-finder-map {min-width:0;border:1px solid var(--color-border);border-radius:14px;overflow:hidden;background:var(--color-surface-muted)}
+html body #workspace-main .ac-finder-map :is(.ac-road-map,.ac-road-map-canvas,.ac-raster-map) {min-height:0;height:clamp(235px,38vh,395px)}
+.ac-finder-map .ac-road-map-status {display:none}
+.ac-finder-results-grid .ac-finder-results-list {max-height:clamp(235px,38vh,395px);overflow:auto}
+html body #workspace-main .ac-finder-results-list>li>button {display:grid;gap:2px;overflow-wrap:anywhere}
+.ac-finder-results-list small {opacity:.85}
+.ac-finder-place {display:grid;gap:8px;border:1px solid var(--color-border);border-radius:14px;padding:12px;background:var(--surface-card);overflow-wrap:anywhere}
+.ac-finder-place header {display:flex;gap:8px;align-items:start}
+.ac-finder-place h4 {margin:0}
+.ac-travel-places,.ac-travel-summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ac-travel-summary {grid-template-columns:repeat(3,minmax(0,1fr))}
+.ac-travel-summary>div {display:grid;gap:3px;padding:9px;border-radius:10px;background:var(--color-surface-muted)}
+.ac-travel-summary strong {font-variant-numeric:tabular-nums}
+.ac-finder details>summary {cursor:pointer;padding:7px 0}
+.ac-finder details>summary svg {vertical-align:middle}
+@media(max-width:700px) {
+  .ac-travel-places,.ac-finder-results-grid {grid-template-columns:minmax(0,1fr)}
+  .ac-finder-switch {display:flex}
+  .ac-finder-results-grid[data-view=list]>.ac-finder-map,.ac-finder-results-grid[data-view=map]>.ac-finder-results-list {display:none}
+  .ac-finder-results-grid .ac-finder-results-list {max-height:290px}
+  .ac-travel-summary {gap:5px}
+  .ac-travel-summary>div {padding:7px}
+}
+.ac-diagnostic-hero,.ac-valuation-hero {
+  display:grid;gap:7px;min-width:0;padding:16px;border-radius:15px;
+  color:#f5fbfd;background:linear-gradient(125deg,#113341,#205466);
+}
+html body #workspace-main :is(.ac-diagnostic-hero,.ac-valuation-hero) :is(strong,p,small) {color:inherit}
+.ac-diagnostic-hero>strong,.ac-valuation-hero>strong {font-size:clamp(1.25rem,3vw,2rem);font-weight:750}
+.ac-valuation-hero>strong {font-size:clamp(1.6rem,6vw,2.85rem)}
+.ac-diagnostic-hero p {display:flex;align-items:center;gap:7px;margin:0}
+.ac-diagnostic-metrics,.ac-valuation-metrics,.ac-diagnostic-codes {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:7px;
+  list-style:none;padding:0;margin:0;
+}
+:is(.ac-diagnostic-metrics,.ac-valuation-metrics)>div,.ac-diagnostic-codes>li {
+  display:grid;gap:5px;border:1px solid var(--color-border);border-radius:11px;padding:10px;background:var(--surface-card);
+}
+.ac-diagnostic-metrics svg {color:var(--color-primary)}
+.ac-diagnostic-metrics small,.ac-valuation-metrics small,.ac-diagnostic-codes small {color:var(--color-muted)}
+.ac-diagnostic-metrics strong {font-variant-numeric:tabular-nums}
+.ac-valuation-range {display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid #ffffff50}
+.ac-valuation-range>div {display:grid;gap:3px}
+.ac-valuation-bars {display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.ac-valuation-bars li {display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:6px;align-items:center}
+.ac-valuation-bars progress {appearance:none;width:100%;height:9px;border:0;border-radius:6px;background:var(--color-surface-muted)}
+.ac-valuation-bars progress::-webkit-progress-bar {border-radius:6px;background:var(--color-surface-muted)}
+.ac-valuation-bars progress::-webkit-progress-value {border-radius:6px;background:#31677b}
+.ac-valuation-bars progress::-moz-progress-bar {border-radius:6px;background:#31677b}
+.ac-module-sections {display:grid;gap:6px}
+.ac-module-sections>details {border:1px solid var(--color-border);border-radius:10px;padding:7px 10px;background:var(--surface-card)}
+.ac-module-sections summary {cursor:pointer;padding:7px 0;font-weight:650}
+.ac-standalone-premium .ac-driver-tool>h3:is(#signature27-travel,#signature27-mechanic,#signature28-market,#signature28-service,#signature28-fuel,#signature28-recall,#signature28-battery-readings,#signature28-obd) {
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}
+.ac-finder :is(button,input,textarea):focus-visible {outline:2px solid var(--color-primary);outline-offset:2px}
+.ac-finder :is(p,small,strong) {overflow-wrap:anywhere}

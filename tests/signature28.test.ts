@@ -10,7 +10,7 @@ import {auth} from '../src/lib/auth';
 import {askAutoAssistant} from '../src/lib/auto-assistant';
 import {batteryAnomaly,estimateMarket,fuelSaving,signatureEntry,type SignatureEntry} from '../src/lib/signature28';
 import {smoothUnmatchedPosition} from '../src/lib/gps-animation';
-import {parseAutoPoints} from '../src/lib/auto-points';
+import {autoPointQuery,parseAutoPoints} from '../src/lib/auto-points';
 import {localDate} from '../src/lib/config';
 
 delete process.env.DATABASE_URL;
@@ -256,4 +256,27 @@ test('Signature 31 allows the enabled ledger type only and preserves existing ro
   } finally {
     keys.forEach((key,index)=>{const value=previous[index];if(value===undefined)delete process.env[key];else process.env[key]=value;});
   }
+});
+
+
+test('Finder sends the selected radius and returns only explicit specialisation tags',()=>{
+  assert.match(autoPointQuery(45.75,21.22,'service',25,'electrical'),/around:25000/);
+  assert.match(autoPointQuery(45.75,21.22,'service',25,'electrical'),/service:vehicle:electrical/);
+  const [tagged,unverified]=parseAutoPoints({elements:[
+    {type:'node',id:9001,lat:45.75,lon:21.22,tags:{name:'QA workshop','service:vehicle:electrical':'yes','service:vehicle:mechanics':'no'}},
+    {type:'node',id:9002,lat:45.75,lon:21.22,tags:{name:'QA workshop 2'}},
+  ]},'service');
+  assert.deepEqual(tagged.services,['electrical']);
+  assert.equal(unverified.services,undefined);
+});
+
+test('diagnostic PDF is private and can be exported by the vehicle owner',async()=>{
+  const vehicle=accounts[0].vehicle;
+  const query=path+'report/obd?vehicle='+vehicle+'&language=en';
+  const report=await request(0,query);
+  assert.equal(report.status,200);
+  assert.match(report.headers.get('content-type')??'',/application\/pdf/);
+  assert.match(Buffer.from(await report.arrayBuffer()).subarray(0,5).toString(),/^%PDF/);
+  assert.equal((await request(1,query)).status,403);
+  assert.equal((await request(2,query)).status,404);
 });
