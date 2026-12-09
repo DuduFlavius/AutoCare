@@ -90,7 +90,7 @@ export default function RasterRoadMap({
     setFollowing(false);
     const points = alternateRoutes?.length ? [...plannedRoute, ...alternateRoutes.flatMap(route => route.coordinates)] : plannedRoute;
     const [[west, south], [east, north]] = plannedRouteBounds(points);
-    view.fitBounds([[south, west], [north, east]], { padding: [48, 48], maxZoom: 16 });
+    view.fitBounds([[south, west], [north, east]], { padding: [48, 48], maxZoom: 16, animate: false });
   }
   useEffect(() => {
     let disposed = false,
@@ -105,6 +105,8 @@ export default function RasterRoadMap({
             attributionControl: true,
             preferCanvas: false,
             trackResize: false,
+            // Avoid a pending Leaflet zoom transition after the map workspace unmounts.
+            zoomAnimation: false,
           }).setView(initialArea ? [initialArea.latitude, initialArea.longitude] : last ? [last.latitude, last.longitude] : [45.9432, 24.9668], initialArea?.zoom ?? (last ? 16 : 6));
         map.current = view;
         L.control.zoom({ position: 'topright' }).addTo(view);
@@ -160,7 +162,11 @@ export default function RasterRoadMap({
           follow.current = false;
           setFollowing(false);
         });
-        resize = new ResizeObserver(() => view.invalidateSize({pan:false,debounceMoveend:true}));
+        resize = new ResizeObserver(([entry]) => {
+          if (!disposed && map.current === view && entry && entry.contentRect.width > 0 && entry.contentRect.height > 0) {
+            view.invalidateSize({pan:false,debounceMoveend:true});
+          }
+        });
         resize.observe(host.current);
       })
       .catch(() => {
@@ -342,7 +348,7 @@ export default function RasterRoadMap({
           setFollowing(true);
           onLocate?.();
           const p = position;
-          if (p) map.current?.setView([p.latitude, p.longitude], 16, { animate: true });
+          if (p) map.current?.setView([p.latitude, p.longitude], 16, { animate: false });
         }}
       >
         <Crosshair size={17}/><span>{locating && !position
