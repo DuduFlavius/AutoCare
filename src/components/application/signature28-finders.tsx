@@ -17,7 +17,6 @@ import RoadMapView from '../road-map';
 import './signature33.css';
 import {FilterSelect} from '../filter-select';
 import {SignatureDialog} from '../signature-form';
-import {SignatureMapWorkspace} from './signature34-studio';
 
 type FuelKind = typeof fuelTypes[number];
 type Speciality = FinderService|'tyres';
@@ -252,21 +251,25 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
 
   return <ToolPanel id={'signature28-'+mode} title={service?'AutoCare Service Finder':'AutoCare Fuel Finder'}
     icon={service?<Wrench size={20}/>:<Fuel size={20}/>}>
-    <div className={service?'rg-s35-atlas':'ac-finder ac-discovery'} data-finder={mode}>
-      {service?<div className="rg-s35-atlas-layout">
+    <div className="rg-s35-atlas" data-finder={mode}>
+      <div className="rg-s35-atlas-layout">
         <header className="rg-s35-atlas-controls">
           {tools}
-          <div className="rg-s35-filter-rail" role="group" aria-label={t('Specializări','Specialties')}>
+          {service?<div className="rg-s35-filter-rail" role="group" aria-label={t('Specializări','Specialties')}>
             {(['general','mechanic','electrical','tyres'] as const).map(key=><button
               key={key} type="button" disabled={locked} aria-pressed={category===key} onClick={()=>{setCategory(key);resetResults();}}>
               {serviceLabels[key]}</button>)}
-          </div>
+          </div>:<div className="rg-s35-filter-rail" role="group" aria-label={t('Carburant','Fuel')}>
+            {(['diesel','petrol-standard','lpg','e10'] as const).map(key=><button
+              key={key} type="button" disabled={locked} aria-pressed={fuel===key} onClick={()=>{setFuel(key);resetResults();}}>
+              {fuelLabels[key]}</button>)}
+          </div>}
         </header>
-        <div className="rg-s35-atlas-map" role="region" aria-label={t('Hartă service-uri','Workshop map')}>{map}</div>
+        <div className="rg-s35-atlas-map" role="region" aria-label={service?t('Hartă service-uri','Workshop map'):t('Hartă stații','Station map')}>{map}</div>
         <aside className="rg-s35-atlas-results">{results}
-          {status==='idle'&&<div className="rg-s35-atlas-empty"><MapPin size={24}/><p>{t('Alege o zonă pentru a găsi service-uri în apropiere.','Choose an area to find nearby workshops.')}</p></div>}
+          {status==='idle'&&<div className="rg-s35-atlas-empty"><MapPin size={24}/><p>{(service?t('Alege o zonă pentru a găsi service-uri în apropiere.','Choose an area to find nearby workshops.'):t('Alege o zonă pentru a găsi stații în apropiere.','Choose an area to find nearby stations.'))}</p></div>}
         </aside>
-      </div>:<SignatureMapWorkspace label={t('Hartă stații','Station map')} tools={tools} map={map} sheet={results}/> }
+      </div>
 
       {filterOpen&&<SignatureDialog title={t('Filtre și sortare','Filters and sorting')} icon={SlidersHorizontal}
         compact busy={false} onClose={()=>setFilterOpen(false)}><div className="sf-body">

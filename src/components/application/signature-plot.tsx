@@ -108,7 +108,7 @@ export function SignaturePlot({ points, title, format, empty, selectLabel, mode 
   const barWidth = Math.min(56,(right-left)/points.length*.62);
   return <figure className="rg-signature-plot" data-compact={compact || undefined} data-mode={mode} data-accent={accent} aria-label={title}>
     <figcaption className="rg-signature-chart-readout">
-      <div className="rg-chart-reading">
+      <div className="rg-chart-reading" aria-live={inspecting?undefined:"polite"}>
         <span>{item.label}</span>
         <strong>{pickedValue}</strong>
         {item.detail && <small>{item.detail}</small>}
@@ -132,7 +132,7 @@ export function SignaturePlot({ points, title, format, empty, selectLabel, mode 
           </defs>
           {ticks.map(tick=><line key={tick} x1="0" x2={width} y1={bottom-(bottom-top)*tick} y2={bottom-(bottom-top)*tick} className="rg-signature-chart-gridline" vectorEffect="non-scaling-stroke"/>)}
           <line x1={x(index)} x2={x(index)} y1={top} y2={bottom} className="rg-signature-chart-guide" vectorEffect="non-scaling-stroke"/>
-          {mode==='bar' ? points.map((point,i)=><g key={point.key} opacity={i===index?1:.67}>
+          {mode==='bar' ? points.map((point,i)=><g key={point.key} className="rg-chart-series-item" data-active={i===index} opacity={i===index?1:.67}>
             {([point.value,point.reference] as const).map((value,series)=>value!=null&&Number.isFinite(value)&&<rect key={series}
               x={x(i)-barWidth/2+(referenceLabel&&series?barWidth*.55:0)} y={Math.min(y(value),y(0))}
               width={referenceLabel?barWidth*.45:barWidth} height={Math.abs(y(value)-y(0))} rx="2"

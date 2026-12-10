@@ -1,11 +1,12 @@
 'use client';
 
 import {useState,type ReactNode} from 'react';
-import {ArrowLeft, ChevronRight, LayoutGrid} from 'lucide-react';
+import {ArrowLeft, LayoutGrid} from 'lucide-react';
 import {SignatureDialog} from '../signature-form';
-import {premiumModuleEntries} from './premium-intelligence-hub';
+import {PremiumModuleDirectory,premiumModuleEntries} from './premium-intelligence-hub';
 import './signature34.css';
 import './signature35.css';
+import './signature36.css';
 
 const signature35Modules: Record<string, string> = {
   "AutoCare Service Finder":"finder", "Mechanic AI":"mechanic", "AutoCare Money":"money",
@@ -20,10 +21,10 @@ export function SignatureStudio({tab,language,preview,premium,navigate,children}
   const entries=premium?premiumModuleEntries(language,preview).filter(entry=>entry.enabled):[];
   const item=entries.find(entry=>entry.name===tab);
   const Icon=item?.icon??LayoutGrid;
-  const edition=signature35Modules[tab];
+  const edition=signature35Modules[tab]??"workspace";
   return <section data-signature35={edition} className="ac-standalone-premium ac-v34-studio" aria-labelledby="workspace-page-title" data-workspace-ui>
-    <header className={edition?"rg-s35-masthead":"rg-v34-identity ac-v34-identity"}>
-      <div className={edition?"rg-s35-mark":"ac-v34-brand-token"} aria-hidden="true"><Icon size={22}/></div>
+    <header className="rg-s35-masthead">
+      <div className="rg-s35-mark" aria-hidden="true"><Icon size={22}/></div>
       <h1 id="workspace-page-title" tabIndex={-1}>{tab}</h1>
       <div className="ac-v34-studio-actions">
         <button type="button" className="ac-v34-back" onClick={()=>navigate('Premium')}>
@@ -36,10 +37,10 @@ export function SignatureStudio({tab,language,preview,premium,navigate,children}
     </header>
     {children}
     {directory&&<SignatureDialog title={en?'Premium modules':'Module Premium'} icon={LayoutGrid} compact busy={false} onClose={()=>setDirectory(false)}>
-      <div className="sf-body ac-v34-directory-list" role="navigation" aria-label={en?'Premium modules':'Module Premium'}>
-        {entries.map(({name,icon:EntryIcon})=><button type="button" key={name} aria-current={name===tab?'page':undefined} onClick={()=>{
+      <div className="sf-body">
+        <PremiumModuleDirectory language={language} preview={preview} current={tab} compact navigate={name=>{
           setDirectory(false);if(name!==tab)navigate(name);
-        }}><EntryIcon size={19}/><span>{name}</span><ChevronRight size={17}/></button>)}
+        }}/>
       </div>
     </SignatureDialog>}
   </section>;

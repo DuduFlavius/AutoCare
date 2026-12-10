@@ -152,7 +152,7 @@ export default function RasterRoadMap({
           }).addTo(view);
         }
         view.on('moveend', () => {
-          if(tracking.current&&follow.current)return;
+          if(disposed||map.current!==view||(tracking.current&&follow.current))return;
           const center = view.getCenter().wrap();
           publishedArea.current?.({ latitude: center.lat, longitude: center.lng, zoom: view.getZoom() });
         });
@@ -164,7 +164,8 @@ export default function RasterRoadMap({
         });
         resize = new ResizeObserver(([entry]) => {
           if (!disposed && map.current === view && entry && entry.contentRect.width > 0 && entry.contentRect.height > 0) {
-            view.invalidateSize({pan:false,debounceMoveend:true});
+            // A debounced Leaflet moveend can run after removal of the map pane.
+            view.invalidateSize({pan:false});
           }
         });
         resize.observe(host.current);

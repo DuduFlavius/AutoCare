@@ -1,0 +1,88 @@
+/* Shared navigation, editing and map surfaces for the Signature workspace. */
+.rg-s35-hub {
+  --s35-ink:var(--color-text);--s35-muted:var(--color-muted);--s35-paper:var(--surface-card,var(--color-surface));
+  --s35-wash:var(--color-surface);--s35-line:var(--color-border);--s35-navy:#091d2d;
+  --s35-petrol:#124b61;--s35-cyan:#8eddec;--s35-radius:20px;--s35-shadow:0 12px 40px #13324a10;
+  display:grid;gap:14px;max-width:1580px;padding-block:12px;
+}
+.rg-s35-hub>h2 {margin:0;color:var(--s35-ink);font-size:clamp(1.35rem,3vw,2.2rem);letter-spacing:-.032em}
+.rg-s35-directory {min-width:0;display:grid;gap:15px;color:var(--s35-ink)}
+.rg-s35-directory-search {display:flex;gap:9px;align-items:center;width:min(100%,520px);border:1px solid var(--s35-line);
+  background:var(--s35-paper);color:var(--s35-muted);border-radius:13px;padding-inline:12px;min-height:44px}
+.rg-s35-directory-search svg {flex:none}
+.rg-s35-directory-search input {width:100%;min-width:0;background:transparent;color:var(--s35-ink);border:0;min-height:44px;outline:0;font:inherit}
+.rg-s35-directory-search:focus-within {outline:2px solid #2f839e;outline-offset:2px}
+.rg-s35-directory-filters {display:flex;flex-wrap:wrap;gap:6px}
+.rg-s35-directory-filters button {min-height:44px;border:1px solid var(--s35-line);background:var(--s35-paper);color:var(--s35-ink);border-radius:24px;padding:4px 12px}
+.rg-s35-directory-filters button[aria-pressed=true] {background:var(--s35-navy);color:#eaf7fa;border-color:transparent}
+.rg-s35-directory-group h3 {margin:0 0 7px;color:var(--s35-ink);font-size:.96rem;letter-spacing:-.01em}
+.rg-s35-directory-group ul {list-style:none;padding:0;margin:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr))}
+.rg-s35-directory-group li {min-width:0}
+.rg-s35-directory-item {display:grid;grid-template-columns:39px minmax(0,1fr) 17px;gap:10px;align-items:center;min-height:69px;height:100%;
+  border:1px solid var(--s35-line);border-radius:14px;background:var(--s35-paper);color:var(--s35-ink);padding:9px;text-decoration:none}
+.rg-s35-directory-item>span:nth-child(2) {display:grid;gap:3px;min-width:0}
+.rg-s35-directory-item strong {font-size:.89rem;line-height:1.2}
+.rg-s35-directory-item small {font-size:.76rem;line-height:1.25;color:var(--s35-muted);overflow-wrap:anywhere}
+.rg-s35-directory-icon {display:grid;place-items:center;width:39px;height:39px;border-radius:11px;background:linear-gradient(145deg,#1d657a,#0a273d);color:#c2f0f9}
+.rg-s35-directory-item:hover,.rg-s35-directory-item[aria-current=page] {border-color:#5a9aaf;background:var(--s35-wash)}
+.rg-s35-directory[data-compact=true] .rg-s35-directory-group ul {grid-template-columns:minmax(0,1fr);gap:4px}
+.rg-s35-directory[data-compact=true] .rg-s35-directory-item {min-height:45px;padding:4px 8px;grid-template-columns:33px minmax(0,1fr) 17px}
+.rg-s35-directory[data-compact=true] .rg-s35-directory-icon {width:33px;height:33px}
+.ac-v34-studio[data-signature35] :is(.signature-view-nav,.ac-signature-drive-nav) {gap:4px;padding:4px;border:1px solid var(--s35-line);border-radius:13px;background:var(--s35-wash)}
+.ac-v34-studio[data-signature35] .signature-view-nav button {min-height:44px}
+.ac-v34-studio[data-signature35] :is(.ac-signature-panel,.ac-v34-review-comments,.ac-v34-alert-settings,.ac-v34-recall-sources,.ac-v34-battery-trend) {
+  border-radius:var(--s35-radius);border-color:var(--s35-line);background:var(--s35-paper);box-shadow:var(--s35-shadow);
+}
+.ac-v34-studio[data-signature35] :is(.ac-module-vehicle,.ac-v34-routing-settings,.ac-signature-panel,.ac-v34-incident-editor) :is(input:not([type=hidden]),textarea,.ac-filter-select-trigger) {
+  border-radius:11px;border-color:var(--s35-line);
+}
+.ac-v34-studio[data-signature35] .ac-module-sections details {padding-inline:13px;border-color:var(--s35-line);border-radius:13px}
+.ac-v34-studio[data-signature35] .ac-module-sections summary {min-height:44px}
+.ac-v34-studio[data-signature35] .sf-window {border-radius:22px;border-color:var(--s35-line);box-shadow:0 24px 72px #0a23394a}
+.ac-v34-studio[data-signature35] .sf-header-icon {color:#b6ebf7;background:linear-gradient(145deg,#1d657a,#0a273d);border-radius:13px}
+.ac-v34-studio[data-signature35] .sf-close {border-radius:11px}
+.ac-v34-studio[data-signature35] .sf-primary {background:linear-gradient(135deg,#145d73,#0c344b);color:white}
+.ac-v34-studio[data-signature35] :is(button,input,a,summary):focus-visible,.rg-s35-directory :is(a,button):focus-visible {outline:2px solid #377f98;outline-offset:3px}
+.ac-v34-studio[data-signature35] .rg-signature-chart-readout {padding-block:7px;min-height:43px}
+.ac-v34-studio[data-signature35] .rg-signature-chart-readout strong {font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ac-v34-studio[data-signature35] .rg-chart-controls {grid-template-columns:44px minmax(0,1fr) 44px auto}
+.ac-v34-studio[data-signature35] .rg-chart-controls button {min-height:42px}
+.ac-v34-studio[data-signature35] .rg-signature-chart-guide {stroke:#73bace;opacity:.72}
+.ac-v34-studio[data-signature35] .rg-signature-chart-slider {accent-color:#23748e}
+.ac-v34-studio[data-signature35] .rg-chart-tooltip {border-radius:10px;box-shadow:0 8px 18px #10344735}
+.ac-v34-studio[data-signature35] .rg-signature-chart-drawing .rg-chart-series-item[data-active=true] {opacity:1}
+.ac-v34-studio[data-signature35] .ac-v34-map-sheet {background:var(--s35-paper);border-color:var(--s35-line);box-shadow:var(--s35-shadow)}
+.ac-v34-studio[data-signature35] .ac-v34-map-stage {border-color:var(--s35-line)}
+.ac-v34-studio[data-signature35] .ac-v34-map-tools .ac-journey-controls {background:linear-gradient(140deg,#091d2d,#124b61);border-color:#376779}
+.ac-v34-studio[data-signature35] :is(.ac-v34-atlas-map,.rg-s35-atlas-map,.ac-v34-map-stage) :is(.leaflet-control-zoom,.maplibregl-ctrl-group),
+[data-signature-drive=true] :is(.leaflet-control-zoom,.maplibregl-ctrl-group) {
+  border-radius:12px;overflow:hidden;border:1px solid #b5cbd6;box-shadow:0 4px 15px #0d233335
+}
+.ac-v34-studio[data-signature35] :is(.rg-s35-atlas-map,.ac-v34-map-stage) .leaflet-control-zoom a,
+[data-signature-drive=true] .leaflet-control-zoom a {width:41px;height:41px;line-height:41px}
+.ac-v34-studio[data-signature35] .rg-s35-atlas-results .ac-finder-results-list>li>button {
+  background:var(--s35-paper);border:1px solid var(--s35-line);border-radius:12px;min-height:54px
+}
+.ac-v34-studio[data-signature35] .rg-s35-atlas-results .ac-finder-results-list>li>button[aria-pressed=true] {border-color:#488da5;background:var(--s35-wash)}
+.ac-v34-studio[data-signature35] .rg-s35-atlas-results .ac-discovery-result-icon {background:#16485d;color:#dcf4fb}
+.rg-s36-drive-nav {border:1px solid var(--color-border);background:var(--surface-card,var(--color-surface));padding:4px}
+[data-signature-drive=true] .rg-s36-drive-nav button {min-height:44px}
+[data-signature-drive=true] .sd-live-cockpit[data-native-fullscreen=false] {border-color:#94b3c2;box-shadow:0 10px 32px #102e421c;border-radius:20px}
+[data-signature-drive=true] .sd-live-cockpit .rg-guidance-turn {background:#102f47;color:#eff8ff;border-color:#487b91}
+[data-signature-drive=true] .sd-live-cockpit .rg-guidance-turn :is(strong,small,.sd-maneuver-street,.sd-maneuver-instruction,svg) {color:inherit}
+[data-signature-drive=true] .sd-live-cockpit .rg-navigation-sidebar {border-color:var(--color-border)}
+[data-signature-drive=true] .sd-live-cockpit .rg-navigation-sidebar p {color:var(--color-muted)}
+@media(max-width:650px){
+  .rg-s35-directory-group ul {grid-template-columns:minmax(0,1fr)}
+  .ac-v34-studio[data-signature35] .sf-window {border-start-start-radius:19px;border-start-end-radius:19px}
+  .ac-v34-studio[data-signature35] .ac-v34-map-workspace[data-map-tone=journey] .ac-v34-map-stage {min-height:clamp(360px,54svh,490px)}
+  .ac-v34-studio[data-signature35] .rg-chart-controls {grid-template-columns:38px minmax(0,1fr) 38px auto}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .rg-s35-directory-item,.rg-s35-directory-filters button,.ac-v34-studio[data-signature35] .rg-chart-series-item,
+  .ac-v34-studio[data-signature35] .rg-chart-line,.ac-v34-studio[data-signature35] .rg-s35-atlas-results .ac-finder-results-list>li>button {
+    transition:background-color .17s ease,border-color .17s ease,opacity .17s ease
+  }
+  .ac-v34-studio[data-signature35] .sf-window {animation:rg-s36-dialog-enter .17s ease-out}
+}
+@keyframes rg-s36-dialog-enter {from{opacity:0;translate:0 5px}to{opacity:1;translate:0 0}}

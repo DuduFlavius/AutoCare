@@ -322,7 +322,7 @@ function MileagePlanner({ data, preview, onUpdated, onError, mileageOnly = false
       {!cars.length && <div className="card"><p>Adaugă prima mașină în Garaj pentru a urmări întreținerea.</p></div>}
       {!mileageOnly && (
         <>
-          <nav className="ac-signature-drive-nav" aria-label="SmartDrive">
+          <nav className="ac-signature-drive-nav rg-s35-segmented rg-s36-drive-nav" aria-label="SmartDrive">
             <button type="button" aria-pressed={driveView === 'live'} onClick={() => setDriveView('live')}>
               <Route size={17}/> {locale.startsWith('en') ? 'Drive map' : 'Hartă'}
             </button>

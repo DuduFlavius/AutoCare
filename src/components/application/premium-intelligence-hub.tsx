@@ -1,6 +1,6 @@
 'use client';
 
-import { BellRing, CalendarClock, ChevronRight, FileScan, FolderLock, WalletCards, Users, Route, MapPin, CircleDot, Building2, Camera, Cloud } from 'lucide-react';
+import { Activity, BatteryCharging, BellRing, CalendarClock, ChevronRight, FileScan, FolderLock, Fuel, Search, ShieldAlert, TrendingUp, WalletCards, Users, Route, MapPin, CircleDot, Building2, Camera, Cloud, Wrench } from 'lucide-react';
 
 import { useState } from 'react';
 import { workspaceHref } from '@/lib/workspace';
@@ -24,49 +24,65 @@ export function premiumModuleEntries(language:'ro'|'en', preview=false) {
     { enabled: !preview && signature30Enabled('business'), icon: Building2, name: 'AutoCare Business', copy: en ? 'Manage fleet drivers and export reports.' : 'Gestionează șoferii flotei și exportă rapoarte.' },
     { enabled: !preview && signature30Enabled('accident'), icon: Camera, name: 'Accident Assist', copy: en ? 'Prepare an incident file with notes and photos.' : 'Pregătește dosarul incidentului cu note și fotografii.' },
     { enabled: !preview && signature30Enabled('cloud'), icon: Cloud, name: 'AutoCare Cloud', copy: en ? 'Back up and restore your encrypted incident file.' : 'Salvează și restaurează copia criptată a dosarului.' },
-    { enabled: !preview && signature31Enabled('mechanic'), icon: FileScan, name: 'Mechanic AI', copy: en ? 'Review symptoms and recorded maintenance.' : 'Consultă simptomele și lucrările înregistrate.' },
-    { enabled: !preview && signature31Enabled('market'), icon: WalletCards, name: 'AutoCare Market Value', copy: en ? 'Compare relevant asking prices.' : 'Compară prețuri de listare relevante.' },
-    { enabled: !preview && signature31Enabled('fuel'), icon: MapPin, name: 'AutoCare Fuel Finder', copy: en ? 'Find stations and verify available prices.' : 'Găsește stații și verifică prețurile disponibile.' },
-    { enabled: !preview && signature31Enabled('recall'), icon: BellRing, name: 'AutoCare Recall Monitor', copy: en ? 'Review and track recall notices.' : 'Consultă și urmărește campaniile de rechemare.' },
+    { enabled: !preview && signature31Enabled('mechanic'), icon: Wrench, name: 'Mechanic AI', copy: en ? 'Review symptoms and recorded maintenance.' : 'Consultă simptomele și lucrările înregistrate.' },
+    { enabled: !preview && signature31Enabled('market'), icon: TrendingUp, name: 'AutoCare Market Value', copy: en ? 'Compare relevant asking prices.' : 'Compară prețuri de listare relevante.' },
+    { enabled: !preview && signature31Enabled('fuel'), icon: Fuel, name: 'AutoCare Fuel Finder', copy: en ? 'Find stations and verify available prices.' : 'Găsește stații și verifică prețurile disponibile.' },
+    { enabled: !preview && signature31Enabled('recall'), icon: ShieldAlert, name: 'AutoCare Recall Monitor', copy: en ? 'Review and track recall notices.' : 'Consultă și urmărește campaniile de rechemare.' },
     { enabled: !preview && signature31Enabled('service'), icon: MapPin, name: 'AutoCare Service Finder', copy: en ? 'Find nearby workshops by specialisation.' : 'Găsește ateliere după specializare.' },
-    { enabled: !preview && signature31Enabled('battery'), icon: CircleDot, name: 'AutoCare Battery Monitor', copy: en ? 'Record and compare battery voltage.' : 'Înregistrează și compară tensiunea bateriei.' },
-    { enabled: !preview && signature31Enabled('obd'), icon: FileScan, name: 'AutoCare OBD Connect', copy: en ? 'Review read-only diagnostic data.' : 'Consultă datele de diagnostic în citire.' },
+    { enabled: !preview && signature31Enabled('battery'), icon: BatteryCharging, name: 'AutoCare Battery Monitor', copy: en ? 'Record and compare battery voltage.' : 'Înregistrează și compară tensiunea bateriei.' },
+    { enabled: !preview && signature31Enabled('obd'), icon: Activity, name: 'AutoCare OBD Connect', copy: en ? 'Review read-only diagnostic data.' : 'Consultă datele de diagnostic în citire.' },
   ];
 }
 
-export function PremiumIntelligenceHub({ language, navigate, preview }: {
-  language: 'ro' | 'en';
-  navigate: (tab: string) => void;
-  preview?: boolean;
+const moduleGroups = [
+  { id:'garage', ro:'Garaj și finanțe', en:'Garage and finances', names:['Digital Passport','AutoCare Scan','AutoCare Money','Monthly Review','AutoCare Family','AutoCare Business','AutoCare Cloud','AutoCare Market Value'] },
+  { id:'care', ro:'Întreținere și siguranță', en:'Maintenance and safety', names:['AutoCare Predict','Smart Alerts','Mechanic AI','Tire Manager','AutoCare Recall Monitor','AutoCare Battery Monitor','AutoCare OBD Connect'] },
+  { id:'road', ro:'Pe drum', en:'On the road', names:['AutoCare Travel','Smart Parking','Accident Assist','AutoCare Fuel Finder','AutoCare Service Finder'] },
+] as const;
+
+export function PremiumModuleDirectory({language, navigate, preview, current, compact = false}:{
+  language:'ro'|'en'; navigate:(tab:string)=>void; preview?:boolean; current?:string; compact?:boolean;
 }) {
   const en=language==='en';
   const [query,setQuery]=useState('');
+  const [groupId,setGroupId]=useState<string>('');
   const normalize=(text:string)=>text.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
   const available=premiumModuleEntries(language,preview).filter(section=>section.enabled);
   const items=available.filter(({name,copy})=>normalize(name+' '+copy).includes(normalize(query.trim())));
+  const groups=moduleGroups.filter(group=>!groupId||group.id===groupId);
+  const shown=groups.filter(group=>items.some(item=>group.names.some(name=>name===item.name)));
   if(!available.length)return null;
-  const groups=[
-    {label:en?'Garage and finances':'Garaj și finanțe',names:['Digital Passport','AutoCare Scan','AutoCare Money','Monthly Review','AutoCare Family','AutoCare Business','AutoCare Cloud','AutoCare Market Value']},
-    {label:en?'Maintenance and safety':'Întreținere și siguranță',names:['AutoCare Predict','Smart Alerts','Mechanic AI','Tire Manager','AutoCare Recall Monitor','AutoCare Battery Monitor','AutoCare OBD Connect']},
-    {label:en?'On the road':'Pe drum',names:['AutoCare Travel','Smart Parking','Accident Assist','AutoCare Fuel Finder','AutoCare Service Finder']},
-  ];
-  return <section className="card ac-premium-directory" data-workspace-ui aria-labelledby="premium-intelligence-title">
-    <div className="ac-directory-heading"><h2 id="premium-intelligence-title">Premium Intelligence</h2>
+
+  return <div className="rg-s35-directory" data-compact={compact || undefined}>
+    <label className="rg-s35-directory-search"><Search size={18} aria-hidden="true"/>
       <input type="search" aria-label={en?'Search Premium modules':'Caută în modulele Premium'} placeholder={en?'Find a module…':'Găsește un modul…'} value={query} onChange={event=>setQuery(event.target.value)}/>
-    </div>
-    {groups.map(group=>{
-      const entries=items.filter(({name})=>group.names.includes(name));
-      return entries.length>0&&<section key={group.label}><h3>{group.label}</h3>
-        <div className="premium-intelligence-links">
+    </label>
+    {!compact&&<div className="rg-s35-directory-filters" role="group" aria-label={en?'Module categories':'Categorii de module'}>
+      <button type="button" aria-pressed={!groupId} onClick={()=>setGroupId('')}>{en?'All':'Toate'}</button>
+      {moduleGroups.filter(group=>available.some(item=>group.names.some(name=>name===item.name))).map(group=>
+        <button key={group.id} type="button" aria-pressed={groupId===group.id} onClick={()=>setGroupId(group.id)}>{group[language]}</button>)}
+    </div>}
+    {shown.map(group=>{
+      const entries=items.filter(({name})=>group.names.some(item=>item===name));
+      return <section className="rg-s35-directory-group" key={group.id}><h3>{group[language]}</h3>
+        <ul>
           {entries.map(({icon:Icon,name,copy})=>
-            <a className="button" key={name} href={workspaceHref('/cont',name)} onClick={event=>{
+            <li key={name}><a className="rg-s35-directory-item" href={workspaceHref('/cont',name)} aria-current={current===name?'page':undefined} onClick={event=>{
               if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
               event.preventDefault();navigate(name);
-            }}><Icon size={20} aria-hidden="true"/><span><strong>{name}</strong><small>{copy}</small></span><ChevronRight size={17} aria-hidden="true"/></a>
+            }}><span className="rg-s35-directory-icon"><Icon size={20} aria-hidden="true"/></span><span><strong>{name}</strong>{!compact&&<small>{copy}</small>}</span><ChevronRight size={17} aria-hidden="true"/></a></li>
           )}
-        </div>
+        </ul>
       </section>;
     })}
-    {!items.length&&<p role="status">{en?'No modules match your search.':'Niciun modul nu corespunde căutării.'}</p>}
+    {!shown.length&&<p role="status">{en?'No modules match your search.':'Niciun modul nu corespunde căutării.'}</p>}
+  </div>;
+}
+
+export function PremiumIntelligenceHub({language,navigate,preview}:{language:'ro'|'en';navigate:(tab:string)=>void;preview?:boolean}) {
+  if(!premiumModuleEntries(language,preview).some(item=>item.enabled))return null;
+  return <section className="rg-s35-hub" data-workspace-ui aria-labelledby="premium-intelligence-title">
+    <h2 id="premium-intelligence-title">Premium Intelligence</h2>
+    <PremiumModuleDirectory language={language} navigate={navigate} preview={preview}/>
   </section>;
 }
