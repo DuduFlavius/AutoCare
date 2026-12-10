@@ -219,7 +219,9 @@ export function TravelTool({data,accountId,t,money,navigate,smartDriveAvailable=
   const [vehicle,setVehicle]=useState(()=>data.vehicles.find(car=>car.id===data.primaryVehicleId&&!car.archived)?.id??data.vehicles.find(car=>!car.archived)?.id??'');
   const [start,setStart]=useState<ChosenLocation|null>(null);
   const [end,setEnd]=useState<ChosenLocation|null>(null);
-  const [route,setRoute]=useState<DrivingRoute|null>(null);
+  const [routes,setRoutes]=useState<DrivingRoute[]>([]);
+  const [routeIndex,setRouteIndex]=useState(0);
+  const route=routes[routeIndex];
   const [waypoint,setWaypoint]=useState<ChosenLocation|null>(null);
   const [showWaypoint,setShowWaypoint]=useState(false);
   const [fuelType,setFuelType]=useState<'diesel'|'petrol-standard'|'lpg'>('diesel');
@@ -250,7 +252,7 @@ export function TravelTool({data,accountId,t,money,navigate,smartDriveAvailable=
   useEffect(()=>{
     function receive(){
       const incoming=takeRoute('travel',accountId);
-      if(incoming){routeRequest.current?.abort();stopRequest.current?.abort();setRoute(null);setStops([]);setStopState('idle');setStatus('idle');setSelectedStop(null);setEnd(incoming);}
+      if(incoming){routeRequest.current?.abort();stopRequest.current?.abort();setRoutes([]);setRouteIndex(0);setStops([]);setStopState('idle');setStatus('idle');setSelectedStop(null);setEnd(incoming);}
     }
     receive();
     window.addEventListener(routeHandoffEvent,receive);
@@ -262,7 +264,7 @@ export function TravelTool({data,accountId,t,money,navigate,smartDriveAvailable=
   function reset() {
     routeRequest.current?.abort();
     stopRequest.current?.abort();
-    setRoute(null);setStatus('idle');setStops([]);setStopState('idle');setSelectedStop(null);
+    setRoutes([]);setRouteIndex(0);setStatus('idle');setStops([]);setStopState('idle');setSelectedStop(null);
   }
 
   async function plan() {
@@ -273,27 +275,33 @@ export function TravelTool({data,accountId,t,money,navigate,smartDriveAvailable=
     setStatus('loading');
     try {
       const points=waypoint?[start,waypoint,end]:[start,end];
-      const segments=await Promise.all(points.slice(0,-1).map(async (source,index)=>{
+      const variants=await Promise.all(points.slice(0,-1).map(async (source,index)=>{
         const target=points[index+1];
-        const [segment]=await signatureRequest<DrivingRoute[]>(accountId,'smartdrive/directions',{
+        return signatureRequest<DrivingRoute[]>(accountId,'smartdrive/directions',{
           method:'POST',signal:controller.signal,body:{
             start:{latitude:source.latitude,longitude:source.longitude},end:{latitude:target.latitude,longitude:target.longitude},
             accuracy:source.accuracy!==undefined&&source.accuracy<=500?source.accuracy:0,
           },
         });
-        return segment;
       }));
+      const segments=variants.map(options=>options[0]);
       const trip=segments.every(Boolean)?segments.reduce((previous,segment)=>({
         ...previous,distance:previous.distance+segment.distance,duration:previous.duration+segment.duration,
         geometry:{coordinates:[...previous.geometry.coordinates,...segment.geometry.coordinates]},
         legs:[...previous.legs,...segment.legs],
       })):null;
       if(controller.signal.aborted)return;
-      setRoute(trip??null);
+      setRoutes(waypoint?(trip?[trip]:[]):variants[0]);
       setStatus(trip?'idle':'no-route');
     }catch(error){
       if(!controller.signal.aborted)setStatus(error instanceof Error&&error.message==='422'?'no-route':'unavailable');
     }
+  }
+
+  function selectVariant(index:number) {
+    stopRequest.current?.abort();
+    setStops([]);setStopState('idle');setSelectedStop(null);
+    setRouteIndex(index);
   }
 
   function save() {
@@ -333,7 +341,7 @@ export function TravelTool({data,accountId,t,money,navigate,smartDriveAvailable=
   };
   return <ToolPanel id="signature27-travel" icon={<Route size={20}/>} title="AutoCare Travel">
     <div className="ac-finder ac-travel ac-journey">
-      <SignatureMapWorkspace tone="journey" label={t('Hartă traseu','Route map')}
+      <SignatureMapWorkspace tone="journey" label={t('Hartă traseu','Route map')} sheetLabel={t('Detalii traseu','Route details')}
         tools={<div className="ac-v34-journey-command"><header className="ac-journey-controls"><div className="ac-travel-places">
         <LocationPicker compact accountId={accountId} t={t} label={t('Plecare','Start')} value={start}
           disabled={status==='loading'} onChange={point=>{reset();setStart(point);}}/>
@@ -359,7 +367,8 @@ export function TravelTool({data,accountId,t,money,navigate,smartDriveAvailable=
         map={<div className="ac-finder-map ac-journey-map" key={start?start.latitude+':'+start.longitude:'journey'}>
         <RoadMapView points={routeMapTrack} active={false} english={locale==='en-GB'} initialArea={start?locationMapArea(start,11):travelDefaultMap}
           plannedRoute={route?.geometry.coordinates} routeStart={start?[start.longitude,start.latitude]:undefined} destination={end}
-          autoPoints={stops} onAutoPoint={id=>setSelectedStop(stops.find(item=>item.id===id)??null)}/>
+          alternateRoutes={routes.length>1?routes.flatMap((variant,index)=>index===routeIndex?[]:[{index,coordinates:variant.geometry.coordinates}]):undefined}
+          onSelectRoute={selectVariant} autoPoints={stops} onAutoPoint={id=>setSelectedStop(stops.find(item=>item.id===id)??null)}/>
       </div>}
         sheet={<div className="ac-v34-itinerary">
           <h4>{t('Itinerar','Itinerary')}</h4>
@@ -375,6 +384,12 @@ export function TravelTool({data,accountId,t,money,navigate,smartDriveAvailable=
         </FilterSelect></label>
           </div></details>
       {route&&start&&end&&<>
+        {routes.length>1&&<div className="rg-atlas-variants" role="group" aria-label={t('Trasee disponibile','Available routes')}>
+          {routes.map((variant,index)=><button type="button" key={index} aria-pressed={index===routeIndex} onClick={()=>selectVariant(index)}>
+            <strong>{index===0?t('Recomandat','Recommended'):t('Alternativa','Alternative')+' '+index}</strong>
+            <span>{duration(variant.duration)} · {(variant.distance/1000).toLocaleString(locale,{maximumFractionDigits:1})} km</span>
+          </button>)}
+        </div>}
         <div className="ac-travel-summary">
           <div><Route size={17}/><strong>{(route.distance/1000).toLocaleString(locale,{maximumFractionDigits:1})} km</strong><small>{t('Distanță','Distance')}</small></div>
           <div><Clock3 size={17}/><strong>{duration(route.duration)}</strong><small>{t('Durată estimată','Estimated duration')}</small></div>

@@ -60,6 +60,8 @@ export type AutoPoint = {
   website?: string;
   services?: ConfirmedService[];
   mapLabel?: string;
+  mapSelected?: boolean;
+  mapOrigin?: boolean;
 };
 
 export const defaultAutoPointsArea: MapArea = { latitude: 45.75, longitude: 21.23, zoom: 13 };

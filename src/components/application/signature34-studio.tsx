@@ -1,7 +1,7 @@
 'use client';
 
-import {useState,type ReactNode} from 'react';
-import {ArrowLeft, LayoutGrid} from 'lucide-react';
+import {useId,useState,type ReactNode} from 'react';
+import {ArrowLeft, ChevronDown, LayoutGrid} from 'lucide-react';
 import {SignatureDialog} from '../signature-form';
 import {PremiumModuleDirectory,premiumModuleEntries} from './premium-intelligence-hub';
 import './signature34.css';
@@ -46,11 +46,18 @@ export function SignatureStudio({tab,language,preview,premium,navigate,children}
   </section>;
 }
 
-export function SignatureMapWorkspace({tools,map,sheet,label,tone='map'}:{
-  tools?:ReactNode;map:ReactNode;sheet:ReactNode;label:string;tone?:'map'|'parking'|'journey';
+export function SignatureMapWorkspace({tools,map,sheet,label,sheetLabel,tone='map'}:{
+  tools?:ReactNode;map:ReactNode;sheet:ReactNode;label:string;sheetLabel:string;tone?:'map'|'parking'|'journey';
 }) {
+  const id=useId();
+  const [expanded,setExpanded]=useState(true);
   return <div className="ac-v34-map-workspace" data-map-tone={tone}>
     <div className="ac-v34-map-stage" role="region" aria-label={label}>{map}{tools&&<div className="ac-v34-map-tools">{tools}</div>}</div>
-    <aside className="ac-v34-map-sheet">{sheet}</aside>
+    <aside className="ac-v34-map-sheet" data-expanded={expanded}>
+      <button className="rg-atlas-sheet-toggle" type="button" aria-controls={id} aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+        {sheetLabel}<ChevronDown size={18} aria-hidden="true"/>
+      </button>
+      <div id={id} className="rg-atlas-sheet-body">{sheet}</div>
+    </aside>
   </div>;
 }

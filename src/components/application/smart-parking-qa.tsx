@@ -127,7 +127,7 @@ export function SmartParkingQa({accountId,language}:{accountId:string; language:
     storage:t('Locul nu poate fi accesat în stocarea browserului.','The parking spot cannot be accessed in browser storage.'),
     address:t('Adresa nu este disponibilă. Marcajul salvat rămâne pe hartă.','The address is unavailable. The saved pin remains on the map.'),
   };
-  return <SignatureMapWorkspace tone="parking" label={t('Harta parcării','Parking map')}
+  return <SignatureMapWorkspace tone="parking" label={t('Harta parcării','Parking map')} sheetLabel={t('Detalii parcare','Parking details')}
     map={<div className="ac-v34-parking-map" key={spot?.savedAt??'idle'}>
         <RoadMapView points={noTrack} active={false} english={language==='en'} destination={spot}
           initialArea={spot?{latitude:spot.latitude,longitude:spot.longitude,zoom:17}:{latitude:45.8,longitude:24.9,zoom:6.5}}/>

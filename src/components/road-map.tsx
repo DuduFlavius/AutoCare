@@ -519,11 +519,17 @@ export default function RoadMapView({
         const element = document.createElement('button');
         element.type = 'button';
         element.className = 'ac-auto-point-pin';
+        if(point.mapOrigin){element.tabIndex=-1;element.disabled=true;}
+        else element.setAttribute('aria-pressed',String(!!point.mapSelected));
         const category = autoPointCategories[point.category];
         const label = point.name || (english ? category.english : category.label);
         element.setAttribute('aria-label', label);
         element.title = label;
         element.style.setProperty('--poi-color', category.color);
+        if(point.mapOrigin)element.dataset.originPin='true';
+        if(point.mapSelected)element.dataset.selectedPin='true';
+        element.dataset.pointCategory=point.category;
+        if(point.services?.[0])element.dataset.pointSpecialty=point.services[0];
         if(point.mapLabel){element.dataset.pricePin='true';element.textContent=point.mapLabel;}
         element.addEventListener('click', event => { event.stopPropagation(); autoPointAction.current?.(point.id); });
         pins.push(new Marker({ element }).setLngLat([point.longitude, point.latitude]).addTo(view));

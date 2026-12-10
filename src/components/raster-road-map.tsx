@@ -314,10 +314,14 @@ export default function RasterRoadMap({
         const dot = document.createElement('span');
         dot.className = 'ac-auto-point-pin';
         dot.style.setProperty('--poi-color', category.color);
+        if(point.mapOrigin)dot.dataset.originPin='true';
+        if(point.mapSelected)dot.dataset.selectedPin='true';
+        dot.dataset.pointCategory=point.category;
+        if(point.services?.[0])dot.dataset.pointSpecialty=point.services[0];
         if(point.mapLabel){dot.dataset.pricePin='true';dot.textContent=point.mapLabel;}
         markers.push(L.marker([point.latitude, point.longitude], {
           icon: L.divIcon({ className: 'ac-auto-point-leaflet', html: dot, iconSize: [20, 20] }),
-          title: label, alt: label,
+          title: label, alt: label, keyboard: !point.mapOrigin, zIndexOffset: point.mapSelected?600:point.mapOrigin?450:0,
         }).on('click', () => autoPointAction.current?.(point.id)).addTo(view));
       }
     });
