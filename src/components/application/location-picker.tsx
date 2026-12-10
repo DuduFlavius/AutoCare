@@ -16,9 +16,21 @@ const emptyTrack: GPSFix[] = [];
 const countryView = {latitude:45.8,longitude:24.9,zoom:6.5};
 export const locationMapArea = (point: Coordinate, zoom:number) => ({...point,zoom});
 
-export function LocationPicker({accountId,t,label,value,onChange,bias,usePosition=true,disabled=false,compact=false}: {
+export async function resolvePickedPlace(accountId:string,point:Coordinate,t:Translate,signal:AbortSignal):Promise<ChosenLocation> {
+  const fallback={name:t('Punct pe hartă','Point on map'),details:''};
+  try {
+    const label=await signatureRequest<Pick<ChosenLocation,'name'|'details'>|null>(accountId,'smartdrive/place-label',{
+      method:'POST',body:point,signal,
+    });
+    return {...point,...(label??fallback)};
+  } catch {
+    return {...point,...fallback};
+  }
+}
+
+export function LocationPicker({accountId,t,label,value,onChange,bias,usePosition=true,disabled=false,compact=false,mapPicker}: {
   accountId:string;t:Translate;label:string;value:ChosenLocation|null;onChange:(point:ChosenLocation)=>void;
-  bias?:Coordinate|null;usePosition?:boolean;disabled?:boolean;compact?:boolean;
+  bias?:Coordinate|null;usePosition?:boolean;disabled?:boolean;compact?:boolean;mapPicker?:{open:boolean;onToggle:()=>void};
 }) {
   const id=useId();
   const [query,setQuery]=useState('');
@@ -79,14 +91,8 @@ export function LocationPicker({accountId,t,label,value,onChange,bias,usePositio
     const controller=new AbortController();
     mapRequest.current=controller;
     setResolving(true);
-    const fallback={name:t('Punct pe hartă','Point on map'),details:''};
-    let label=fallback;
-    try {
-      label=await signatureRequest<Pick<ChosenLocation,'name'|'details'>|null>(accountId,'smartdrive/place-label',{
-        method:'POST',body:point,signal:controller.signal,
-      })??fallback;
-    } catch { /* The picked map pin remains available without a street label. */ }
-    if(!controller.signal.aborted)choose({...point,...label});
+    const location=await resolvePickedPlace(accountId,point,t,controller.signal);
+    if(!controller.signal.aborted)choose(location);
   }
 
   function locate() {
@@ -123,7 +129,7 @@ export function LocationPicker({accountId,t,label,value,onChange,bias,usePositio
   const controls=<div className="ac-finder-inline ac-v34-location-actions">
       {usePosition&&<button type="button" disabled={disabled||locating} onClick={locate} aria-label={t('Folosește locația mea','Use my location')}><LocateFixed size={16}/><span>
         {locating?t('Se caută locația…','Finding your location…'):t('Folosește locația mea','Use my location')}</span></button>}
-      <button type="button" disabled={disabled} aria-label={t('Alege pe hartă','Pick on map')} aria-expanded={mapOpen} onClick={()=>{if(mapOpen){mapRequest.current?.abort();setResolving(false);}setMapOpen(!mapOpen);}}>
+      <button type="button" disabled={disabled} aria-label={t('Alege pe hartă','Pick on map')} aria-expanded={mapPicker?.open??mapOpen} onClick={()=>{if(mapPicker){mapPicker.onToggle();return;}if(mapOpen){mapRequest.current?.abort();setResolving(false);}setMapOpen(!mapOpen);}}>
         <MapPin size={16}/> <span>{t('Alege pe hartă','Pick on map')}</span>
       </button>
     </div>;

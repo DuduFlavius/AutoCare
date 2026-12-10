@@ -20,6 +20,7 @@ export default function RasterRoadMap({
   english,
   history,
   initialArea,
+  cameraTarget,
   onAreaChange,
   autoPoints,
   onAutoPoint,
@@ -41,6 +42,7 @@ export default function RasterRoadMap({
   english: boolean;
   history: boolean;
   initialArea?: MapArea;
+  cameraTarget?: MapArea;
   onAreaChange?: (area: MapArea) => void;
   autoPoints?: AutoPoint[];
   onAutoPoint?: (id: string) => void;
@@ -301,6 +303,10 @@ export default function RasterRoadMap({
     });
     return () => { disposed = true; pins.forEach(pin => pin.remove()); };
   }, [destination, routeStart, ready]);
+  useEffect(()=>{
+    if(!cameraTarget||!ready)return;
+    map.current?.setView([cameraTarget.latitude,cameraTarget.longitude],cameraTarget.zoom,{animate:false});
+  },[cameraTarget,ready]);
   useEffect(() => {
     const view = map.current;
     if (!view || !ready || !autoPoints?.length) return;
@@ -318,6 +324,7 @@ export default function RasterRoadMap({
         if(point.mapSelected)dot.dataset.selectedPin='true';
         dot.dataset.pointCategory=point.category;
         if(point.services?.[0])dot.dataset.pointSpecialty=point.services[0];
+        if(point.mapCount){dot.dataset.clusterPin='true';dot.textContent=String(point.mapCount);}
         if(point.mapLabel){dot.dataset.pricePin='true';dot.textContent=point.mapLabel;}
         markers.push(L.marker([point.latitude, point.longitude], {
           icon: L.divIcon({ className: 'ac-auto-point-leaflet', html: dot, iconSize: [20, 20] }),

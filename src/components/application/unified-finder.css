@@ -1,0 +1,141 @@
+.ac-v34-studio:has([data-unified=true]) {
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr);
+  gap:10px;
+  max-width:min(100%,2200px);
+}
+.rg-s35-atlas[data-unified=true] {
+  --finder-search:#f5fbfd;
+  height:clamp(440px,calc(100dvh - 187px),1160px);
+  min-width:0;
+}
+.rg-s35-atlas[data-unified=true] .rg-s35-atlas-layout {
+  height:100%; min-width:0;
+  grid-template-columns:minmax(275px,.30fr) minmax(0,.70fr);
+  grid-template-rows:auto minmax(0,1fr); gap:10px;
+}
+.rg-s35-atlas[data-unified=true] .rg-s35-atlas-map {min-height:0}
+.rg-s35-atlas[data-unified=true] .rg-s35-atlas-results {
+  align-self:stretch; max-height:none; min-height:0;
+  overflow:auto; overscroll-behavior:contain;
+}
+.rg-s35-atlas[data-unified=true] .ac-finder-results-list {max-height:none;overflow:visible}
+.rg-s35-atlas[data-unified=true] .rg-s35-atlas-controls {
+  display:grid; gap:7px; padding:10px 12px;
+  background:linear-gradient(124deg,#0b2437,#17475c);
+}
+.rg-finder-categories {
+  display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
+  gap:6px; max-width:32rem;
+}
+.rg-finder-categories button {
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  padding:6px 8px; min-height:44px; min-width:0;
+  border:1px solid #477387; border-radius:11px; background:#1b4357; color:#f2fbff;
+  font-size:.84rem; font-weight:650;
+}
+.rg-finder-categories button[aria-pressed=true] {
+  background:#d0eef5; border-color:#d0eef5; color:#10384d;
+}
+.rg-finder-categories button svg {flex:none}
+.rg-s35-atlas[data-unified=true] .rg-s35-filter-rail {
+  flex-wrap:nowrap; overflow-x:auto; min-width:0; margin:0; scrollbar-width:thin;
+}
+.rg-s35-atlas[data-unified=true] .rg-s35-filter-rail button {
+  flex:none; white-space:nowrap; min-height:40px;
+}
+.rg-finder-recenter {
+  position:absolute; z-index:450; inset-inline-end:11px; bottom:28px;
+  display:grid; place-items:center; min-width:44px; min-height:44px;
+  border:1px solid #aac3ce; border-radius:13px;
+  background:var(--finder-search); color:#194458;
+  box-shadow:0 4px 14px #0e2b3440;
+}
+.rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-cluster-pin=true] {
+  background:#125571!important; color:#fff; width:30px; height:30px;
+  margin:-5px 0 0 -5px; font:750 .72rem/26px system-ui; text-align:center;
+}
+.rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-point-category=parking] {--atlas-pin:#3453a1}
+.rg-finder-parking-toggle {display:none!important}
+.rg-finder-parking-content {min-width:0}
+.rg-finder-entry {align-self:start; justify-self:start}
+@media (max-width:900px) {
+  .rg-s35-atlas[data-unified=true] {height:max(345px,calc(100dvh - 196px - env(safe-area-inset-bottom)))}
+  .rg-s35-atlas[data-unified=true] .rg-s35-atlas-layout {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"controls" "map" "results";
+    grid-template-rows:auto minmax(0,1fr) 80px; gap:0;position:relative;
+  }
+  .rg-s35-atlas[data-unified=true] .rg-s35-atlas-results {margin:0;border-radius:16px;padding:8px 10px;overflow:auto;max-height:min(37dvh,310px)}
+  .rg-s35-atlas[data-unified=true][data-sheet-expanded=false] .rg-s35-atlas-results {max-height:82px}
+  .rg-s35-atlas[data-unified=true][data-sheet-expanded=true] .rg-s35-atlas-results {
+    position:absolute; inset-inline:0; inset-block-end:0; z-index:4;
+    max-height:min(35dvh,310px); min-height:80px; box-shadow:0 -8px 26px #0e2b3440;
+  }
+  .rg-s35-atlas[data-unified=true] .rg-s35-atlas-controls {border-radius:16px 16px 0 0;padding:7px}
+  .rg-s35-atlas[data-unified=true] .rg-s35-atlas-map {border-radius:0}
+  .rg-s35-atlas[data-unified=true] .ac-discovery-sheet .ac-discovery-expand {display:inline-flex}
+  .rg-s35-atlas[data-unified=true] .ac-discovery-sheet .ac-discovery-map-shortcut {display:none}
+  .rg-s35-atlas[data-unified=true] .ac-discovery-sheet[data-expanded=false] :is(.ac-discovery-list-tools,.ac-finder-place,.ac-finder-results-list) {display:none}
+  .rg-s35-atlas[data-unified=true] .ac-discovery-sheet>header {display:flex;justify-content:space-between;align-items:center;gap:7px}
+  .rg-s35-atlas[data-unified=true] .ac-discovery-sheet>header h4 {margin:0 0 2px;font-size:.95rem}
+  .rg-s35-atlas[data-unified=true] .ac-discovery-sheet>header small {font-size:.77rem}
+  .rg-s35-atlas[data-unified=true] .ac-discovery-expand {font-size:.78rem;min-height:44px;flex:none}
+  .rg-s35-atlas[data-unified=true] .ac-discovery-grip {display:block;margin:0 auto 4px;width:32px;height:4px;border-radius:99px;background:#a5bdc6}
+  .rg-s35-atlas[data-unified=true] .rg-s35-atlas-empty {display:none}
+  .rg-finder-parking-toggle {
+    display:flex!important; justify-content:space-between; align-items:center; width:100%;
+    min-height:44px; gap:9px; margin-bottom:4px;
+  }
+  .rg-s35-atlas[data-sheet-expanded=false] .rg-finder-parking-content {display:none}
+}
+@media (max-width:650px) {
+  .rg-s35-atlas[data-unified=true] {height:max(345px,calc(100dvh - 195px - env(safe-area-inset-bottom)))}
+  .rg-finder-categories {max-width:none}
+  .rg-finder-categories button {gap:5px;font-size:.79rem}
+  .rg-finder-categories button svg {width:17px}
+  .rg-s35-atlas[data-unified=true] .ac-discovery-toolbar {grid-template-columns:minmax(0,1fr) auto;gap:5px}
+  .rg-s35-atlas[data-unified=true] .ac-discovery-toolbar .ac-finder-location>label {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+  }
+  .rg-s35-atlas[data-unified=true] .ac-v34-finder-command .primary {display:none}
+  .rg-s35-atlas[data-unified=true] .ac-v34-finder-command>button {white-space:nowrap;padding-inline:8px}
+  .rg-s35-atlas[data-unified=true] .rg-s35-filter-rail button {font-size:.77rem}
+  .rg-s35-atlas[data-unified=true] .ac-discovery-toolbar .ac-finder-search {min-width:0}
+  .rg-s35-atlas[data-unified=true] .ac-discovery-toolbar .ac-finder-search button {min-width:40px;padding-inline:5px}
+}
+@media (max-width:650px) {
+  .rg-s35-atlas[data-unified=true] .ac-v34-finder-command .primary[data-retry=true] {display:inline-flex}
+}
+/* Maintain consistent focus and minimum text sizing across Premium workspaces. */
+.ac-v34-studio :is(button,a,input,select,textarea):focus-visible {
+  outline:2px solid #4693af;
+  outline-offset:2px;
+}
+.ac-v34-studio :is(.ac-module-vehicle,.rg-s35-money-control) {min-width:0}
+.ac-v34-studio :is(.ac-module-vehicle,.ac-v34-routing-settings) label {
+  line-height:1.35;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .rg-finder-categories button {transition:background-color .16s ease,color .16s ease,border-color .16s ease}
+}
+.rg-finder-picking {
+  position:absolute;z-index:410;inset-block-start:12px;inset-inline-start:12px;
+  max-width:calc(100% - 78px);padding:8px 11px;border-radius:10px;
+  background:#102f47;color:#f6fbfd;font-size:.81rem;box-shadow:0 3px 14px #14344850;
+}
+.rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-point-category=fuel] {--atlas-pin:#226570}
+.rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-point-category=parking]::after {
+  content:"P";display:block;color:white;text-align:center;font:750 .68rem/18px system-ui;
+}
+.rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-point-category=parking][data-origin-pin=true]::after {content:none}
+.rg-s35-atlas[data-unified=true] .ac-auto-point-pin:is([data-point-category=fuel],[data-point-category=service]):not([data-price-pin],[data-cluster-pin],[data-origin-pin])::after {
+  content:"";display:block;width:12px;height:12px;margin:3px auto;background:#f8feff;
+  mask:var(--finder-symbol) center/contain no-repeat;
+}
+.rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-point-category=fuel] {
+  --finder-symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 21h11M5 21V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v16M5 10h8m0 4h3v3a2 2 0 1 0 4 0V9l-3-3'/%3E%3C/svg%3E");
+}
+.rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-point-category=service] {
+  --finder-symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.7 6.3a5 5 0 0 0-5.9 6.2l-5.5 5.6a2 2 0 1 0 2.8 2.8l5.6-5.5a5 5 0 0 0 6.2-5.9l-3 3-3-3z'/%3E%3C/svg%3E");
+}

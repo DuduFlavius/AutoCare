@@ -1,21 +1,25 @@
 'use client';
 
-import {useEffect,useRef,useState} from 'react';
-import {ChevronDown, SlidersHorizontal, Fuel, MapPin, Navigation, Phone, Search, Star, Wrench, X} from 'lucide-react';
+import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
+import {ChevronDown, SlidersHorizontal, Fuel, MapPin, Navigation, ParkingCircle, Crosshair, Phone, Search, Star, Wrench, X} from 'lucide-react';
 import {signature27Qa, signature30Enabled} from '@/lib/premium-release-flags';
-import {defaultAutoPointsArea,finderRadii,type AutoPoint, type FinderRadius, type FinderService} from '@/lib/auto-points';
+import {defaultAutoPointsArea,finderRadii,type AutoPoint, type FinderRadius, type FinderService, type MapArea} from '@/lib/auto-points';
 import type {PricedStation} from '@/lib/fuel-price-source';
 import {offerRoute,routeHandoffEvent} from '@/lib/route-handoff';
-import type {DrivingRoute} from '@/lib/road-navigation';
+import type {Coordinate,DrivingRoute} from '@/lib/road-navigation';
 import {segmentMeters,type GPSFix} from '@/lib/gps-tracking';
 import {fuelTypes} from '@/lib/signature28';
 import {ToolPanel,type Translate} from './signature27-tools';
 import {signatureRequest} from './signature-request';
-import {LocationPicker,locationMapArea,type ChosenLocation} from './location-picker';
+import {LocationPicker,locationMapArea,resolvePickedPlace,type ChosenLocation} from './location-picker';
 import {EntryForm,field,type Ledger} from './signature28-ledger';
 import RoadMapView from '../road-map';
 import './signature33.css';
 import {FilterSelect} from '../filter-select';
+import {finderTabs,type FinderMode} from '@/lib/workspace';
+import {groupFinderPins} from '@/lib/finder-map';
+import {SmartParkingQa,type ParkingSpot} from './smart-parking-qa';
+import './unified-finder.css';
 import {SignatureDialog} from '../signature-form';
 
 type FuelKind = typeof fuelTypes[number];
@@ -26,6 +30,7 @@ const fuelTags:Record<FuelKind,string> = {
   diesel:'diesel',e10:'e10',e5:'e5',lpg:'lpg',cng:'cng',
 };
 const priceAge = 48*60*60*1000;
+const initialFinderArea={...defaultAutoPointsArea,zoom:8};
 const mapZoom:Record<FinderRadius,number> = {5:12,10:11,25:10,50:9,100:8};
 
 function freshPrice(point:PricedStation) {
@@ -33,10 +38,26 @@ function freshPrice(point:PricedStation) {
   return stamp<=Date.now()+60_000&&Date.now()-stamp<priceAge ? point.providerQuote?.price??Infinity : Infinity;
 }
 
-export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDriveAvailable}:{mode:'fuel'|'service';accountId:string;
+export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDriveAvailable,unified}:{mode:FinderMode;accountId:string;
+  unified?:{modes:FinderMode[];onMode:(mode:FinderMode)=>void;language:'ro'|'en';vehicleOptions:ReactNode;canSavePrice:boolean};
   ledger:Ledger;t:Translate;money:(bani:number)=>string;navigate:(tab:string)=>void|boolean|Promise<void|boolean>;smartDriveAvailable?:boolean}) {
   const [category,setCategory]=useState<Speciality>('general');
   const [fuel,setFuel]=useState<FuelKind>('diesel');
+  const [zoom,setZoom]=useState(initialFinderArea.zoom);
+  const updateZoom=useCallback((area:MapArea)=>setZoom(area.zoom),[]);
+  const [cameraTarget,setCameraTarget]=useState<MapArea>();
+  const [spot,setSpot]=useState<ParkingSpot|null>(null);
+  const [picking,setPicking]=useState(false);
+  const [resolving,setResolving]=useState(false);
+  const pickRequest=useRef<AbortController|null>(null);
+  useEffect(()=>{
+    return ()=>{
+      pickRequest.current?.abort();
+      pickRequest.current=null;
+    };
+  },[mode]);
+  const [resultMode,setResultMode]=useState<FinderMode>(mode);
+  const [refreshVersion,setRefreshVersion]=useState(0);
   const [radius,setRadius]=useState<FinderRadius>(10);
   const [origin,setOrigin]=useState<ChosenLocation|null>(null);
   const [points,setPoints]=useState<PricedStation[]>([]);
@@ -49,7 +70,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
   const previewRequest=useRef<AbortController|null>(null);
   useEffect(()=>()=>previewRequest.current?.abort(),[]);
   const [sort,setSort]=useState<'distance'|'price'>('distance');
-  const [expanded,setExpanded]=useState(false);
+  const [expanded,setExpanded]=useState(mode==='parking');
   const sheetRef=useRef<HTMLElement>(null);
   const listRef=useRef<HTMLUListElement>(null);
   const selectedRef=useRef<HTMLLIElement>(null);
@@ -68,26 +89,36 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
   const locale=t('ro-RO','en-GB');
   const fuelLabels={'petrol-standard':t('Benzină standard','Standard petrol'),'petrol-premium':t('Benzină premium','Premium petrol'),
     'diesel-premium':t('Motorină premium','Premium diesel'),diesel:t('Motorină standard','Standard diesel'),e10:t('Benzină E10','E10 petrol'),e5:t('Benzină E5','E5 petrol'),lpg:'GPL / LPG',cng:'GNC / CNG'};
-  const serviceLabels:Record<Speciality,string>={general:t('Service general','General repair'),mechanic:t('Mecanică','Mechanical repairs'),
+  const serviceLabels=useMemo<Record<Speciality,string>>(()=>({general:t('Service general','General repair'),mechanic:t('Mecanică','Mechanical repairs'),
     electrical:t('Electrică','Electrical'),diagnostics:t('Diagnoză','Diagnostics'),tyres:t('Vulcanizare','Tyre service'),
-    inspection:t('ITP','Vehicle inspection'),body:t('Tinichigerie','Bodywork')};
-  const dist=(point:AutoPoint)=>origin?segmentMeters(origin,point)/1000:0;
+    inspection:t('ITP','Vehicle inspection'),body:t('Tinichigerie','Bodywork'),climate:t('Climatizare','Air conditioning')}),[t]);
+  const dist=useCallback((point:AutoPoint)=>origin?segmentMeters(origin,point)/1000:0,[origin]);
   const formattedDistance=(point:AutoPoint)=>dist(point).toLocaleString(locale,{maximumFractionDigits:1})+' km';
-  const normalized=(value:string)=>value.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
-  const searchTerms=normalized(nameFilter.trim()).split(/\s+/).filter(Boolean);
-  const visible=points.filter(point=>dist(point)<=radius&&(!savedOnly||favoriteIds.includes(point.id))&&
-    searchTerms.every(term=>normalized([point.name,point.address,...(point.services??[]).map(type=>serviceLabels[type]),
-      point.category==='tyres'?serviceLabels.tyres:''].filter(Boolean).join(' ')).includes(term))&&(mode==='service'||point.providerQuote||point.fuels?.includes(fuelTags[fuel])||!point.fuels?.length))
-    .sort((a,b)=>(sort==='price'&&mode==='fuel' ? freshPrice(a)-freshPrice(b)||0 : 0)||dist(a)-dist(b));
+  const visible=useMemo(()=>{
+    const normalized=(value:string)=>value.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
+    const searchTerms=normalized(nameFilter.trim()).split(/\s+/).filter(Boolean);
+    return (mode===resultMode&&mode!=='parking'?points:[]).filter(point=>dist(point)<=radius&&
+      (!savedOnly||favoriteIds.includes(point.id))&&
+      searchTerms.every(term=>normalized([point.name,point.address,...(point.services??[]).map(type=>serviceLabels[type]),
+        point.category==='tyres'?serviceLabels.tyres:''].filter(Boolean).join(' ')).includes(term))&&
+      (mode==='service'||point.providerQuote||point.fuels?.includes(fuelTags[fuel])||!point.fuels?.length))
+      .sort((a,b)=>(sort==='price'&&mode==='fuel'?freshPrice(a)-freshPrice(b)||0:0)||dist(a)-dist(b));
+  },[dist,favoriteIds,fuel,mode,nameFilter,points,radius,resultMode,savedOnly,serviceLabels,sort]);
   const priced=mode==='fuel'?visible.map(freshPrice).filter(Number.isFinite):[];
   const lowestPrice=priced.length?Math.min(...priced):Infinity;
   const highestPrice=priced.length?Math.max(...priced):Infinity;
   const nearest=visible.reduce<PricedStation|undefined>((best,item)=>!best||dist(item)<dist(best)?item:best,undefined);
   const cheapest=visible.find(item=>Number.isFinite(lowestPrice)&&freshPrice(item)===lowestPrice);
-  const markers:AutoPoint[]=visible.map(item=>({...item,mapSelected:item.id===selectedId,
-    mapLabel:(item.id===selectedId||item===nearest||item===cheapest)&&Number.isFinite(freshPrice(item))&&item.providerQuote
-      ?item.providerQuote.price.toLocaleString(locale,{minimumFractionDigits:2})+' RON':undefined}));
-  if(origin)markers.push({...origin,id:'finder-origin',category:mode,name:origin.name,mapOrigin:true});
+  const markers=useMemo(()=>{
+    const pins:AutoPoint[]=visible.map(item=>({...item,mapSelected:item.id===selectedId,
+      mapLabel:(item.id===selectedId||item===nearest||item===cheapest)&&Number.isFinite(freshPrice(item))&&item.providerQuote
+        ?item.providerQuote.price.toLocaleString(locale,{minimumFractionDigits:2})+' RON':undefined}));
+    if(mode==='parking'&&spot)pins.push({...spot,id:'parked-vehicle',category:'parking',name:t('Vehicul parcat','Parked vehicle'),mapSelected:true});
+    if(origin)pins.push({...origin,id:'finder-origin',category:mode,name:origin.name,mapOrigin:true});
+    return pins;
+  },[cheapest,locale,mode,nearest,origin,selectedId,spot,t,visible]);
+  const unifiedMap=!!unified;
+  const clustered=useMemo(()=>unifiedMap?groupFinderPins(markers,zoom,t('Locații grupate','Grouped locations')):markers,[markers,t,unifiedMap,zoom]);
   const point=visible.find(item=>item.id===selectedId);
   const note=ledger.rows.find(row=>row.kind==='fuel'&&row.station===point?.id&&row.fuel===fuel);
   const quote=point?.providerQuote;
@@ -95,7 +126,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
   const total=quote&&isFresh&&+litres>0&&+litres<=200?money(Math.round(quote.price*(+litres)*100)):null;
   const savings=total&&quote?.price===lowestPrice&&highestPrice>lowestPrice
     ?money(Math.round((highestPrice-lowestPrice)*Number(litres)*100)):null;
-  const locked=status==='loading';
+  const locked=status==='loading'&&mode===resultMode;
 
   useEffect(()=>{
     const list=listRef.current;
@@ -119,6 +150,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
     setRouteStatus('idle');
     setSelectedId(id);
     if(sheetRef.current)sheetRef.current.scrollTop=0;
+    if(id&&unified)setExpanded(true);
   }
 
   async function showRoute(station:PricedStation) {
@@ -145,27 +177,76 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
     }
   }
 
-  function resetResults() {
-    setPoints([]);
-    selectPoint('');
-    setStatus('idle');
-    setPriceUnavailable(false);
+  function openPoint(item:PricedStation){
+    selectPoint(item.id);
+    if(unified&&mode==='service'&&origin&&(origin.accuracy??0)<=500)void showRoute(item);
   }
 
-  async function search() {
-    if(!origin||locked)return;
-    resetResults();
+  useEffect(()=>{
+    previewRequest.current?.abort();
+    previewRequest.current=null;
+    setPreviewRoute(null);
+    setRouteStatus('idle');
+    setSelectedId('');
+    setResultMode(mode);
+    setPoints([]);
+    setPriceUnavailable(false);
+    if(!origin||mode==='parking'){
+      setStatus('idle');
+      return;
+    }
+    const controller=new AbortController();
+    const signal=controller.signal;
     setStatus('loading');
-    const coordinate={latitude:origin.latitude,longitude:origin.longitude,radius};
-    try {
-      const prices=mode==='fuel' ? await signatureRequest<PricedStation[]>(accountId,'signature28/fuel',
-        {method:'POST',body:{...coordinate,fuel}}).catch(()=>{setPriceUnavailable(true);return [];}) : [];
-      const result=prices.length?prices:await signatureRequest<PricedStation[]>(accountId,'smartdrive/auto-points',
-        {method:'POST',body:{...coordinate,category:mode==='fuel'?'fuel':category==='tyres'?'tyres':'service',
-          ...(mode==='service'&&category!=='tyres'?{speciality:category}:{})}});
-      setPoints(result);
-      setStatus('done');
-    }catch{setStatus('provider');}
+    async function load(zone:ChosenLocation) {
+      try {
+        const coordinate={latitude:zone.latitude,longitude:zone.longitude,radius};
+        const prices=mode==='fuel'?await signatureRequest<PricedStation[]>(accountId,'signature28/fuel',
+          {method:'POST',signal,body:{...coordinate,fuel}}).catch(()=>{
+            if(!signal.aborted)setPriceUnavailable(true);
+            return [];
+          }):[];
+        if(signal.aborted)return;
+        const result=prices.length?prices:await signatureRequest<PricedStation[]>(accountId,'smartdrive/auto-points',
+          {method:'POST',signal,body:{...coordinate,category:mode==='fuel'?'fuel':category==='tyres'?'tyres':'service',
+            ...(mode==='service'&&category!=='tyres'?{speciality:category}:{})}});
+        if(!signal.aborted){setPoints(result);setStatus('done');}
+      }catch{if(!signal.aborted)setStatus('provider');}
+    }
+    void load(origin);
+    return ()=>controller.abort();
+  },[accountId,category,fuel,mode,origin,radius,refreshVersion]);
+
+  function search(){setRefreshVersion(value=>value+1);}
+
+  function changeZone(zone:ChosenLocation){
+    pickRequest.current?.abort();
+    pickRequest.current=null;
+    setPicking(false);
+    setResolving(false);
+    setOrigin(zone);
+    setNameFilter('');
+    setSavedOnly(false);
+    setCameraTarget(locationMapArea(zone,mapZoom[radius]));
+  }
+
+  async function pickZone(point:Coordinate){
+    pickRequest.current?.abort();
+    const controller=new AbortController();
+    pickRequest.current=controller;
+    setResolving(true);
+    const zone=await resolvePickedPlace(accountId,point,t,controller.signal);
+    if(!controller.signal.aborted)changeZone(zone);
+  }
+
+  function changeMode(next:FinderMode){
+    setPicking(false);
+    setResolving(false);
+    setNameFilter('');
+    setSavedOnly(false);
+    setFilterOpen(false);
+    setExpanded(next==='parking');
+    unified?.onMode(next);
   }
 
   function name(item:PricedStation) {
@@ -182,28 +263,47 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
   }
 
   const service = mode==='service';
+  const parking=mode==='parking';
+  const categoryIcons={fuel:Fuel,service:Wrench,parking:ParkingCircle};
+  const categoryLabels={fuel:t('Alimentare','Fuel'),service:t('Service-uri','Workshops'),parking:t('Parcare','Parking')};
   const tools=<div className="ac-discovery-toolbar"><LocationPicker compact accountId={accountId} t={t} label={t('Zonă de căutare','Search area')} value={origin}
-        disabled={locked} onChange={zone=>{setOrigin(zone);resetResults();}}/>
+        onChange={changeZone} mapPicker={unified?{open:picking,onToggle:()=>{
+          pickRequest.current?.abort();setResolving(false);setPicking(value=>!value);
+        }}:undefined}/>
         <div className="ac-v34-finder-command"><button type="button" onClick={()=>setFilterOpen(true)} aria-label={t('Filtre și sortare','Filters and sorting')}><SlidersHorizontal size={17}/> {radius} km</button>
-          <button type="button" className="primary"  disabled={!origin||locked} onClick={search}>
+          <button type="button" className="primary" data-retry={status==='provider'} disabled={!origin||locked} onClick={search}>
             <Search size={16}/> {locked?t('Se caută…','Searching…'):t('Caută în zonă','Search area')}
           </button></div>
       </div>;
-  const map=<div className="ac-discovery-map ac-finder-map" id={'finder-map-'+mode} key={origin?origin.latitude+','+origin.longitude+':'+radius:'default-area'}>
+  const map=<div className="ac-discovery-map ac-finder-map" id="finder-map">
           <RoadMapView points={emptyTrack} active={false} english={locale==='en-GB'}
-            initialArea={origin?locationMapArea(origin,mapZoom[radius]):{...defaultAutoPointsArea,zoom:8}}
-            autoPoints={markers} plannedRoute={point?previewRoute?.geometry.coordinates:undefined}
-            onAutoPoint={id=>{if(id!=='finder-origin')selectPoint(id);}}/>
+            initialArea={initialFinderArea} cameraTarget={cameraTarget} onAreaChange={updateZoom}
+            onDestination={picking&&!parking?zone=>void pickZone(zone):undefined}
+            autoPoints={clustered} plannedRoute={point?previewRoute?.geometry.coordinates:undefined}
+            onAutoPoint={id=>{
+              if(id==='finder-origin')return;
+              if(id==='parked-vehicle'){setExpanded(true);return;}
+              const cluster=clustered.find(pin=>pin.id===id&&pin.mapCount);
+              if(cluster){setCameraTarget(locationMapArea(cluster,Math.min(zoom+2,18)));return;}
+              const item=visible.find(point=>point.id===id);
+              if(item)openPoint(item);
+            }}/>
+          {picking&&!parking&&<span className="rg-finder-picking" role="status">{resolving?t('Se identifică zona…','Finding the area…'):t('Atinge harta pentru a alege zona','Tap the map to choose an area')}</span>}
+          {(origin||parking&&spot)&&<button className="rg-finder-recenter" type="button" aria-label={t('Recentrează harta','Recenter map')}
+            onClick={()=>parking&&spot?setCameraTarget(locationMapArea(spot,17)):origin&&setCameraTarget(locationMapArea(origin,mapZoom[radius]))}>
+            <Crosshair size={19} aria-hidden="true"/>
+          </button>}
         </div>;
   const results=<section className="ac-discovery-sheet" data-expanded={expanded} data-selected={!!point}>
           <div className="ac-discovery-grip" aria-hidden="true"/>
           <header><div><h4>{mode==='fuel'?t('Stații în apropiere','Nearby stations'):t('Service-uri în apropiere','Nearby workshops')}</h4>
             <small>{origin?origin.name+' · '+radius+' km':t('Alege zona pentru căutare','Choose a search area')}</small>
-            {status==='done'&&<small> · {visible.length} {t('rezultate','results')}</small>}</div>
+            {status==='done'&&<small> · {visible.length} {t('rezultate','results')}</small>}
+            {status==='loading'&&<small role="status"> · {t('Se caută…','Searching…')}</small>}</div>
             <button type="button" className="ac-discovery-expand" aria-expanded={expanded}
               onClick={()=>setExpanded(!expanded)}><ChevronDown size={16}/> {expanded?t('Restrânge','Collapse'):t('Extinde lista','Expand list')}</button>
-            {expanded&&<button type="button" className="ac-discovery-map-shortcut" aria-controls={'finder-map-'+mode}
-              onClick={()=>{setExpanded(false);document.getElementById('finder-map-'+mode)?.scrollIntoView({block:'start'});}}>
+            {expanded&&<button type="button" className="ac-discovery-map-shortcut" aria-controls="finder-map"
+              onClick={()=>{setExpanded(false);document.getElementById('finder-map')?.scrollIntoView({block:'start'});}}>
               {t('Hartă','Map')}</button>}
           </header>
           <div className="rg-atlas-messages" aria-live="polite">
@@ -243,7 +343,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
           </details>}
           {note?.kind==='fuel'&&<p>{t('Observație personală','Personal observation')} · {note.price} RON/L · {note.date} ·
             {' '}<a href={note.url} target="_blank" rel="noopener noreferrer">{t('Sursă','Source')}</a></p>}
-          {!quote&&<EntryForm ledger={ledger} t={t} title={t('Adaugă preț observat','Add observed price')}
+          {!quote&&(!unified||unified.canSavePrice)&&<EntryForm ledger={ledger} t={t} title={t('Adaugă preț observat','Add observed price')}
             onSave={form=>({kind:'fuel',date:field(form,'date'),station:point.id,fuel,price:+field(form,'price'),url:field(form,'url')})}>
             <label>{t('Preț observat (RON/L)','Observed price (RON/L)')}<input name="price" type="number" min=".01" max="100" step=".01" required/></label>
             <label>{t('Sursa prețului (HTTPS)','Price source (HTTPS)')}<input name="url" type="url" required/></label>
@@ -260,7 +360,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
           </div>}
           <ul ref={listRef} className="ac-finder-results-list" aria-label={t('Locații găsite','Locations found')}>
             {visible.map(item=><li key={item.id} ref={item.id===selectedId?selectedRef:undefined}>
-              <button type="button" aria-pressed={item.id===selectedId} onClick={()=>selectPoint(item.id)}>
+              <button type="button" aria-pressed={item.id===selectedId} onClick={()=>openPoint(item)}>
                 <span className="ac-discovery-result-icon">{mode==='fuel'?<Fuel size={18}/>:<Wrench size={18}/>}</span>
                 <span className="ac-discovery-result-copy"><strong>{name(item)}</strong>
                   <small>{item.address??t('Adresă nepublicată','Address unavailable')} · {formattedDistance(item)}</small>
@@ -277,43 +377,60 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
           </ul>
         </section>;
 
-  return <ToolPanel id={'signature28-'+mode} title={service?'AutoCare Service Finder':'AutoCare Fuel Finder'}
-    icon={service?<Wrench size={20}/>:<Fuel size={20}/>}>
-    <div className="rg-s35-atlas" data-finder={mode}>
+  const atlas=<div className="rg-s35-atlas" data-finder={mode} data-unified={!!unified} data-sheet-expanded={expanded}>
       <div className="rg-s35-atlas-layout">
         <header className="rg-s35-atlas-controls">
-          {tools}
-          {service?<div className="rg-s35-filter-rail" role="group" aria-label={t('Specializări','Specialties')}>
-            {(['general','mechanic','electrical','tyres'] as const).map(key=><button
-              key={key} type="button" disabled={locked} aria-pressed={category===key} onClick={()=>{setCategory(key);resetResults();}}>
+          {unified&&<nav className="rg-finder-categories" aria-label={t('Categorii Finder','Finder categories')}>
+            {unified.modes.map(next=>{
+              const Icon=categoryIcons[next];
+              return <button key={next} type="button" aria-pressed={mode===next} onClick={()=>mode!==next&&changeMode(next)}>
+                <Icon size={19} aria-hidden="true"/>{categoryLabels[next]}
+              </button>;
+            })}
+          </nav>}
+          {!parking&&tools}
+          {!parking&&(service?<div className="rg-s35-filter-rail" role="group" aria-label={t('Specializări','Specialties')}>
+            {(['general','mechanic','electrical','tyres','diagnostics','inspection','climate','body'] as const).map(key=><button
+              key={key} type="button" aria-pressed={category===key} onClick={()=>setCategory(key)}>
               {serviceLabels[key]}</button>)}
           </div>:<div className="rg-s35-filter-rail" role="group" aria-label={t('Carburant','Fuel')}>
             {(['diesel','petrol-standard','lpg','e10'] as const).map(key=><button
-              key={key} type="button" disabled={locked} aria-pressed={fuel===key} onClick={()=>{setFuel(key);resetResults();}}>
+              key={key} type="button" aria-pressed={fuel===key} onClick={()=>setFuel(key)}>
               {fuelLabels[key]}</button>)}
-          </div>}
+          </div>)}
         </header>
-        <div className="rg-s35-atlas-map" role="region" aria-label={service?t('Hartă service-uri','Workshop map'):t('Hartă stații','Station map')}>{map}</div>
-        <aside className="rg-s35-atlas-results" ref={sheetRef}>{results}
-          {status==='loading'&&<div className="rg-atlas-skeleton" aria-hidden="true"><span/><span/><span/></div>}
-          {status==='idle'&&<div className="rg-s35-atlas-empty"><MapPin size={24}/><p>{(service?t('Alege o zonă pentru a găsi service-uri în apropiere.','Choose an area to find nearby workshops.'):t('Alege o zonă pentru a găsi stații în apropiere.','Choose an area to find nearby stations.'))}</p></div>}
+        <div className="rg-s35-atlas-map" role="region" aria-label={t('Harta Finder','Finder map')}>{map}</div>
+        <aside className="rg-s35-atlas-results" ref={sheetRef}>
+          {parking&&unified?<section className="rg-finder-parking">
+            <button type="button" className="rg-finder-parking-toggle" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+              <ParkingCircle size={18}/>{t('Locul de parcare','Parking spot')}<ChevronDown size={16}/>
+            </button>
+            <div className="rg-finder-parking-content">
+              <SmartParkingQa accountId={accountId} language={unified.language} onSpot={setSpot}
+                onRecenter={place=>setCameraTarget(locationMapArea(place,17))}/>
+            </div>
+          </section>:<>
+            {results}
+            {status==='loading'&&<div className="rg-atlas-skeleton" aria-hidden="true"><span/><span/><span/></div>}
+            {status==='idle'&&<div className="rg-s35-atlas-empty"><MapPin size={24}/><p>{t('Alege zona pentru căutare','Choose a search area')}</p></div>}
+          </>}
         </aside>
       </div>
 
-      {filterOpen&&<SignatureDialog title={t('Filtre și sortare','Filters and sorting')} icon={SlidersHorizontal}
+      {filterOpen&&!parking&&<SignatureDialog title={t('Filtre și sortare','Filters and sorting')} icon={SlidersHorizontal}
         compact busy={false} onClose={()=>setFilterOpen(false)}><div className="sf-body">
       <div className="ac-finder-filters">
         <fieldset className="ac-finder-radius"><legend>{t('Rază','Radius')}</legend>
           {finderRadii.map(value=><button type="button" key={value} disabled={locked} aria-pressed={radius===value}
-            onClick={()=>{setRadius(value);resetResults();}}>{value} km</button>)}
+            onClick={()=>{setRadius(value);}}>{value} km</button>)}
         </fieldset>
         <div className="ac-finder-inline">
           {mode==='service'?<label>{t('Specializare','Specialisation')}
-            <FilterSelect value={category} disabled={locked} onChange={event=>{setCategory(event.target.value as Speciality);resetResults();}}>
+            <FilterSelect value={category} disabled={locked} onChange={event=>{setCategory(event.target.value as Speciality);}}>
               {Object.entries(serviceLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}
             </FilterSelect></label>:<>
             <label>{t('Carburant','Fuel')}<FilterSelect value={fuel} disabled={locked}
-              onChange={event=>{setFuel(event.target.value as FuelKind);resetResults();}}>
+              onChange={event=>{setFuel(event.target.value as FuelKind);}}>
               {fuelTypes.map(type=><option key={type} value={type}>{fuelLabels[type]}</option>)}
             </FilterSelect></label>
             <label>{t('Sortează','Sort by')}<FilterSelect value={sort} onChange={event=>setSort(event.target.value as typeof sort)}>
@@ -322,12 +439,12 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
           </>}
         </div>
       </div>
-        <button type="button" className="button primary" onClick={()=>{
-          setFilterOpen(false);
-          if(origin&&!locked&&status==='idle')void search();
-        }}>{t('Arată rezultatele','Show results')}</button>
+        {mode==='fuel'&&unified?.vehicleOptions}
+        <button type="button" className="button primary" onClick={()=>setFilterOpen(false)}>{t('Arată rezultatele','Show results')}</button>
       </div></SignatureDialog>}
-      <small><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> · {t('Distanțe în linie dreaptă','Straight-line distances')}</small>
-    </div>
-  </ToolPanel>;
+      {!unified&&<small><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> · {t('Distanțe în linie dreaptă','Straight-line distances')}</small>}
+    </div>;
+  if(unified)return atlas;
+  return <ToolPanel id={'signature28-'+mode} title={finderTabs[mode]}
+    icon={service?<Wrench size={20}/>:<Fuel size={20}/>}>{atlas}</ToolPanel>;
 }

@@ -41,6 +41,7 @@ export const finderServices = {
   diagnostics: 'diagnostics',
   inspection: 'inspection',
   body: 'body_repair',
+  climate: 'air_conditioning',
 } as const;
 export type FinderService = keyof typeof finderServices;
 export type ConfirmedService = Exclude<FinderService,'general'>;
@@ -62,6 +63,7 @@ export type AutoPoint = {
   mapLabel?: string;
   mapSelected?: boolean;
   mapOrigin?: boolean;
+  mapCount?: number;
 };
 
 export const defaultAutoPointsArea: MapArea = { latitude: 45.75, longitude: 21.23, zoom: 13 };

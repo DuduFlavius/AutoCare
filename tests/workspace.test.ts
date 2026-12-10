@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  finderHome,
+  finderMode,
+  finderTabs,
   translationSource,
   workspaceSections,
   premiumWorkspaceNames,
@@ -31,6 +34,7 @@ test('Application navigation preserves every existing functional section, includ
     'Setări',
     'Cont',
     'Feedback',
+    finderHome,
     ...premiumWorkspaceNames,
   ];
   assert.deepEqual(new Set(workspaceSections.map((s) => s.id)), new Set(expected));
@@ -79,4 +83,14 @@ test('AutoCare AI URLs preserve the selected vehicle', () => {
   const href = workspaceHref('/cont?tab=Garaj&vehicle=old', 'AutoCare AI', 'selected');
   assert.equal(href, '/cont?tab=AutoCare+AI&vehicle=selected');
   assert.equal(workspaceHref(href, 'Documente'), '/cont?tab=Documente');
+});
+
+test('Finder and existing Premium bookmarks remain independently addressable',()=>{
+  assert.equal(normalizeWorkspaceTab(finderHome),finderHome);
+  for(const mode of ['fuel','service','parking'] as const){
+    const href=workspaceHref('/cont',finderTabs[mode]);
+    const entry=new URL(href,'https://autocare.invalid').searchParams.get('tab');
+    assert.equal(finderMode(normalizeWorkspaceTab(entry)),mode);
+  }
+  assert.equal(finderMode('AutoCare Money'),undefined);
 });

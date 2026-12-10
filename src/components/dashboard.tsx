@@ -38,6 +38,7 @@ import { DocumentVault } from './application/document-vault';
 import './application/mobile-reference.css';
 import './application/workspace-frame.css';
 import './application/maintenance-timeline.css';
+import { UnifiedFinder } from './application/unified-finder';
 import { premiumModuleEntries } from './application/premium-intelligence-hub';
 import {SignatureStudio} from './application/signature34-studio';
 import './application/signature331.css';
@@ -52,7 +53,7 @@ import { ManualSuggestions } from './search-suggestions';
 import { WorkspaceNavigation, WorkspaceLauncher, WorkspaceContext, WorkspacePreferences, WorkspaceModuleHeader } from './app-workspace';
 import { relevantResults } from '@/lib/relevant-search';
 import { canonicalVehicleMake, vehicleMakeAliases } from '@/lib/vehicle-catalog-local';
-import { normalizeWorkspaceTab, premiumWorkspaceNames, workspaceHref, workspaceSections, workspaceVehicleTab } from '@/lib/workspace';
+import { finderHome, finderMode, finderTabs, normalizeWorkspaceTab, premiumWorkspaceNames, workspaceHref, workspaceSections, workspaceVehicleTab } from '@/lib/workspace';
 import SiteLanguage from './site-language';
 import ApplicationHome from './application/home';
 import {RacingMaintenance,RacingCalendar} from './application/racing-screens';
@@ -843,7 +844,13 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     }
   })();
   const needsVehicle = !activeCars.length;
-  const standalonePremium = premiumWorkspaceNames.some(name=>name===tab);
+  const currentFinderMode=finderMode(tab);
+  const finderPage=tab===finderHome||!!currentFinderMode;
+  const finderEntries=finderPage&&data?.premium&&!previewData?premiumModuleEntries(language,false):[];
+  const finderModes=(['fuel','service','parking'] as const).filter(mode=>
+    finderEntries.some(entry=>entry.enabled&&entry.name===finderTabs[mode]));
+  const activeFinderMode=currentFinderMode??finderModes[0];
+  const standalonePremium = finderPage||premiumWorkspaceNames.some(name=>name===tab);
   const showPremiumModules = premiumWebRelease() && !!data?.premium;
   const openVehicleForm = () => setModal({kind:'vehicle'});
   const fromDate =
@@ -1232,7 +1239,15 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                 onArchive={vehicle => { setError(''); setArchiveVehicleTarget(vehicle); }} onSelect={selectVehicle} onRefresh={refresh}
               />
             )}
-            {standalonePremium && <SignatureStudio tab={tab} language={language} preview={!!previewData} premium={data.premium} navigate={navigate}>
+            {finderPage && <SignatureStudio tab={finderHome} language={language} preview={!!previewData} premium={data.premium} navigate={navigate}>
+              {accountId&&activeFinderMode&&finderModes.includes(activeFinderMode)
+                ?<UnifiedFinder key={accountId} mode={activeFinderMode} modes={finderModes} data={data} language={language}
+                  accountId={accountId} money={moneyDisplay} navigate={navigate} onMode={mode=>void navigate(finderTabs[mode])}
+                  smartDriveAvailable={(androidApk||webSmartDriveQa)&&smartDriveEnabled}/>
+                :<section className="ac-empty-premium"><h2>{language==='en'?'Finder unavailable':'Finder indisponibil'}</h2>
+                  <button type="button" onClick={()=>navigate('Premium')}>AutoCare Premium</button></section>}
+            </SignatureStudio>}
+            {standalonePremium && !finderPage && <SignatureStudio tab={tab} language={language} preview={!!previewData} premium={data.premium} navigate={navigate}>
               {data.premium && premiumModuleEntries(language,!!previewData).some(entry=>entry.enabled&&entry.name===tab) ? <>
                 {tab==='Digital Passport'&&<DigitalPassport key={data.profile.userId+':'+(vehicleDetail||'primary')} data={data} today={nowDate}
                   currency={currency} preview={!!previewData} money={moneyDisplay} initialVehicleId={vehicleDetail}

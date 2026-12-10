@@ -5,12 +5,22 @@ export const mobileWorkspaceSections = [
   { id: 'Plan întreținere', ro: 'Condu', en: 'Drive' },
   { id: 'Mai multe', ro: 'Mai multe', en: 'More' },
 ] as const;
+export const finderTabs = {
+  fuel:'AutoCare Fuel Finder', service:'AutoCare Service Finder', parking:'Smart Parking',
+} as const;
+export type FinderMode = keyof typeof finderTabs;
+export const finderHome = 'AutoCare Finder';
+export function finderMode(tab:string): FinderMode|undefined {
+  return (Object.keys(finderTabs) as FinderMode[]).find(mode=>finderTabs[mode]===tab);
+}
+
 export const premiumWorkspaceNames = ['AutoCare Scan', 'AutoCare Predict', 'AutoCare Money', 'Digital Passport', 'Smart Alerts', 'Monthly Review', 'Mechanic AI', 'AutoCare Family', 'AutoCare Travel', 'Smart Parking', 'Tire Manager', 'AutoCare Business', 'Accident Assist', 'AutoCare Cloud', 'AutoCare Market Value', 'AutoCare Fuel Finder', 'AutoCare Recall Monitor', 'AutoCare Service Finder', 'AutoCare Battery Monitor', 'AutoCare OBD Connect'] as const;
 export const workspaceSections = [
   {id:'Centru de ajutor',ro:'Centrul de ajutor',en:'Help Center',group:'help',icon:'support'},
   {id:'Feedback',ro:'Trimite feedback',en:'Send feedback',group:'help',icon:'support'},
   { id: 'Cont', ro: 'Cont', en: 'Account', group: 'account', icon: 'settings' },
   { id: 'Dashboard', ro: 'Acasă', en: 'Home', group: 'overview', icon: 'home' },
+  { id: finderHome, ro: finderHome, en: finderHome, group: 'care', icon: 'route' },
   { id: 'Garaj', ro: 'Garajul meu', en: 'My garage', group: 'garage', icon: 'car' },
   { id: 'AutoCare AI', ro: 'AutoCare AI', en: 'AutoCare AI', group: 'garage', icon: 'premium' },
   { id: 'Documente', ro: 'Documente', en: 'Documents', group: 'garage', icon: 'files' },

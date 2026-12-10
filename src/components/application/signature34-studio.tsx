@@ -1,7 +1,7 @@
 'use client';
 
 import {useId,useState,type ReactNode} from 'react';
-import {ArrowLeft, ChevronDown, LayoutGrid} from 'lucide-react';
+import {ArrowLeft, ChevronDown, LayoutGrid, MapPin} from 'lucide-react';
 import {SignatureDialog} from '../signature-form';
 import {PremiumModuleDirectory,premiumModuleEntries} from './premium-intelligence-hub';
 import './signature34.css';
@@ -9,7 +9,7 @@ import './signature35.css';
 import './signature36.css';
 
 const signature35Modules: Record<string, string> = {
-  "AutoCare Service Finder":"finder", "Mechanic AI":"mechanic", "AutoCare Money":"money",
+  "AutoCare Finder":"finder", "AutoCare Service Finder":"finder", "Mechanic AI":"mechanic", "AutoCare Money":"money",
   "AutoCare OBD Connect":"obd", "AutoCare Scan":"scan",
 };
 
@@ -20,7 +20,7 @@ export function SignatureStudio({tab,language,preview,premium,navigate,children}
   const en=language==='en';
   const entries=premium?premiumModuleEntries(language,preview).filter(entry=>entry.enabled):[];
   const item=entries.find(entry=>entry.name===tab);
-  const Icon=item?.icon??LayoutGrid;
+  const Icon=tab==='AutoCare Finder'?MapPin:item?.icon??LayoutGrid;
   const edition=signature35Modules[tab]??"workspace";
   return <section data-signature35={edition} className="ac-standalone-premium ac-v34-studio" aria-labelledby="workspace-page-title" data-workspace-ui>
     <header className="rg-s35-masthead">
@@ -30,7 +30,7 @@ export function SignatureStudio({tab,language,preview,premium,navigate,children}
         <button type="button" className="ac-v34-back" onClick={()=>navigate('Premium')}>
           <ArrowLeft size={17} aria-hidden="true"/><span>{en?'Premium directory':'Directorul Premium'}</span>
         </button>
-        {item&&<button type="button" className="ac-v34-directory" onClick={()=>setDirectory(true)} aria-label={en?'Switch Premium module':'Schimbă modulul Premium'}>
+        {(item||tab==='AutoCare Finder')&&<button type="button" className="ac-v34-directory" onClick={()=>setDirectory(true)} aria-label={en?'Switch Premium module':'Schimbă modulul Premium'}>
           <LayoutGrid size={18} aria-hidden="true"/>
         </button>}
       </div>

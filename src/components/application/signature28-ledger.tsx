@@ -26,6 +26,7 @@ export function useSignatureLedger(accountId:string, vehicleId:string) {
   const [status,setStatus] = useState('');
   const [busy,setBusy] = useState(false);
   const [loading,setLoading] = useState(Boolean(vehicleId));
+  const [loadedFor,setLoadedFor] = useState('');
   const [reload,setReload] = useState(0);
   const scope = useRef(vehicleId);
   scope.current = vehicleId;
@@ -37,21 +38,24 @@ export function useSignatureLedger(accountId:string, vehicleId:string) {
   useEffect(() => {
     const controller = new AbortController();
     if(!vehicleId)return;
+    setLoading(true);
+    setStatus('');
     void signatureRequest<StoredSignatureEntry[]>(accountId,path+'?vehicle='+encodeURIComponent(vehicleId),{signal:controller.signal})
-      .then(data => {if (!controller.signal.aborted) {setRows(data);setStatus('');}})
+      .then(data => {if (!controller.signal.aborted) {setRows(data);setLoadedFor(vehicleId);setStatus('');}})
       .catch(() => {if (!controller.signal.aborted) setStatus('load-error');})
       .finally(() => {if (!controller.signal.aborted) setLoading(false);});
     return () => controller.abort();
   },[accountId,vehicleId,reload]);
 
-  return {rows, status, busy:busy||loading||status==='load-error',
+  const ready=!!vehicleId&&loadedFor===vehicleId;
+  return {rows:ready?rows:[], status, busy:busy||loading||!ready||status==='load-error',
     retry() {
       setLoading(true);
       setStatus('');
       setReload(value=>value+1);
     },
     async save(entry:SignatureEntry) {
-      if (!vehicleId || loading || saving.current) return false;
+      if (!ready || loading || saving.current) return false;
       const parsed = signatureEntry.safeParse(entry);
       if (!parsed.success) {setStatus('invalid');return false;}
       const key = JSON.stringify([vehicleId,parsed.data]);
@@ -70,7 +74,7 @@ export function useSignatureLedger(accountId:string, vehicleId:string) {
       } finally {saving.current = false;setBusy(false);}
     },
     async remove(id:string) {
-      if (loading || saving.current) return;
+      if (!ready || loading || saving.current) return;
       saving.current = true;
       setBusy(true);
       try {

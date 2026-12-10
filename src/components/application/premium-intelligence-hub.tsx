@@ -1,5 +1,6 @@
 'use client';
 
+import {finderHome,finderMode} from '@/lib/workspace';
 import { Activity, BatteryCharging, BellRing, CalendarClock, ChevronRight, FileScan, FolderLock, Fuel, Search, ShieldAlert, TrendingUp, WalletCards, Users, Route, MapPin, CircleDot, Building2, Camera, Cloud, Wrench } from 'lucide-react';
 
 import { useState } from 'react';
@@ -80,9 +81,12 @@ export function PremiumModuleDirectory({language, navigate, preview, current, co
 }
 
 export function PremiumIntelligenceHub({language,navigate,preview}:{language:'ro'|'en';navigate:(tab:string)=>void;preview?:boolean}) {
-  if(!premiumModuleEntries(language,preview).some(item=>item.enabled))return null;
+  const enabled=premiumModuleEntries(language,preview).filter(item=>item.enabled);
+  if(!enabled.length)return null;
   return <section className="rg-s35-hub" data-workspace-ui aria-labelledby="premium-intelligence-title">
     <h2 id="premium-intelligence-title">Premium Intelligence</h2>
+    {enabled.some(item=>finderMode(item.name))&&<button type="button" className="button rg-finder-entry"
+      onClick={()=>navigate(finderHome)}><MapPin size={17} aria-hidden="true"/>AutoCare Finder</button>}
     <PremiumModuleDirectory language={language} navigate={navigate} preview={preview}/>
   </section>;
 }

@@ -10,7 +10,7 @@ import {signatureRequest} from './signature-request';
 import styles from './premium-experiences.module.css';
 import {SignatureMapWorkspace} from './signature34-studio';
 
-type ParkingSpot = {latitude:number; longitude:number; accuracy:number; savedAt:number; address?:string};
+export type ParkingSpot = {latitude:number; longitude:number; accuracy:number; savedAt:number; address?:string};
 const retentionMs = 7 * 24 * 60 * 60 * 1000;
 const noTrack: GPSFix[] = [];
 
@@ -26,7 +26,8 @@ function readSpot(storageKey:string) {
   return null;
 }
 
-export function SmartParkingQa({accountId,language}:{accountId:string; language:'ro'|'en'}) {
+export function SmartParkingQa({accountId,language,onSpot,onRecenter}:{accountId:string; language:'ro'|'en';
+  onSpot?:(spot:ParkingSpot|null)=>void;onRecenter?:(spot:ParkingSpot)=>void}) {
   const storageKey = 'autocare:qa-parking:' + accountId;
   const [spot,setSpot] = useState<ParkingSpot | null>(null);
   const [distance,setDistance] = useState<number|null>(null);
@@ -62,6 +63,8 @@ export function SmartParkingQa({accountId,language}:{accountId:string; language:
     return ()=>window.clearTimeout(timeout);
   },[spot,storageKey]);
 
+  useEffect(()=>onSpot?.(spot),[onSpot,spot]);
+
   function locate(action:'mark'|'measure') {
     setStatus(null);
     if (!navigator.geolocation) {setStatus('location');return;}
@@ -80,6 +83,7 @@ export function SmartParkingQa({accountId,language}:{accountId:string; language:
         const next = {latitude:coords.latitude,longitude:coords.longitude,accuracy:coords.accuracy,savedAt:Date.now()};
         localStorage.setItem(storageKey,JSON.stringify(next));
         setSpot(next);
+        onRecenter?.(next);
         setDistance(null);
       } catch {setStatus('storage');}
       finally {setPending(false);}
@@ -127,12 +131,7 @@ export function SmartParkingQa({accountId,language}:{accountId:string; language:
     storage:t('Locul nu poate fi accesat în stocarea browserului.','The parking spot cannot be accessed in browser storage.'),
     address:t('Adresa nu este disponibilă. Marcajul salvat rămâne pe hartă.','The address is unavailable. The saved pin remains on the map.'),
   };
-  return <SignatureMapWorkspace tone="parking" label={t('Harta parcării','Parking map')} sheetLabel={t('Detalii parcare','Parking details')}
-    map={<div className="ac-v34-parking-map" key={spot?.savedAt??'idle'}>
-        <RoadMapView points={noTrack} active={false} english={language==='en'} destination={spot}
-          initialArea={spot?{latitude:spot.latitude,longitude:spot.longitude,zoom:17}:{latitude:45.8,longitude:24.9,zoom:6.5}}/>
-      </div>}
-    sheet={<section className={styles.parking} aria-label="Smart Parking" data-workspace-ui>
+  const sheet=<section className={styles.parking} aria-label="Smart Parking" data-workspace-ui>
     <div className={styles.hero}>
       <MapPin size={24} aria-hidden="true"/>
       <div><h3>{spot?t('Loc de parcare salvat','Saved parking spot'):t('Unde ai parcat?','Where did you park?')}</h3>
@@ -152,6 +151,7 @@ export function SmartParkingQa({accountId,language}:{accountId:string; language:
         <MapPin size={16}/>{pending?t('Se caută locația…','Finding your location…'):spot?t('Actualizează locul','Update spot'):t('Marchează locul','Mark parking spot')}
       </button>
       {spot&&<>
+        {onRecenter&&<button type="button" onClick={()=>onRecenter(spot)}><LocateFixed size={16}/>{t('Arată pe hartă','Show on map')}</button>}
         <button type="button" className="button" disabled={pending} onClick={()=>locate('measure')}><LocateFixed size={16}/>{t('Calculează distanța','Check distance')}</button>
         {!spot.address&&<button type="button" disabled={addressPending} onClick={()=>void resolveAddress()}>{addressPending?t('Se caută adresa…','Finding the address…'):t('Identifică adresa','Find the address')}</button>}
         <a className="button" rel="noopener noreferrer" target="_blank"
@@ -162,5 +162,11 @@ export function SmartParkingQa({accountId,language}:{accountId:string; language:
     </div>
     {spot&&<small className={styles.footnote}><ShieldCheck size={14}/>{t('Pentru adresă sau indicații, locația este transmisă furnizorului doar la cererea ta.','Finding an address or directions shares the location with the respective provider when requested.')}</small>}
     {status&&<p role="status">{messages[status]}</p>}
-    </section>}/>;
+    </section>;
+  if(onSpot)return sheet;
+  return <SignatureMapWorkspace tone="parking" label={t('Harta parcării','Parking map')} sheetLabel={t('Detalii parcare','Parking details')}
+    map={<div className="ac-v34-parking-map" key={spot?.savedAt??'idle'}>
+      <RoadMapView points={noTrack} active={false} english={language==='en'} destination={spot}
+        initialArea={spot?{latitude:spot.latitude,longitude:spot.longitude,zoom:17}:{latitude:45.8,longitude:24.9,zoom:6.5}}/>
+    </div>} sheet={sheet}/>;
 }

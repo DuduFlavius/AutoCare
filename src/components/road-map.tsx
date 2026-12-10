@@ -27,6 +27,7 @@ export default function RoadMapView({
   english = false,
   history = false,
   initialArea,
+  cameraTarget,
   onAreaChange,
   autoPoints,
   onAutoPoint,
@@ -54,6 +55,7 @@ export default function RoadMapView({
   english?: boolean;
   history?: boolean;
   initialArea?: MapArea;
+  cameraTarget?: MapArea;
   onAreaChange?: (area: MapArea) => void;
   autoPoints?: AutoPoint[];
   onAutoPoint?: (id: string) => void;
@@ -467,6 +469,10 @@ export default function RoadMapView({
     },active?425:0);
   }, [points, traceRoads, loading, active, visible, cameraRevision]);
   useEffect(()=>{
+    if(!cameraTarget||loading||failed)return;
+    map.current?.jumpTo({center:[cameraTarget.longitude,cameraTarget.latitude],zoom:cameraTarget.zoom});
+  },[cameraTarget,loading,failed]);
+  useEffect(()=>{
     const view=map.current;if(!view||loading||failed)return;
     const profile=renderQuality[effective];
     const ratio=Math.min(window.devicePixelRatio,profile.pixelRatio);
@@ -530,6 +536,7 @@ export default function RoadMapView({
         if(point.mapSelected)element.dataset.selectedPin='true';
         element.dataset.pointCategory=point.category;
         if(point.services?.[0])element.dataset.pointSpecialty=point.services[0];
+        if(point.mapCount){element.dataset.clusterPin='true';element.textContent=String(point.mapCount);}
         if(point.mapLabel){element.dataset.pricePin='true';element.textContent=point.mapLabel;}
         element.addEventListener('click', event => { event.stopPropagation(); autoPointAction.current?.(point.id); });
         pins.push(new Marker({ element }).setLngLat([point.longitude, point.latitude]).addTo(view));
@@ -565,7 +572,7 @@ export default function RoadMapView({
         <button type="button" onClick={()=>setLightSettings(false)}>{english?'Done':'Gata'}</button>
       </section>;
   if (failed) return <div className="rg-map-fallback" data-map-theme={daylight ? 'day' : 'night'}>
-    <RasterRoadMap points={points} mappedRoads={traceRoads} position={position} active={active} visible={visible} english={english} history={history} initialArea={initialArea} onAreaChange={onAreaChange} autoPoints={autoPoints} onAutoPoint={onAutoPoint} onLocate={onLocate} locating={locating} locationError={locationError} onDestination={onDestination} plannedRoute={plannedRoute} alternateRoutes={alternateRoutes} onSelectRoute={onSelectRoute} destination={destination} routeStart={routeStart}/>
+    <RasterRoadMap points={points} mappedRoads={traceRoads} position={position} active={active} visible={visible} english={english} history={history} initialArea={initialArea} cameraTarget={cameraTarget} onAreaChange={onAreaChange} autoPoints={autoPoints} onAutoPoint={onAutoPoint} onLocate={onLocate} locating={locating} locationError={locationError} onDestination={onDestination} plannedRoute={plannedRoute} alternateRoutes={alternateRoutes} onSelectRoute={onSelectRoute} destination={destination} routeStart={routeStart}/>
     {!history && <div className="rg-map-modes">{themeToggle}</div>}
     {appearance}
     <div className="rg-map-fallback-note">
