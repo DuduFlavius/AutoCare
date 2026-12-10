@@ -26,6 +26,7 @@ export default function RoadMapView({
   visible=true,
   english = false,
   history = false,
+  finder = false,
   initialArea,
   cameraTarget,
   onAreaChange,
@@ -54,6 +55,7 @@ export default function RoadMapView({
   visible?: boolean;
   english?: boolean;
   history?: boolean;
+  finder?: boolean;
   initialArea?: MapArea;
   cameraTarget?: MapArea;
   onAreaChange?: (area: MapArea) => void;
@@ -99,10 +101,11 @@ export default function RoadMapView({
   const areaRef=useRef(initialArea);areaRef.current=initialArea;
 
   const daylight=mapIsDay(light,now,position??initialArea??{latitude:45.75,longitude:21.23});
-  useEffect(()=>{try{setLight(readMapLight(localStorage.getItem('smartdrive-map-light')));}catch{/* Storage may be unavailable. */}},[]);
+  const lightKey=finder?'autocare-finder-map-light':'smartdrive-map-light';
+  useEffect(()=>{try{setLight(readMapLight(localStorage.getItem(lightKey)));}catch{/* Storage may be unavailable. */}},[lightKey]);
   const updateLight=(value:MapLightSettings)=>{
     setLight(value);
-    try{localStorage.setItem('smartdrive-map-light',JSON.stringify(value));}catch{/* Use the preference for this session. */}
+    try{localStorage.setItem(lightKey,JSON.stringify(value));}catch{/* Use the preference for this session. */}
   };
   const dayRef=useRef(daylight);dayRef.current=daylight;
   const animationFrame=useRef(0),displayPosition=useRef<GPSFix|null>(null),displayBearing=useRef(0);
@@ -187,7 +190,7 @@ export default function RoadMapView({
           const view = new lib.Map({
             container: host.current,
             style,
-            transformStyle: (_previous, next) => streetOnlyStyle(next,dayRef.current),
+            transformStyle: (_previous, next) => streetOnlyStyle(next,dayRef.current,finder),
             center: initial ? [initial.longitude, initial.latitude] : p ? [p.longitude, p.latitude] : [24.9668, 45.9432],
             zoom: initial?.zoom ?? (p ? 15.8 : 5.2),
             maxZoom: 19,
@@ -332,7 +335,7 @@ export default function RoadMapView({
       map.current?.remove();
       map.current = null;
     };
-  }, [english, history, opened, mapAttempt]);
+  }, [english, history, opened, mapAttempt, finder]);
   const priorRouteMatch = useRef<RouteCameraMatch | undefined>(undefined);
   const previousPositionSegment = useRef<string | undefined>(undefined);
   const turnDistance = useRef(untilTurn);
@@ -552,15 +555,24 @@ export default function RoadMapView({
       view.setPaintProperty('directions-line','line-color',(daylight?plannedRoutePaint.day:plannedRoutePaint.night).line);
       view.setPaintProperty('directions-alternates-line','line-color',daylight?'#607797':'#97a7c9');
     }
-    const styled=streetOnlyStyle(view.getStyle(),daylight);
+    const styled=streetOnlyStyle(view.getStyle(),daylight,finder);
     for(const layer of styled.layers){if(!view.getLayer(layer.id)||['directions','trip'].some(id=>layer.id.startsWith(id)))continue;
       for(const [property,value] of Object.entries(layer.paint||{}))view.setPaintProperty(layer.id,property as keyof AllPaintProperties,value);
     }
-  },[daylight,loading,failed]);
+  },[daylight,loading,failed,finder]);
   const themeToggle = <button type="button" aria-label={english ? 'Map theme' : 'Tema hărții'} aria-expanded={lightSettings} onClick={() => setLightSettings(open => !open)}>
-    {daylight ? <Sun size={18}/> : <Moon size={18}/>}<small>{light.mode === 'auto' ? 'Auto' : daylight ? (english ? 'Day' : 'Zi') : (english ? 'Night' : 'Noapte')}</small>
+    {finder?<Layers size={18}/>:daylight ? <Sun size={18}/> : <Moon size={18}/>}<small>{finder?(light.mode==='day'?'Light':light.mode==='night'?'Dark':'Standard'):light.mode === 'auto' ? 'Auto' : daylight ? (english ? 'Day' : 'Zi') : (english ? 'Night' : 'Noapte')}</small>
   </button>;
-  const appearance = !history && lightSettings && <section className="sd-map-light" aria-label={english?'Map appearance':'Aspectul hărții'}>
+  const finderAppearance = finder && lightSettings && <section className="sd-map-light rg-finder-map-appearance" aria-label={english?'Map style':'Stilul hărții'}>
+    <strong>{english?'Map style':'Stilul hărții'}</strong>
+    <div>{([
+      ['auto','Standard',Layers],['day','Light',Sun],['night','Dark',Moon],
+    ] as const).map(([mode,label,Icon])=><button type="button" key={mode} aria-pressed={light.mode===mode}
+      onClick={()=>{updateLight({...light,mode});setLightSettings(false);}}>
+      <Icon size={16} aria-hidden="true"/>{label}
+    </button>)}</div>
+  </section>;
+  const appearance = !finder && !history && lightSettings && <section className="sd-map-light" aria-label={english?'Map appearance':'Aspectul hărții'}>
         <label>{english?'Map appearance':'Aspectul hărții'}<select value={light.mode} onChange={event=>updateLight({...light,mode:event.target.value as MapLightSettings['mode']})}>
           <option value="auto">{english?'AutoCare Automatic':'AutoCare Automat'}</option><option value="day">{english?'AutoCare Premium Day':'AutoCare Premium Zi'}</option><option value="night">{english?'AutoCare Premium Night':'AutoCare Premium Noapte'}</option><option value="schedule">{english?'Custom schedule':'Program personalizat'}</option>
         </select></label>
@@ -575,7 +587,7 @@ export default function RoadMapView({
   if (failed) return <div className="rg-map-fallback" data-map-theme={daylight ? 'day' : 'night'}>
     <RasterRoadMap points={points} mappedRoads={traceRoads} position={position} active={active} visible={visible} english={english} history={history} initialArea={initialArea} cameraTarget={cameraTarget} onAreaChange={onAreaChange} autoPoints={autoPoints} onAutoPoint={onAutoPoint} onLocate={onLocate} locating={locating} locationError={locationError} onDestination={onDestination} plannedRoute={plannedRoute} alternateRoutes={alternateRoutes} onSelectRoute={onSelectRoute} destination={destination} routeStart={routeStart}/>
     {!history && <div className="rg-map-modes">{themeToggle}</div>}
-    {appearance}
+    {finderAppearance || appearance}
     <div className="rg-map-fallback-note">
       <span>{english ? '2D map' : 'Hartă 2D'}</span>
       <button type="button" onClick={() => {setLoading(true);setFailed(false);setMapAttempt(attempt=>attempt+1);}}>
@@ -587,13 +599,13 @@ export default function RoadMapView({
     <div className="ac-road-map" data-workspace-ui data-map-theme={daylight ? 'day' : 'night'} data-map-quality={effective}>
       <div ref={host} className="ac-road-map-canvas" aria-label={english ? 'Interactive street map' : 'Hartă rutieră interactivă'}/>
       {!history && <div className="rg-map-modes">
-        <button type="button" disabled={!renderQuality[effective].pitch} aria-pressed={perspective&&renderQuality[effective].pitch>0}
+        {!finder&&<button type="button" disabled={!renderQuality[effective].pitch} aria-pressed={perspective&&renderQuality[effective].pitch>0}
           aria-label={english ? 'Toggle 2D or 3D' : 'Comută 2D sau 3D'} onClick={() => setPerspective(value => !value)}>
           <Layers size={18}/>{perspective&&renderQuality[effective].pitch>0?'3D':'2D'}
-        </button>
+        </button>}
         {themeToggle}
       </div>}
-      {appearance}
+      {finderAppearance || appearance}
       <span className="ac-road-map-status">
         {initialArea && active ? (english ? 'GPS · GUIDANCE' : 'GPS · GHIDARE') : history ? (english ? 'TRIP HISTORY' : 'TRASEU SALVAT') : active
           ? english

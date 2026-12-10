@@ -112,11 +112,11 @@ export function alternateRouteGeometry(variants: RouteVariant[]): GeoJSON.Featur
 export const roadMapStyle = 'https://tiles.openfreemap.org/styles/fiord';
 
 /** Keep OSM's topology, source filters and labels. Rebuild the navigation hierarchy around stroked roads. */
-export function streetOnlyStyle(style: StyleSpecification, day = false): StyleSpecification {
-  const background=day?'#f1f3eb':'#101f29';
-  const roadEdge=day?'#becbd1':'#162c38';
+export function streetOnlyStyle(style: StyleSpecification, day = false, finder = false): StyleSpecification {
+  const background=day?(finder?'#f2eee5':'#f1f3eb'):'#101f29';
+  const roadEdge=day?(finder?'#aab5bd':'#becbd1'):'#162c38';
   const street=day?'#ffffff':'#405a68';
-  const major=day?'#fff7dc':'#536978';
+  const major=day?(finder?'#fff1c6':'#fff7dc'):'#536978';
   const motorway=day?'#f4c982':'#748ba0';
   const isStreet=(id:string)=>id==='highway_minor'||id==='autocare-local-casing';
   const width=(low:number,mid:number,high:number):LineLayerSpecification['paint']=>({
@@ -139,7 +139,7 @@ export function streetOnlyStyle(style: StyleSpecification, day = false): StyleSp
       }
       if(/building/.test(layer.id))return [{...layer,minzoom:15,paint:{...layer.paint,
         'fill-color':day?'#dae2e1':'#26383f','fill-opacity':day?.42:.35}}];
-      const color=/water/.test(layer.id)?(day?'#bcdbe7':'#224653'):/park|wood|grass/.test(layer.id)?(day?'#dcead8':'#233d36'):/landuse_residential/.test(layer.id)?(day?'#e9eef0':'#1c2e36'):null;
+      const color=/water/.test(layer.id)?(day?(finder?'#a9d8ed':'#bcdbe7'):'#224653'):/park|wood|grass/.test(layer.id)?(day?(finder?'#cde4c8':'#dcead8'):'#233d36'):/landuse_residential/.test(layer.id)?(day?'#e9eef0':'#1c2e36'):null;
       return [color?{...layer,paint:{...layer.paint,'fill-color':color}}:layer];
     }
     if(layer.type==='line'&&(/road|highway|^autocare-local-casing$/.test(layer.id))&&!/rail|tunnel|bridge|pier/.test(layer.id)){
@@ -166,9 +166,12 @@ export function streetOnlyStyle(style: StyleSpecification, day = false): StyleSp
     }
     if(!/shield/.test(layer.id))delete layout['icon-image'];
     if(!layout['text-field']&&!layout['icon-image'])return [];
-    if(layer.id.startsWith('highway_name'))layout['text-size']=['interpolate',['linear'],['zoom'],12,10,16,12,19,14];
+    if(layer.id.startsWith('highway_name')){
+      layout['text-size']=['interpolate',['linear'],['zoom'],12,finder?11:10,16,finder?13:12,19,finder?15:14];
+    }
     return [{...layer,layout,paint:{...layer.paint,
-      'text-color':day?'#233d45':'#d8e6e8','text-halo-color':background,'text-halo-width':1.55}}];
+      'text-color':day?(finder?'#172e38':'#233d45'):(finder?'#edf7fb':'#d8e6e8'),
+      'text-halo-color':background,'text-halo-width':finder?1.8:1.55}}];
   });
   return {...style,layers};
 }

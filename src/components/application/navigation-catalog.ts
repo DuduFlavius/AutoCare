@@ -2,8 +2,7 @@ import {
   Activity, BatteryCharging, BellRing, CalendarDays, CarFront, CircleDot, CircleHelp, Cloud,
   CreditCard, Database, FileBarChart, FileScan, Files, Fuel, Gauge, Headset, History,
   House, MapPin, MessageSquare, Navigation, Route, Settings2, ShieldAlert, ShieldCheck,
-  Sparkles, Star, TrendingUp, UserRound, Users, Wallet, Wrench, Building2, Camera,
-} from 'lucide-react';
+  Sparkles, Star, TrendingUp, UserRound, Users, Wallet, Wrench, Building2, Camera,ParkingCircle} from 'lucide-react';
 import {finderAvailable, finderModeEnabled} from '@/lib/premium-release-flags';
 import {finderHome, finderMode, finderTabs, normalizeWorkspaceSearch, workspaceSections} from '@/lib/workspace';
 import {premiumModuleEntries} from './premium-intelligence-hub';
@@ -33,9 +32,9 @@ const definitions: Definition[] = [
   {id:finderHome,group:'driving',icon:MapPin,keywords:'parcare service benzinărie încărcare spălătorie vulcanizare ITP piese parking fuel'},
   {id:'AutoCare Travel',group:'driving',icon:Route,ro:'Travel',en:'Travel'},
   ...([
-    ['service',Wrench],['parking',MapPin],['inspection',ShieldCheck],['tyres',CircleDot],
+    ['service',Wrench],['parking',ParkingCircle],['inspection',ShieldCheck],['tyres',CircleDot],
     ['wash',Sparkles],['charging',BatteryCharging],['parts',Wrench],
-  ] as const).map(([mode,icon]):Definition=>({id:finderTabs[mode],group:'driving',icon,keywords:mode==='parking'?'parcare mașina mea loc salvat':undefined,copy:['Categorie în AutoCare Finder','Category in AutoCare Finder']})),
+  ] as const).map(([mode,icon]):Definition=>({id:finderTabs[mode],group:'driving',icon,keywords:mode==='parking'?'parcare mașina mea loc salvat unde am parcat':undefined,copy:mode==='parking'?['Parcări publice și locul salvat al mașinii','Public parking and your saved parking spot']:['Categorie în AutoCare Finder','Category in AutoCare Finder']})),
   {id:'Cheltuieli',group:'finance',icon:Wallet,copy:['Sume, categorii și comparații','Spending, categories and comparisons']},
   {id:finderTabs.fuel,group:'finance',icon:Fuel,ro:'Alimentare în Finder',en:'Fuel in Finder',keywords:'combustibil benzinărie motorină petrol'},
   {id:'AutoCare Money',group:'finance',icon:Wallet},

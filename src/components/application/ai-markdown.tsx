@@ -6,6 +6,7 @@ import { Fragment, type ReactNode } from 'react';
 const workspaceLinks = new Set([
   '/cont?tab=AutoCare+AI&scan=1',
   '/cont?tab=Digital+Passport',
+  '/cont?tab=Premium#premium-mechanic-folder',
   '/cont?tab=Rapoarte',
   '/cont?tab=Notific%C4%83ri',
 ]);

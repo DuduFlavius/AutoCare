@@ -71,8 +71,9 @@ before(async () => {
       mail.push(JSON.parse(String(init?.body)));
       return Response.json({ id: 'mail-' + mail.length });
     }
-    if (String(input).startsWith('https://photon.komoot.io/api/')) {
-      const url = new URL(String(input));
+    const requestUrl = new URL(String(input));
+    if (requestUrl.origin === 'https://photon.komoot.io' && /^\/api\/?$/.test(requestUrl.pathname)) {
+      const url = requestUrl;
       assert.equal(url.searchParams.get('q'), 'Calea Șagului 100');
       assert.equal(url.searchParams.get('lat'), '45.72');
       return Response.json({ features: [
@@ -148,7 +149,11 @@ test('01 Registration, email verification, login, session and wrong password', a
 test('browser navigation endpoints require authentication, validate input and return actual provider results',async()=>{
  requestRadius=null;
  for(const route of ['smartdrive/destinations','smartdrive/directions'])assert.equal((await call(route,'POST',{},'')).status,401);
- assert.equal((await call('smartdrive/destinations','POST',{query:'Calea Șagului 100',latitude:45.72,longitude:21.2})).status,200);
+ const search=await call('smartdrive/destinations','POST',{query:'Calea Șagului 100',latitude:45.72,longitude:21.2});
+ assert.equal(search.status,200);
+ const destinations=await search.json();
+ assert.equal(destinations.length,1);
+ assert.equal(destinations[0].name,'Calea Șagului 100');
  const response=await call('smartdrive/directions','POST',{start:{latitude:45.7,longitude:21.2},end:{latitude:45.71,longitude:21.21},accuracy:300});
  assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'private, no-store');
  assert.equal((await response.json())[0].distance,1200);assert.equal(requestRadius,'300;250');

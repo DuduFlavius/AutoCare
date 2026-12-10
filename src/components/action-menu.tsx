@@ -12,7 +12,7 @@ export function ActionMenu({label,children,disabled=false,portalContainer,trigge
  function close(focus=true){setOpen(false);if(focus)trigger.current?.focus();}
  useEffect(()=>{
   if(!open)return;
-  const frame=requestAnimationFrame(()=>panel.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus());
+  const frame=requestAnimationFrame(()=>panel.current?.querySelector<HTMLElement>('.ac-action-options :is(button:not(:disabled),a[href])')?.focus());
   const outside=(event:PointerEvent)=>{if(!panel.current?.contains(event.target as Node)&&!trigger.current?.contains(event.target as Node))close(false);};
   const key=(event:KeyboardEvent)=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();}};
   document.addEventListener('pointerdown',outside);document.addEventListener('keydown',key);

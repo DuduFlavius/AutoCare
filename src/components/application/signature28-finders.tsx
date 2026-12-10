@@ -81,16 +81,6 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
     setSheetLevel(current=>Math.max(0,Math.min(2,current+direction)) as 0|1|2);
   }
   const [parkingDetails,setParkingDetails]=useState(false);
-  const categoryRail=useRef<HTMLElement>(null);
-  useEffect(()=>{
-    const rail=categoryRail.current;
-    const active=rail?.querySelector<HTMLElement>('[aria-pressed=true]');
-    if (!rail||!active) return;
-    const margin=6;
-    const delta=active.getBoundingClientRect().left-rail.getBoundingClientRect().left;
-    if(delta<margin)rail.scrollLeft+=delta-margin;
-    else if(delta+active.offsetWidth>rail.clientWidth-margin)rail.scrollLeft+=delta+active.offsetWidth-rail.clientWidth+margin;
-  },[mode]);
   const sheetRef=useRef<HTMLElement>(null);
   const listRef=useRef<HTMLUListElement>(null);
   const selectedRef=useRef<HTMLLIElement>(null);
@@ -203,7 +193,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
   function openPoint(item:PricedStation){
     setParkingDetails(false);
     selectPoint(item.id);
-    if(unified&&mode==='service'&&origin&&(origin.accuracy??0)<=500)void showRoute(item);
+    if(unified&&mode!=='fuel'&&origin&&(origin.accuracy??0)<=500)void showRoute(item);
   }
 
   useEffect(()=>{
@@ -279,6 +269,18 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
   const categoryLabels={fuel:t('Alimentare','Fuel'),service:t('Service','Repair shops'),parking:t('Parcare','Parking'),
     inspection:'ITP',tyres:t('Vulcanizare','Tyre service'),wash:t('Spălătorii','Car washes'),
     charging:t('Încărcare EV','EV charging'),parts:t('Piese auto','Car parts')};
+  const categoryDescriptions={
+    fuel:t('Stații și prețuri disponibile','Stations and reported prices'),
+    service:t('Ateliere și specializări','Workshops and specialties'),
+    parking:t('Parcări și locul mașinii','Public parking and your saved spot'),
+    inspection:t('Registrul oficial RAR','Official RAR register'),
+    tyres:t('Ateliere de anvelope','Tyre workshops'),
+    wash:t('Locuri pentru spălarea mașinii','Places to wash your car'),
+    charging:t('Stații și conectori','Stations and connectors'),
+    parts:t('Magazine de piese și accesorii','Parts and accessory shops'),
+  };
+  const mainCategories=unified?.modes.filter(next=>next==='fuel'||next==='service'||next==='parking')??[];
+  const quickCategories=mainCategories.includes(mode)?mainCategories:[...mainCategories.slice(0,2),mode];
   const resultTitles:Record<Exclude<FinderMode,'inspection'>,string>={fuel:t('Stații în apropiere','Nearby stations'),
     service:t('Service-uri în apropiere','Nearby workshops'),parking:t('Parcări publice','Public parking'),
     tyres:t('Vulcanizări în apropiere','Nearby tyre shops'),wash:t('Spălătorii în apropiere','Nearby car washes'),
@@ -308,7 +310,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
           </button></div>
       </div>;
   const map=<div className="ac-discovery-map ac-finder-map" id="finder-map">
-          <RoadMapView points={emptyTrack} active={false} english={locale==='en-GB'}
+          <RoadMapView finder={unifiedMap} points={emptyTrack} active={false} english={locale==='en-GB'}
             initialArea={initialFinderArea} cameraTarget={cameraTarget} onAreaChange={updateZoom}
             onDestination={picking&&!inspection?zone=>void pickZone(zone):undefined}
             autoPoints={clustered} plannedRoute={point?previewRoute?.geometry.coordinates:undefined}
@@ -352,7 +354,8 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
       {status==='done'&&!visible.length&&<p role="status">{t('Nu există rezultate confirmate pentru acest filtru și această zonă.','There are no confirmed results for this filter and area.')}</p>}
           </div>
           {point&&<section className="ac-finder-place" aria-label={name(point)}>
-        <header><ResultIcon size={20}/><div><h4>{name(point)}</h4><small>{point.address??t('Adresă nepublicată','Address unavailable')} · {formattedDistance(point)}</small></div>
+        <header><span className="rg-finder-category-icon" data-category={mode}><ResultIcon size={20} aria-hidden="true"/></span>
+          <div><h4>{name(point)}</h4><small>{point.address??t('Adresă nepublicată','Address unavailable')} · {formattedDistance(point)}</small></div>
           <button type="button" className="rg-atlas-close" aria-label={t('Închide detaliile','Close details')} onClick={()=>selectPoint('')}><X size={17}/></button>
         </header>
         {point.hours&&<p>{point.hours}</p>}
@@ -368,7 +371,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
             {point.phone&&<a href={'tel:'+point.phone}><Phone size={16}/> {t('Sună','Call')} · {point.phone}</a>}
             {point.website&&<a href={point.website} target="_blank" rel="noopener noreferrer">{t('Site','Website')}</a>}
             {smartDriveAvailable&&<button type="button" onClick={()=>void sendDestination('smartdrive',point)}>SmartDrive</button>}
-            <button type="button" disabled={routeStatus==='loading'||(origin?.accuracy??0)>500} onClick={()=>void showRoute(point)}>
+            <button type="button" disabled={!origin||routeStatus==='loading'||(origin.accuracy??0)>500} onClick={()=>void showRoute(point)}>
               {routeStatus==='loading'?t('Se calculează…','Planning…'):t('Previzualizează traseul','Preview route')}
             </button>
             {(signature27Qa()||signature30Enabled('travel'))&&<button type="button" onClick={()=>void sendDestination('travel',point)}>{t('Planifică în Travel','Plan in Travel')}</button>}
@@ -406,18 +409,21 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
           <ul ref={listRef} className="ac-finder-results-list" aria-label={t('Locații găsite','Locations found')}>
             {visible.map(item=><li key={item.id} ref={item.id===selectedId?selectedRef:undefined}>
               <button type="button" aria-pressed={item.id===selectedId} onClick={()=>openPoint(item)}>
-                <span className="ac-discovery-result-icon"><ResultIcon size={18}/></span>
+                <span className="rg-finder-category-icon" data-category={mode}><ResultIcon size={18} aria-hidden="true"/></span>
                 <span className="ac-discovery-result-copy"><strong>{name(item)}</strong>
                   <small>{item.address??t('Adresă nepublicată','Address unavailable')} · {formattedDistance(item)}</small>
                   {mode==='service'&&item.services?.length? <small>{item.services.map(type=>serviceLabels[type]).join(' · ')}</small> : null}
                   {mode==='service'&&item.category==='tyres'&&<small>{serviceLabels.tyres}</small>}
                   {!!item.finderFeatures?.length&&<small>{item.finderFeatures.map(featureLabel).join(' · ')}</small>}
                   {item.id===nearest?.id&&<span className="ac-discovery-best">{t('Cel mai aproape','Nearest')}</span>}
-                  {item.providerQuote&&<span>{item.providerQuote.price.toLocaleString(locale,{minimumFractionDigits:2})} RON/L
-                    {!Number.isFinite(freshPrice(item))&&' · '+t('Preț vechi','Outdated price')} · <time dateTime={item.providerQuote.updated}>{new Date(item.providerQuote.updated).toLocaleDateString(locale)}</time></span>}
                   {Number.isFinite(lowestPrice)&&freshPrice(item)===lowestPrice&&
                     <span className="ac-discovery-best">{t('Cel mai mic preț recent','Lowest recent price')}</span>}
                 </span>
+                {item.providerQuote&&<span className="rg-finder-result-price">
+                  <strong>{item.providerQuote.price.toLocaleString(locale,{minimumFractionDigits:2})} <small>RON/L</small></strong>
+                  <time dateTime={item.providerQuote.updated}>{new Date(item.providerQuote.updated).toLocaleDateString(locale)}</time>
+                  {!Number.isFinite(freshPrice(item))&&<small>{t('Preț vechi','Outdated price')}</small>}
+                </span>}
               </button>
             </li>)}
           </ul>
@@ -427,16 +433,16 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
       <div className="rg-s35-atlas-layout">
         <header className="rg-s35-atlas-controls">
           {unified&&<div className="rg-finder-category-toolbar">
-            <nav className="rg-finder-categories" ref={categoryRail} aria-label={t('Categorii Finder','Finder categories')}>
-              {unified.modes.map(next=>{
+            <nav className="rg-finder-categories" aria-label={t('Categorii Finder','Finder categories')}>
+              {quickCategories.map(next=>{
                 const Icon=categoryIcons[next];
                 return <button key={next} type="button" aria-pressed={mode===next} onClick={()=>mode!==next&&changeMode(next)}>
-                  <Icon size={19} aria-hidden="true"/>{categoryLabels[next]}
+                  <Icon size={17} aria-hidden="true"/><span>{categoryLabels[next]}</span>
                 </button>;
               })}
             </nav>
             <button type="button" className="rg-finder-all" aria-label={t('Toate categoriile','All categories')}
-              aria-haspopup="dialog" onClick={()=>setCategoriesOpen(true)}><LayoutGrid size={18}/></button>
+              aria-haspopup="dialog" aria-expanded={categoriesOpen} onClick={()=>setCategoriesOpen(true)}><LayoutGrid size={18} aria-hidden="true"/></button>
           </div>}
           {!inspection&&tools}
           {service?<div className="rg-s35-filter-rail" role="group" aria-label={t('Specializări','Specialties')}>
@@ -486,7 +492,8 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
           const Icon=categoryIcons[next];
           return <button type="button" key={next} aria-pressed={next===mode}
             onClick={()=>{if(next!==mode)changeMode(next);setCategoriesOpen(false);}}>
-            <Icon size={20}/>{categoryLabels[next]}
+            <span className="rg-finder-category-icon" data-category={next}><Icon size={19} aria-hidden="true"/></span>
+            <span><strong>{categoryLabels[next]}</strong><small>{categoryDescriptions[next]}</small></span>
           </button>;
         })}</div>
       </SignatureDialog>}

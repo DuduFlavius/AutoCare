@@ -5,8 +5,9 @@ import {ChevronRight, Clock3, LogOut, Search, Star, X} from 'lucide-react';
 import {findNavigationModules, navigationGroups, navigationModules, type NavigationModule} from './navigation-catalog';
 import {useNavigationPreferences} from './navigation-preferences';
 import {useApplicationLanguage} from '../application-locale';
+import {finderHome,finderTabs} from '@/lib/workspace';
 
-const featured=['AutoCare Finder','Plan întreținere','Mechanic AI','Documente','Întreținere','Premium'];
+const featured=[finderHome,finderTabs.parking,'Plan întreținere','Mechanic AI','Documente','Întreținere','Premium'];
 
 export default function MobileMenu({active, onClose, name, premium, navigate, onSignOut, preview, signingOut, accountId}: {
   active:string; onClose:()=>void; name:string; premium:boolean; navigate:(tab:string)=>Promise<boolean>; onSignOut:()=>void; preview:boolean; signingOut:boolean; accountId:string;
@@ -88,6 +89,8 @@ export default function MobileMenu({active, onClose, name, premium, navigate, on
           <input type="search" value={query} onChange={event=>setQuery(event.target.value)}
             aria-label={en?'Search modules and features':'Caută module și funcții'}
             placeholder={en?'Search modules and features…':'Caută module și funcții…'}/>
+          {query&&<button type="button" className="rg-luxury-search-clear" onClick={()=>setQuery('')}
+            aria-label={en?'Clear search':'Golește căutarea'}><X size={16} aria-hidden="true"/></button>}
         </label>
         {!searchResults&&<div className="rg-luxury-menu-groups" role="group" aria-label={en?'Navigation categories':'Categorii de navigare'}>
           <button type="button" aria-pressed={!selectedGroup} onClick={()=>setSelectedGroup('')}>{en?'Quick access':'Acces rapid'}</button>

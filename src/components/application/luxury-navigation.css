@@ -161,3 +161,89 @@ html body .ac-reference-theme .rg-luxury-odometer strong {color:#eefaff}
     grid-template-rows:minmax(0,1fr);
   }
 }
+
+/* Finder controls share the petrol-blue workspace without tinting street tiles. */
+.rg-s35-atlas[data-unified=true] {
+  --finder-panel-border:var(--color-border,#c8d8e0);
+  --finder-panel-bg:var(--surface-card,#f8fbfd);
+}
+.rg-s35-atlas[data-unified=true] .rg-finder-categories {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:row;
+  gap:5px;max-width:480px;overflow:visible;padding:0;
+}
+.rg-s35-atlas[data-unified=true] .rg-finder-categories button {
+  min-height:44px;padding:4px 3px;white-space:normal;line-height:1.15;
+}
+.rg-finder-categories button span {overflow-wrap:anywhere}
+.rg-finder-all[aria-expanded=true] {background:#d0eef5;color:#10384d}
+.rg-finder-category-picker {grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}
+.rg-finder-category-picker button {
+  min-width:0;gap:8px;min-height:64px;padding:8px;
+  color:var(--color-text,#163349);border:1px solid var(--color-border,#bcd0dc);
+  background:var(--color-surface-muted,#f0f6f9);border-radius:11px;
+}
+.rg-finder-category-picker button > span:last-child {display:grid;gap:3px;min-width:0}
+.rg-finder-category-picker :is(strong,small) {line-height:1.23;overflow-wrap:anywhere}
+.rg-finder-category-picker small {color:var(--color-muted,#436172);font-size:.76rem}
+.rg-finder-category-icon {
+  display:grid;place-items:center;flex:none;width:34px;height:34px;color:#f4fdff;
+  background:var(--finder-category-ink,#205970);border-radius:10px;
+}
+.rg-finder-category-icon[data-category=fuel] {--finder-category-ink:#1e656e}
+.rg-finder-category-icon[data-category=service] {--finder-category-ink:#24485e}
+.rg-finder-category-icon[data-category=parking] {--finder-category-ink:#3b5185}
+.rg-finder-category-icon[data-category=inspection] {--finder-category-ink:#29656b}
+.rg-finder-category-icon[data-category=tyres] {--finder-category-ink:#575280}
+.rg-finder-category-icon[data-category=wash] {--finder-category-ink:#236391}
+.rg-finder-category-icon[data-category=charging] {--finder-category-ink:#326957}
+.rg-finder-category-icon[data-category=parts] {--finder-category-ink:#6d5440}
+.rg-s35-atlas[data-unified=true] .rg-map-fallback[data-map-theme=day] .ac-dark-road-tiles {
+  filter:none;opacity:1;
+}
+.rg-s35-atlas[data-unified=true] .rg-map-fallback[data-map-theme=night] .ac-dark-road-tiles {
+  filter:invert(.88) hue-rotate(174deg) saturate(.82) contrast(1.13) brightness(.84);
+}
+.rg-s35-atlas[data-unified=true] .rg-map-fallback[data-map-theme=night] .leaflet-container {background:#142632}
+.rg-s35-atlas[data-unified=true] .ac-finder-map .rg-map-modes button {
+  display:flex;align-items:center;gap:6px;border:1px solid var(--finder-panel-border);
+  border-radius:11px;background:var(--finder-panel-bg);color:var(--color-text,#163349);
+}
+.rg-s35-atlas[data-unified=true] .ac-finder-map .rg-finder-map-appearance {
+  display:grid;gap:8px;width:min(17rem,calc(100% - 65px));padding:10px;
+  border:1px solid var(--finder-panel-border);border-radius:14px;
+  background:var(--finder-panel-bg);color:var(--color-text,#163349);
+}
+.rg-finder-map-appearance > div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.rg-s35-atlas .rg-finder-map-appearance button {
+  display:grid;justify-items:center;gap:4px;min-width:0;min-height:48px;
+  padding:5px 3px;font-size:.74rem;border:1px solid var(--finder-panel-border);border-radius:9px;
+}
+.rg-s35-atlas .rg-finder-map-appearance button[aria-pressed=true] {
+  background:var(--color-primary-soft,#d7edf6);color:var(--color-primary-ink,#075365);
+}
+.rg-s35-atlas[data-unified=true] .ac-finder-results-list li > button {
+  grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:8px;
+}
+.rg-s35-atlas .rg-finder-result-price {display:grid;gap:3px;text-align:right;font-size:.75rem;line-height:1.25}
+.rg-finder-result-price strong {white-space:nowrap;font-variant-numeric:tabular-nums;font-size:.95rem}
+.rg-s35-atlas[data-unified=true] .ac-finder-place > header {grid-template-columns:auto minmax(0,1fr) auto}
+.rg-s35-atlas[data-unified=true] .ac-finder-place h4 {overflow-wrap:anywhere}
+.rg-s35-atlas[data-unified=true] .ac-finder-list-tools {flex-wrap:wrap}
+@media (max-width:650px) {
+  .rg-s35-atlas[data-unified=true] .rg-finder-categories button {gap:3px;font-size:.75rem}
+  .rg-s35-atlas[data-unified=true] .rg-finder-categories button svg {width:15px}
+}
+@media (max-width:365px) {
+  .rg-s35-atlas[data-unified=true] .rg-finder-categories button {flex-direction:column}
+  .rg-s35-atlas[data-unified=true] .ac-finder-results-list li > button {grid-template-columns:auto minmax(0,1fr)}
+  .rg-s35-atlas .rg-finder-result-price {grid-column:2;display:flex;flex-wrap:wrap;align-items:baseline;text-align:start}
+}
+@media (max-width:900px) and (prefers-reduced-motion:no-preference) {
+  .rg-s35-atlas[data-unified=true] .rg-s35-atlas-results {transition:height .22s ease-out,max-height .22s ease-out}
+}
+.rg-luxury-menu-controls .rg-luxury-search-clear {
+  display:grid;place-items:center;min-width:36px;min-height:44px;padding:0;
+  background:transparent;border:0;color:var(--color-primary-ink,#15546e);
+}
+.rg-luxury-menu-entry:has(button[aria-current=page]) {border-radius:11px;background:var(--color-primary-soft,#dceff5)}
+.rg-luxury-menu-entry > button:first-child > svg:first-child {color:var(--color-primary-ink,#15546e)}
