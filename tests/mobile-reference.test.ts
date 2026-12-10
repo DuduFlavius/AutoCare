@@ -22,8 +22,8 @@ test('mobile home and document vault show owner data, no stock BMW or pretend va
  assert.match(vault,/Termen necunoscut/);assert.match(vault,/Adaugă data de expirare/);assert.doesNotMatch(vault,/api\/v1\/files\//);assert.doesNotMatch(vault,/status=&|vehicleId=&|<img|BMW/);
  assert.match(vault,/kind=document/);assert.match(vault,/CSV/);assert.match(vault,/PDF/);
 });
-test('Signature 15 mobile navigation exposes Home, Garage, Add, Drive and More',()=>{
- assert.deepEqual(mobileWorkspaceSections.map(section=>section.id),['Dashboard','Garaj','Acțiuni','Plan întreținere','Mai multe']);
+test('Mobile navigation exposes Home, Garage, Add, Reports and More',()=>{
+ assert.deepEqual(mobileWorkspaceSections.map(section=>section.id),['Dashboard','Garaj','Acțiuni','Rapoarte','Mai multe']);
 });
 
 test('mobile Add action opens the real launcher and does not navigate to a fake tab',()=>{
