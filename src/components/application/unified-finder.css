@@ -231,10 +231,14 @@
 }
 /* Keep map controls above the expanding mobile results panel. */
 html body #workspace-main .rg-s35-atlas[data-unified=true] #finder-map .rg-map-modes {
+  position:absolute;
+  z-index:1001;
   display:flex;
   inset:10px auto auto 10px;
 }
 html body #workspace-main .rg-s35-atlas[data-unified=true] #finder-map .sd-map-light {
+  position:absolute;
+  z-index:1002;
   inset:64px auto auto 10px;
   max-width:calc(100% - 76px);
   max-height:calc(100% - 84px);
