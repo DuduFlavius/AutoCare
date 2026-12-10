@@ -1,6 +1,7 @@
 'use client';
 
 import './application/signature37.css';
+import './application/signature38.css';
 import {FamilyGarage} from './application/signature27-tools';
 import { premiumWebRelease, smartAlertsEnabled, signature27Qa, signature30Enabled, signature31Enabled, predictEnabled, moneyEnabled, passportEnabled } from '@/lib/premium-release-flags';
 import MileageDashboard from './mileage-dashboard';

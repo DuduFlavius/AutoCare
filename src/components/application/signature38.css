@@ -1,0 +1,124 @@
+.ac-reference-theme,.ac-brand-home {
+  --s38-rim:color-mix(in srgb,var(--color-border,#dce8ed) 86%,var(--color-primary,#166380));
+  --s38-ink:#156580;
+  --s38-focus:#247f9c;
+  --s38-glaze:linear-gradient(145deg,#eff9fb,#f9fcfd 60%);
+}
+@media (prefers-color-scheme:dark) {
+  .ac-reference-theme {
+    --s38-rim:#355565;
+    --s38-ink:#91d9ea;
+    --s38-focus:#73bed5;
+    --s38-glaze:linear-gradient(145deg,#122c3d,#122334 65%);
+  }
+
+  .ac-reference-theme .rg-s35-obd-cockpit .ac-obd-connection {
+    background:#132b3b;color:#e7f2f6;border-color:#375262;
+  }
+
+  .ac-reference-theme .rg-route-line {stroke:#68d3ec}
+  .ac-reference-theme .rg-route-outline {stroke:#122f48}
+}
+.ac-v34-studio[data-signature-profile] {
+  --s38-detail:#a4d9e8;
+}
+.ac-v34-studio[data-signature-profile=finance],
+.ac-v34-studio[data-signature-profile=valuation],
+.ac-v34-studio[data-signature-profile=report] {--s38-detail:#ade8d9}
+.ac-v34-studio[data-signature-profile=instrument],
+.ac-v34-studio[data-signature-profile=battery] {--s38-detail:#9bdbff}
+.ac-v34-studio[data-signature-profile=guide],
+.ac-v34-studio[data-signature-profile=safety] {--s38-detail:#c1d9fa}
+.ac-v34-studio[data-signature-profile] .rg-s35-mark {
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--s38-detail) 42%,transparent),0 4px 11px #0b2c4430;
+  color:var(--s38-detail);
+}
+.ac-v34-studio[data-signature-profile] .rg-s35-masthead {gap:clamp(7px,1vw,13px)}
+.ac-v34-studio[data-signature-profile] .rg-s35-masthead h1 {line-height:1.12;text-wrap:pretty}
+.ac-v34-studio[data-signature-profile=wheel] .rg-wheel-plan {
+  width:clamp(36px,9vw,76px);max-height:86%;
+  color:var(--s38-ink);filter:drop-shadow(0 3px 4px #18394a1e);
+}
+.rg-tread-wheel rect {fill:currentColor;fill-opacity:.28;stroke:currentColor;stroke-width:1}
+.rg-tread-wheel path {stroke:currentColor;stroke-width:.7;stroke-linecap:round}
+.rg-tread-wheel[data-selected=true] rect {fill-opacity:1;stroke-width:1.5}
+.rg-tread-wheel[data-selected=true] path {stroke:var(--s37-panel,#fff)}
+.rg-s35-obd-cockpit .ac-obd-connection .ac-obd-identity strong {color:inherit}
+.rg-obd-bezel {fill:none;stroke:#9cd8f0;stroke-width:1;stroke-opacity:.23;stroke-dasharray:1.8 3.2}
+.rg-obd-dial-tip {fill:#d7f8ff;stroke:#247b96;stroke-width:1.1}
+[data-signature-profile=battery] .rg-battery-reading strong {font-variant-numeric:tabular-nums}
+[data-signature-profile=battery] .rg-battery-symbol {filter:drop-shadow(0 2px 6px #9bddf83b)}
+
+.ac-reference-theme .rg-signature-chart-readout {
+  padding:8px 10px 9px;border:1px solid var(--s38-rim);border-radius:11px;background:var(--s38-glaze);
+}
+.ac-reference-theme .rg-signature-chart-guide {stroke-width:1;stroke-dasharray:3 4}
+.ac-reference-theme .rg-signature-chart-dot[data-picked=true] {box-shadow:0 0 0 3px color-mix(in srgb,currentColor 18%,transparent)}
+.ac-reference-theme .rg-chart-tooltip {border:1px solid #9ed5e97a}
+.ac-reference-theme .rg-signature-plot-empty {border-inline-start:2px solid var(--s38-rim);padding-inline-start:10px}
+
+.ac-reference-theme .rg-s35-atlas-map .ac-auto-point-pin[data-cluster-pin=true] {
+  outline:2px solid #88c7d7a8;outline-offset:1px;
+}
+.ac-reference-theme .rg-s35-atlas-map .ac-auto-point-pin[data-selected-pin=true] {
+  outline-color:#32afd8;outline-offset:3px;
+}
+.ac-reference-theme .rg-finder-recenter {
+  outline:1px solid #ebfbff9c;outline-offset:-3px;
+}
+.ac-reference-theme .ac-road-map-overview {
+  border-radius:12px;box-shadow:0 4px 16px #0f304437;
+}
+
+.ac-reference-theme .sf-window {
+  border-color:var(--s38-rim);box-shadow:0 20px 70px #091c2e55;
+}
+.ac-reference-theme .sf-window .sf-header {
+  background:var(--s38-glaze);
+}
+.ac-reference-theme .sf-window .sf-header-icon {
+  background:linear-gradient(142deg,#1a657c,#112d41);color:#ccf0fc;
+  box-shadow:inset 0 0 0 1px #8acbde55;
+}
+.ac-reference-theme .sf-window .sf-body {overscroll-behavior:contain}
+.ac-reference-theme .sf-window :is(input,textarea,select):focus-visible {
+  outline-color:var(--s38-focus);outline-offset:2px;
+}
+.ac-reference-theme .sf-window .sf-actions {border-color:var(--s38-rim)}
+
+.ac-brand-home .ac-brand-hero {
+  background:radial-gradient(ellipse at 86% 22%,#18586b 0,transparent 58%),linear-gradient(134deg,#112a3e,#082f3a);
+}
+.ac-brand-home .ac-brand-product figcaption {
+  letter-spacing:.01em;color:#19495d;background:#eef8fc;padding:8px 13px;
+}
+.ac-brand-home .ac-brand-card[data-feature=autocare-ai] {
+  border-color:#a7c7d8;background:linear-gradient(148deg,#e9f5fc,#fff 72%);
+}
+.ac-brand-home .ac-brand-card[data-feature=smartdrive-gps] .ac-brand-feature-icon {
+  background:#d6eafa;color:#214f70;
+}
+.ac-brand-home .ac-brand-card[data-feature=cheltuieli-auto] .ac-brand-feature-icon {
+  background:#d8f0ec;color:#225c60;
+}
+
+@layer autocare-workspace {
+  @media(min-width:980px) {
+    html body .app-shell.ac-reference-theme[data-workspace-section=Dashboard] #workspace-main button.rg-home-premium-shortcut {
+      display:none!important;
+    }
+  }
+}
+
+@media (max-width:430px) {
+  .ac-v34-studio[data-signature-profile] .rg-s35-masthead h1 {font-size:clamp(1rem,4.4vw,1.18rem)}
+  .ac-reference-theme .sf-window .sf-header {gap:8px;padding-block:10px}
+  .ac-reference-theme .sf-window .sf-header-icon {height:35px;width:35px;border-radius:11px}
+  .ac-reference-theme .sf-window .sf-header-icon svg {width:18px;height:18px}
+  .ac-reference-theme .sf-window .sf-actions-primary {flex-wrap:wrap}
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .ac-reference-theme .rg-signature-chart-dot {transition:width .12s ease,height .12s ease,box-shadow .12s ease}
+  .ac-reference-theme .rg-s35-mark,.ac-brand-home .ac-brand-card {transition:box-shadow .17s ease,border-color .17s ease}
+  .ac-brand-home .ac-brand-card:hover {box-shadow:0 8px 26px #17375119}
+}

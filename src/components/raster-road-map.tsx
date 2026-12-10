@@ -8,7 +8,7 @@ import { interpolateFix, measuredTransition, smoothUnmatchedPosition } from '@/l
 import { createRoadPositionMarker, updateRoadPositionMarker } from '@/lib/road-position-marker';
 import { autoPointCategories, type AutoPoint, type MapArea } from '@/lib/auto-points';
 import type { GPSFix } from '@/lib/gps-tracking';
-import { plannedRouteBounds, visualTrackGeometry, tripBounds, type RouteVariant } from '@/lib/road-map';
+import { plannedRouteBounds, plannedRoutePaint, visualTrackGeometry, tripBounds, type RouteVariant } from '@/lib/road-map';
 import 'leaflet/dist/leaflet.css';
 /** Flat street tiles are the compatibility path for devices without WebGL. */
 export default function RasterRoadMap({
@@ -61,6 +61,7 @@ export default function RasterRoadMap({
     marker = useRef<Marker | null>(null),
     line = useRef<Polyline | null>(null),
     planned = useRef<Polyline | null>(null),
+    plannedOutline = useRef<Polyline | null>(null),
     latest = useRef(points);
   latest.current = points;
   const publishedArea=useRef(onAreaChange);publishedArea.current=onAreaChange;
@@ -130,7 +131,12 @@ export default function RasterRoadMap({
           if (!disposed) setTileError(!loadedTile);
         });
         layer.addTo(view);
-        planned.current = L.polyline([], { color: '#087353', weight: 7, interactive: false }).addTo(view);
+        plannedOutline.current = L.polyline([], {
+          color:plannedRoutePaint.day.outline,weight:11,lineCap:'round',lineJoin:'round',interactive:false,className:'rg-route-outline',
+        }).addTo(view);
+        planned.current = L.polyline([], {
+          color:plannedRoutePaint.day.line,weight:7,lineCap:'round',lineJoin:'round',interactive:false,className:'rg-route-line',
+        }).addTo(view);
         line.current = L.polyline(
           visualTrackGeometry(latest.current,latestRoads.current).features.map((f) =>
             f.geometry.coordinates.map(([lon, lat]) => [lat, lon] as [number, number]),
@@ -185,6 +191,7 @@ export default function RasterRoadMap({
       marker.current = null;
       line.current = null;
       planned.current = null;
+      plannedOutline.current = null;
     };
   }, [english, history]);
   const acceptedFix = useRef<GPSFix | null>(null);
@@ -269,7 +276,9 @@ export default function RasterRoadMap({
     },active?425:0);
   }, [points, mappedRoads, ready, active, visible]);
   useEffect(() => {
-    planned.current?.setLatLngs(plannedRoute?.map(([lon, lat]) => [lat, lon]) ?? []);
+    const positions=plannedRoute?.map(([lon,lat])=>[lat,lon] as [number,number])??[];
+    plannedOutline.current?.setLatLngs(positions);
+    planned.current?.setLatLngs(positions);
     if (ready && plannedRoute?.length && !active && !shownRoute.current) showRoute();
     shownRoute.current = ready && !!plannedRoute?.length;
   }, [plannedRoute, ready]);

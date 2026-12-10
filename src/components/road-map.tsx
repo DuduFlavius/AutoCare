@@ -13,7 +13,7 @@ import {segmentMeters} from '@/lib/gps-tracking';
 import {routeCameraPath, type RouteCameraMatch} from '@/lib/road-navigation';
 import {measuredTransition,interpolateFix,interpolateAngle,smoothUnmatchedPosition,cameraTurnProgress,prepareRoadInterpolation} from '@/lib/gps-animation';
 import type { GPSFix } from '@/lib/gps-tracking';
-import { alternateRouteGeometry, roadMapStyle, plannedRouteBounds, visualTrackGeometry, streetOnlyStyle, tripBounds, type RouteVariant } from '@/lib/road-map';
+import { alternateRouteGeometry, plannedRoutePaint, roadMapStyle, plannedRouteBounds, visualTrackGeometry, streetOnlyStyle, tripBounds, type RouteVariant } from '@/lib/road-map';
 import {automaticMapQuality,readMapQuality,renderQuality,type MapQuality,type RenderQuality} from '@/lib/drive-render-quality';
 import 'maplibre-gl/dist/maplibre-gl.css';
 const noConfirmedRoads: readonly SpeedRoad[] = [];
@@ -250,12 +250,12 @@ export default function RoadMapView({
             view.addSource('directions' , { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
             view.addLayer({
               id: 'directions-outline', type: 'line', source: 'directions',
-              paint: { 'line-color': '#ebf8f0', 'line-width': 11 },
+              paint: { 'line-color': plannedRoutePaint.day.outline, 'line-width': 11 },
               layout: { 'line-cap': 'round', 'line-join': 'round' },
             });
             view.addLayer({
               id: 'directions-line', type: 'line', source: 'directions',
-              paint: { 'line-color': '#087353', 'line-width': 7 },
+              paint: { 'line-color': plannedRoutePaint.day.line, 'line-width': 7 },
               layout: { 'line-cap': 'round', 'line-join': 'round' },
             });
             view.addSource('trip', { type: 'geojson', data: {type:'FeatureCollection',features:[]} });
@@ -547,8 +547,8 @@ export default function RoadMapView({
   useEffect(()=>{
     const view=map.current;if(!view||loading||failed)return;
     if(view.getLayer('directions-line')){
-      view.setPaintProperty('directions-outline','line-color',daylight?'#ebf8f0':'#eef8f3');
-      view.setPaintProperty('directions-line','line-color',daylight?'#087353':'#25cb88');
+      view.setPaintProperty('directions-outline','line-color',(daylight?plannedRoutePaint.day:plannedRoutePaint.night).outline);
+      view.setPaintProperty('directions-line','line-color',(daylight?plannedRoutePaint.day:plannedRoutePaint.night).line);
       view.setPaintProperty('directions-alternates-line','line-color',daylight?'#607797':'#97a7c9');
     }
     const styled=streetOnlyStyle(view.getStyle(),daylight);

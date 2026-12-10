@@ -61,7 +61,7 @@ export function SignatureDialog({ title, icon: Icon, children, onClose, busy, co
         if (event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
-          close.current();
+          if(!busy)close.current();
         }
         if (event.key !== 'Tab') return;
         const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(

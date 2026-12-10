@@ -32,11 +32,14 @@ const dialTicks = Array.from({length:25}, (_, index) => index);
 
 function InstrumentScale({ratio}:{ratio:number|null}) {
   return <svg viewBox="0 0 160 150" aria-hidden="true" className="rg-s35-instrument-face">
+    <circle cx="80" cy="75" r="72" className="rg-obd-bezel"/>
     <path d="M 33 122 A 66 66 0 1 1 127 122" className="rg-s35-dial-rail" pathLength={100}/>
     {ratio!==null&&<path d="M 33 122 A 66 66 0 1 1 127 122" className="rg-s35-dial-value" pathLength={100}
       strokeDasharray={String(ratio*100)+' 100'}/>}
     {dialTicks.map(tick=><line key={tick} x1={80} x2={80} y1={tick%4===0?18:22} y2={30}
       className={tick%4===0?'rg-s35-major-tick':undefined} transform={`rotate(${-135+tick*11.25} 80 75)`}/>)}
+    {ratio!==null&&<circle cx="80" cy="9" r="3.3" className="rg-obd-dial-tip"
+      transform={`rotate(${-135+ratio*270} 80 75)`}/>}
   </svg>;
 }
 

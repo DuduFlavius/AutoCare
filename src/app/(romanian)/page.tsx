@@ -7,6 +7,7 @@ import { brandGraph, homeDescription, homeTitle, publicMetadata } from '@/lib/se
 import { googleVerification } from '@/lib/google-verification-server';
 import '@/app/public-brand.css';
 import '@/components/application/signature37.css';
+import '@/components/application/signature38.css';
 
 export async function generateMetadata() {
   const verification = await googleVerification();
@@ -55,7 +56,7 @@ export default function Home() {
             <header><h2 id="ac-brand-features-title">Tot ce ține de mașină, la un loc</h2></header>
             <div className="ac-brand-grid">
               {features.map(({ icon: Icon, title, description, href }) => (
-                <Link prefetch={false} className="ac-brand-card" href={href} key={href}>
+                <Link prefetch={false} className="ac-brand-card" data-feature={href.slice(1)} href={href} key={href}>
                   <span className="ac-brand-feature-icon"><Icon size={23} aria-hidden="true"/></span>
                   <ArrowUpRight className="ac-brand-card-arrow" size={17} aria-hidden="true"/>
                   <h3>{title}</h3>

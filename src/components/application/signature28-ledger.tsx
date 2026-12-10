@@ -403,10 +403,17 @@ export function TyreMeasurements({ledger,t,history}:{ledger:Ledger;t:Translate;h
       <section className="ac-signature-panel">
         <h4><ClipboardCheck size={16}/> {t('Profil pe poziții','Tread by position')}</h4>
         <div className="ac-signature-tyre-corners ac-v34-wheel-layout" role="group" aria-label={t('Alege poziția roții','Select wheel position')}>
-          <svg className="rg-wheel-plan" viewBox="0 0 76 132" fill="none" aria-hidden="true">
-            <path d="M38 6c-13 0-22 8-24 23l-3 22v48c0 18 10 26 27 26 17 0 27-8 27-26V51l-3-22C60 14 51 6 38 6Z" fill="currentColor" fillOpacity=".08" stroke="currentColor" strokeWidth="2"/>
-            <path d="M19 48c4-8 10-12 19-12s15 4 19 12m-38 44c5 7 11 10 19 10s14-3 19-10M38 22v8m-3-5 3-3 3 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-            <path d="M5 32h6v24H5zM65 32h6v24h-6zM5 81h6v24H5zM65 81h6v24h-6z" fill="currentColor" opacity=".75"/>
+          <svg className="rg-wheel-plan" viewBox="0 0 84 150" fill="none" aria-hidden="true">
+            <path d="M42 8c-15 0-23 7-25 23l-4 23v55c0 20 9 31 29 31s29-11 29-31V54l-4-23C65 15 57 8 42 8Z" fill="currentColor" fillOpacity=".08" stroke="currentColor" strokeWidth="1.7"/>
+            <path d="M23 23c6-6 13-9 19-9s13 3 19 9M24 128c5 4 11 6 18 6s13-2 18-6M18 45h48m-48 59h48" stroke="currentColor" strokeOpacity=".47" strokeWidth="1.2" strokeDasharray="3 4"/>
+            <path d="M23 57c5-9 11-13 19-13s14 4 19 13l-4 8H27l-4-8Zm1 44h36l-4 10H28l-4-10Zm-3-31 6 3v23l-6-3V70Zm42 0-6 3v23l6-3V70Z" fill="currentColor" fillOpacity=".13" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round"/>
+            <path d="M42 25v8m-4-4 4-4 4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+            {([
+              ['front-left',5,33],['front-right',72,33],['rear-left',5,94],['rear-right',72,94],
+            ] as const).map(([position,x,y])=><g key={position} className="rg-tread-wheel" data-selected={selected===position}>
+              <rect x={x} y={y} width="7" height="25" rx="2.5"/>
+              <path d={`M${x+2} ${y+6}h3m-3 6h3m-3 6h3`}/>
+            </g>)}
           </svg>
           {(Object.keys(positions) as (keyof typeof positions)[]).map(position=>{
             const reading=rows.find(row=>row.position===position);

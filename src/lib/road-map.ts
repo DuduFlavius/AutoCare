@@ -193,3 +193,9 @@ export function plannedRouteBounds(coordinates: [number, number][]): [[number, n
   }
   return [southwest, northeast];
 }
+
+
+export const plannedRoutePaint = {
+  day: {line:'#126785', outline:'#f0fbff'},
+  night: {line:'#68d3ec', outline:'#122f48'},
+} as const;
