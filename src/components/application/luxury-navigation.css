@@ -155,5 +155,9 @@ html body .ac-reference-theme .rg-luxury-odometer strong {color:#eefaff}
     min-height:0;
     z-index:2;
   }
-  html body #workspace-main .rg-s35-atlas[data-unified=true] .rg-s35-atlas-layout {height:100%}
+  html body #workspace-main .rg-s35-atlas[data-unified=true] .rg-s35-atlas-layout {
+    height:100%;
+    grid-template-areas:"map";
+    grid-template-rows:minmax(0,1fr);
+  }
 }
