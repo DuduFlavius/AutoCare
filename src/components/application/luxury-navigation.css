@@ -247,3 +247,11 @@ html body .ac-reference-theme .rg-luxury-odometer strong {color:#eefaff}
 }
 .rg-luxury-menu-entry:has(button[aria-current=page]) {border-radius:11px;background:var(--color-primary-soft,#dceff5)}
 .rg-luxury-menu-entry > button:first-child > svg:first-child {color:var(--color-primary-ink,#15546e)}
+@media (max-width:900px) {
+  html body #workspace-main .rg-s35-atlas[data-unified=true] .rg-s35-atlas-map #finder-map .rg-map-modes {
+    inset:166px auto auto 10px;
+  }
+  html body #workspace-main .rg-s35-atlas[data-unified=true] .rg-s35-atlas-map #finder-map .rg-finder-map-appearance {
+    inset:214px auto auto 10px;
+  }
+}
