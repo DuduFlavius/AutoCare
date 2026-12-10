@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Crosshair,Layers,Sun,Moon,RefreshCw } from 'lucide-react';
 import type { Map as RoadMap, Marker, GeoJSONSource, AllPaintProperties, StyleSpecification } from 'maplibre-gl';
 import { createRoadPositionMarker, updateRoadPositionMarker } from '@/lib/road-position-marker';
-import { autoPointCategories, type AutoPoint, type MapArea } from '@/lib/auto-points';
+import { autoPointCategories, type AutoPoint, type MapArea, type MapCameraTarget } from '@/lib/auto-points';
 import {drivingBearing,drivingView,drivingInsets,cameraSettlingTime} from '@/lib/driving-camera';
 import {defaultMapLight,mapIsDay,readMapLight,type MapLightSettings} from '@/lib/smartdrive-light';
 import {matchRecordedRoadLink} from '@/lib/recorded-road-match';
@@ -57,7 +57,7 @@ export default function RoadMapView({
   history?: boolean;
   finder?: boolean;
   initialArea?: MapArea;
-  cameraTarget?: MapArea;
+  cameraTarget?: MapCameraTarget;
   onAreaChange?: (area: MapArea) => void;
   autoPoints?: AutoPoint[];
   onAutoPoint?: (id: string) => void;
@@ -473,8 +473,17 @@ export default function RoadMapView({
   }, [points, traceRoads, loading, active, visible, cameraRevision]);
   useEffect(()=>{
     if(!cameraTarget||loading||failed)return;
-    map.current?.jumpTo({center:[cameraTarget.longitude,cameraTarget.latitude],zoom:cameraTarget.zoom});
-  },[cameraTarget,loading,failed]);
+    const view=map.current;
+    if(!view)return;
+    const duration=finder&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?460:0;
+    if ('bounds' in cameraTarget) {
+      view.fitBounds(cameraTarget.bounds,{padding:{top:170,left:32,right:32,bottom:90},maxZoom:cameraTarget.maxZoom,duration});
+    } else {
+      const center:[number,number]=[cameraTarget.longitude,cameraTarget.latitude];
+      if(duration)view.easeTo({center,zoom:cameraTarget.zoom,duration});
+      else view.jumpTo({center,zoom:cameraTarget.zoom});
+    }
+  },[cameraTarget,loading,failed,finder]);
   useEffect(()=>{
     const view=map.current;if(!view||loading||failed)return;
     const profile=renderQuality[effective];
@@ -536,6 +545,7 @@ export default function RoadMapView({
         element.title = label;
         element.style.setProperty('--poi-color', category.color);
         if(point.mapOrigin)element.dataset.originPin='true';
+        if(point.mapUser)element.dataset.userPin='true';
         if(point.mapSelected)element.dataset.selectedPin='true';
         if(point.mapVehicle)element.dataset.vehiclePin='true';
         element.dataset.pointCategory=point.category;
@@ -585,7 +595,7 @@ export default function RoadMapView({
         <button type="button" onClick={()=>setLightSettings(false)}>{english?'Done':'Gata'}</button>
       </section>;
   if (failed) return <div className="rg-map-fallback" data-map-theme={daylight ? 'day' : 'night'}>
-    <RasterRoadMap points={points} mappedRoads={traceRoads} position={position} active={active} visible={visible} english={english} history={history} initialArea={initialArea} cameraTarget={cameraTarget} onAreaChange={onAreaChange} autoPoints={autoPoints} onAutoPoint={onAutoPoint} onLocate={onLocate} locating={locating} locationError={locationError} onDestination={onDestination} plannedRoute={plannedRoute} alternateRoutes={alternateRoutes} onSelectRoute={onSelectRoute} destination={destination} routeStart={routeStart}/>
+    <RasterRoadMap finder={finder} points={points} mappedRoads={traceRoads} position={position} active={active} visible={visible} english={english} history={history} initialArea={initialArea} cameraTarget={cameraTarget} onAreaChange={onAreaChange} autoPoints={autoPoints} onAutoPoint={onAutoPoint} onLocate={onLocate} locating={locating} locationError={locationError} onDestination={onDestination} plannedRoute={plannedRoute} alternateRoutes={alternateRoutes} onSelectRoute={onSelectRoute} destination={destination} routeStart={routeStart}/>
     {!history && <div className="rg-map-modes">{themeToggle}</div>}
     {finderAppearance || appearance}
     <div className="rg-map-fallback-note">

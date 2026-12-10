@@ -248,3 +248,42 @@ html body #workspace-main .rg-s35-atlas[data-unified=true] #finder-map .sd-map-l
 .rg-s35-atlas[data-unified=true] .rg-finder-picking {
   inset-block-start:66px;
 }
+
+.rg-s35-atlas[data-unified=true] .rg-finder-search-here {
+  position:absolute;z-index:445;inset-block-start:18px;inset-inline-start:50%;translate:-50% 0;
+  display:flex;align-items:center;gap:7px;min-height:44px;max-width:65%;padding:7px 12px;
+  color:#edfaff;background:#153e53;border:1px solid #78aec0;border-radius:99px;
+  box-shadow:0 3px 12px #112c4260;text-align:start;line-height:1.2;
+}
+.rg-s35-atlas[data-unified=true] .rg-finder-search-here svg {flex:none}
+.rg-s35-atlas[data-unified=true] :is(.ac-auto-point-pin[data-cluster-pin=true],.ac-auto-point-pin[data-price-pin=true]) {
+  font-variant-numeric:tabular-nums;
+}
+.rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-cluster-pin=true] {
+  background:linear-gradient(145deg,#2c7d94,#10394f)!important;
+  border:2px solid #f3fbff;box-shadow:0 0 0 3px #4ba9c567,0 4px 9px #0e2e4a55;
+}
+.rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-price-pin=true] {
+  color:#0a3f51!important;background:#f6fcfd!important;font-size:12px;
+  box-shadow:0 2px 6px #19394755;font-weight:780;
+}
+.rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-origin-pin=true]:not([data-user-pin]) {
+  --atlas-pin:#794b26;width:16px;height:16px;box-shadow:0 0 0 2px #794b2680;
+}
+.rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-user-pin=true] {
+  --atlas-pin:#176bcb;width:19px;height:19px;border:3px solid white;
+  box-shadow:0 0 0 7px #2889df4d,0 0 0 1px #134d8d;
+}
+.rg-s35-atlas[data-unified=true] .ac-finder-results-list li > button {padding:9px 10px}
+.rg-s35-atlas[data-unified=true] .ac-finder-results-list li > button[aria-pressed=true] {
+  box-shadow:inset 3px 0 #208197;background:var(--color-primary-soft,#e9f5f8);
+}
+.rg-s35-atlas[data-unified=true] .ac-finder-place {border-block-start:3px solid #36849a}
+.rg-s35-atlas[data-unified=true] .rg-finder-map-appearance button[aria-pressed=true] {box-shadow:inset 0 -2px #208197}
+@media (max-width:900px) {
+  .rg-s35-atlas[data-unified=true] .rg-finder-search-here {inset-block-start:215px}
+  .rg-s35-atlas[data-unified=true] .ac-discovery-sheet > header {padding-block-end:4px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .rg-s35-atlas[data-unified=true] .ac-finder-results-list li > button {transition:background-color .18s ease,box-shadow .18s ease}
+}

@@ -169,11 +169,12 @@ export default function PremiumDownloads({data,language,currency,rate,preview,na
   const blocked=disabled||mileageNeedsVehicle||!!incompatible;
 
   const monthlyCard = monthlyReviewEnabled() && view==='overview' && cars.length>0 &&
-      <section className="ed-report-card" aria-label={monthlyTitle}>
-        <h3>{monthlyTitle}</h3>
+      <section className="ed-report-card rg-monthly-cover" aria-label={monthlyTitle}>
+        <header><span><FileText size={21} aria-hidden="true"/></span><div><h3>{monthlyTitle}</h3>
+          <p>{t('Costurile, distanțele GPS și termenele din toate vehiculele active.', 'Recorded expenses, GPS distances and deadlines across all active vehicles.')}</p>
+        </div></header>
         {monthlyReviewExtended()&&<MonthlyReviewSummary key={data.profile.userId+monthlyUrl}
           url={monthlyUrl} en={docLanguage==='en'} preview={preview} eager={monthlyOnly}/>}
-        <p>{t('Costurile, distanțele GPS și termenele din toate vehiculele active.', 'Recorded expenses, GPS distances and deadlines across all active vehicles.')}</p>
         <div className="ed-report-actions">
           <button type="button" disabled={preview||!!pending} onClick={()=>open(monthlyUrl,monthlyTitle)}><Eye size={16}/>{t('Previzualizează','Preview')}</button>
           <button type="button" disabled={disabled||!!pending} onClick={()=>void save('monthly-review',monthlyUrl,'pdf')}><Download size={16}/>{t('Descarcă raportul lunar','Download monthly review')}</button>

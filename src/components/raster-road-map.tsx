@@ -6,7 +6,7 @@ import type { Map as LeafletMap, Marker, Polyline } from 'leaflet';
 import { drivingInsets } from '@/lib/driving-camera';
 import { interpolateFix, measuredTransition, smoothUnmatchedPosition } from '@/lib/gps-animation';
 import { createRoadPositionMarker, updateRoadPositionMarker } from '@/lib/road-position-marker';
-import { autoPointCategories, type AutoPoint, type MapArea } from '@/lib/auto-points';
+import { autoPointCategories, type AutoPoint, type MapArea, type MapCameraTarget } from '@/lib/auto-points';
 import type { GPSFix } from '@/lib/gps-tracking';
 import { plannedRouteBounds, plannedRoutePaint, visualTrackGeometry, tripBounds, type RouteVariant } from '@/lib/road-map';
 import 'leaflet/dist/leaflet.css';
@@ -21,6 +21,7 @@ export default function RasterRoadMap({
   history,
   initialArea,
   cameraTarget,
+  finder = false,
   onAreaChange,
   autoPoints,
   onAutoPoint,
@@ -42,7 +43,8 @@ export default function RasterRoadMap({
   english: boolean;
   history: boolean;
   initialArea?: MapArea;
-  cameraTarget?: MapArea;
+  cameraTarget?: MapCameraTarget;
+  finder?: boolean;
   onAreaChange?: (area: MapArea) => void;
   autoPoints?: AutoPoint[];
   onAutoPoint?: (id: string) => void;
@@ -313,9 +315,17 @@ export default function RasterRoadMap({
     return () => { disposed = true; pins.forEach(pin => pin.remove()); };
   }, [destination, routeStart, ready]);
   useEffect(()=>{
-    if(!cameraTarget||!ready)return;
-    map.current?.setView([cameraTarget.latitude,cameraTarget.longitude],cameraTarget.zoom,{animate:false});
-  },[cameraTarget,ready]);
+    const view=map.current;
+    if(!view||!cameraTarget||!ready)return;
+    const animate=finder&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if ('bounds' in cameraTarget) {
+      const [[west,south],[east,north]]=cameraTarget.bounds;
+      view.fitBounds([[south,west],[north,east]],{paddingTopLeft:[32,170],paddingBottomRight:[32,90],
+        maxZoom:cameraTarget.maxZoom,animate});
+    } else {
+      view.setView([cameraTarget.latitude,cameraTarget.longitude],cameraTarget.zoom,{animate});
+    }
+  },[cameraTarget,ready,finder]);
   useEffect(() => {
     const view = map.current;
     if (!view || !ready || !autoPoints?.length) return;
@@ -330,6 +340,7 @@ export default function RasterRoadMap({
         dot.className = 'ac-auto-point-pin';
         dot.style.setProperty('--poi-color', category.color);
         if(point.mapOrigin)dot.dataset.originPin='true';
+        if(point.mapUser)dot.dataset.userPin='true';
         if(point.mapSelected)dot.dataset.selectedPin='true';
         if(point.mapVehicle)dot.dataset.vehiclePin='true';
         dot.dataset.pointCategory=point.category;

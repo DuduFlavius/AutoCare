@@ -95,6 +95,7 @@ import './application/home-chat-polish.css';
 import './application/signature-native.css';
 import './application/signature-workspaces.css';
 import './application/android-signature.css';
+import './application/signature392.css';
 import ServiceMileage from './service-mileage';
 import {parseServiceDetails} from '@/lib/service-details';
 import {completedServiceSeed} from '@/lib/completed-service';

@@ -77,14 +77,15 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
   const documentCount=report?.cars.reduce((sum,car)=>sum+car.documents.length,0);
   return <ToolPanel id="signature28-business" title="AutoCare Business" icon={<Building2 size={20}/>}>
     <div className="ac-signature-business-grid">
-      <section className="ac-signature-panel" aria-label={t('Organizații','Organisations')}>
+      <section className="ac-signature-panel rg-fleet-selector" aria-label={t('Organizații','Organisations')}>
         <div className="ac-signature-panel-header"><h4>{t('Organizații','Organisations')}</h4>
           {data.premium&&<button type="button" disabled={busy||loading} onClick={()=>{setSelected('');setReport(null);setDraft(blank());setStatus('');setEditor(true);}}><Plus size={16}/> {t('Flotă nouă','New fleet')}</button>}
         </div>
-        {list.map(row=><button type="button" key={row.id} aria-pressed={selected===row.id} disabled={busy} onClick={()=>{
+        <ul className="rg-fleet-list">{list.map(row=><li key={row.id}><button type="button" aria-pressed={selected===row.id} disabled={busy} onClick={()=>{
           if(selected===row.id)return;
           setReport(null);setDraft(blank());setStatus('');setSelected(row.id);
-        }}><Building2 size={16}/> {row.name} · {row.role==='owner'?t('Administrator','Owner'):t('Șofer','Driver')}</button>)}
+        }}><Building2 size={18} aria-hidden="true"/><span><strong data-user-content>{row.name}</strong>
+          <small>{row.role==='owner'?t('Administrator','Owner'):t('Șofer','Driver')}</small></span></button></li>)}</ul>
         {!list.length&&<p role="status">{loading?t('Se încarcă flotele…','Loading fleets…'):t('Nu ai flote disponibile.','No fleets available.')}</p>}
       </section>
       {report?<section className="ac-signature-panel" aria-label={report.name}>
@@ -109,7 +110,7 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
             </details>}
           </div>{car.totalBani!==null&&<strong>{money(car.totalBani)}</strong>}
         </li>)}</ul>
-      </section>:<section className="ac-signature-panel">
+      </section>:<section className="ac-signature-panel rg-fleet-overview">
         <h4>{selected?t('Rezumatul flotei','Fleet overview'):t('Flote și permisiuni','Fleets and permissions')}</h4>
         <p role="status">{selected&&status!=='unavailable'?t('Se încarcă flota…','Loading fleet…'):t('Șoferii văd numai vehiculele atribuite și termenele documentelor.','Drivers see only assigned vehicles and document deadlines.')}</p>
       </section>}

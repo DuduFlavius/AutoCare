@@ -4,7 +4,7 @@ import {finderHome} from '@/lib/workspace';
 import { Activity, BatteryCharging, BellRing, CalendarClock, ChevronRight, FileScan, FolderLock, Fuel, Search, ShieldAlert, TrendingUp, WalletCards, Users, Route, MapPin, CircleDot, Building2, Camera, Cloud, Wrench } from 'lucide-react';
 
 import { useState } from 'react';
-import { workspaceHref } from '@/lib/workspace';
+import { normalizeWorkspaceSearch, workspaceHref } from '@/lib/workspace';
 import {
   finderAvailable, localScanEnabled, predictEnabled, moneyEnabled, passportEnabled, smartAlertsEnabled, monthlyReviewEnabled, signature30Enabled, signature31Enabled,
 } from '@/lib/premium-release-flags';
@@ -50,12 +50,16 @@ export function PremiumModuleDirectory({language, navigate, preview, current, co
   const en=language==='en';
   const [query,setQuery]=useState('');
   const [groupId,setGroupId]=useState<string>('');
-  const normalize=(text:string)=>text.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
   const available=premiumModuleEntries(language,preview).filter(section=>section.enabled);
   if(smartDrive&&!preview) available.push({enabled:true,icon:Route,name:'Plan întreținere',copy:en?'Track journeys and navigate.':'Înregistrează călătorii și navighează.'});
   const label=(name:string)=>name==='Plan întreținere'?'SmartDrive GPS':name;
-  const items=available.filter(({name,copy})=>normalize(label(name)+' '+copy).includes(normalize(query.trim())));
-  const groups=moduleGroups.filter(group=>!groupId||group.id===groupId);
+  const terms=normalizeWorkspaceSearch(query).split(/\s+/).filter(Boolean);
+  const items=available.filter(({name,copy})=>{
+    const parkingTerms=name==='Smart Parking'?' unde am parcat locul mașinii where did I park':'';
+    const text=normalizeWorkspaceSearch(label(name)+' '+copy+parkingTerms);
+    return terms.every(term=>text.includes(term));
+  });
+  const groups=moduleGroups.filter(group=>terms.length||!groupId||group.id===groupId);
   const shown=groups.filter(group=>items.some(item=>group.names.some(name=>name===item.name)));
   if(!available.length)return null;
 
@@ -63,7 +67,7 @@ export function PremiumModuleDirectory({language, navigate, preview, current, co
     <label className="rg-s35-directory-search"><Search size={18} aria-hidden="true"/>
       <input type="search" aria-label={en?'Search Premium modules':'Caută în modulele Premium'} placeholder={en?'Find a module…':'Găsește un modul…'} value={query} onChange={event=>setQuery(event.target.value)}/>
     </label>
-    {!compact&&<div className="rg-s35-directory-filters" role="group" aria-label={en?'Module categories':'Categorii de module'}>
+    {!compact&&!terms.length&&<div className="rg-s35-directory-filters" role="group" aria-label={en?'Module categories':'Categorii de module'}>
       <button type="button" aria-pressed={!groupId} onClick={()=>setGroupId('')}>{en?'All':'Toate'}</button>
       {moduleGroups.filter(group=>available.some(item=>group.names.some(name=>name===item.name))).map(group=>
         <button key={group.id} type="button" aria-pressed={groupId===group.id} onClick={()=>setGroupId(group.id)}>{group[language]}</button>)}

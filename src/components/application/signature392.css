@@ -1,0 +1,123 @@
+/* Workspace refinements follow the content and controls of each module. */
+.ac-reference-theme {
+  --s392-panel:var(--surface-card,var(--color-surface));
+  --s392-border:var(--color-border,#bacfd9);
+  --s392-accent:#208098;
+  --s392-soft:color-mix(in srgb,var(--s392-panel) 92%,#4fa1b4);
+  --s392-petrol:#104c61;
+  --s392-deep:#122b40;
+}
+.ac-reference-theme #workspace-main :is(.rg-s35-masthead h1,.rg-page-heading h1) {
+  letter-spacing:-.025em;overflow-wrap:anywhere;min-width:0;
+}
+.ac-reference-theme #workspace-main .rg-s35-masthead h1:focus:not(:focus-visible) {outline:none}
+
+/* Predict gives the odometer its own space. The schedule remains below it. */
+.ac-reference-theme #workspace-main [data-signature-profile=timeline] .rg-s37-forecast-summary.ac-signature-panel {
+  background:radial-gradient(ellipse at 86% 0,#235f76,transparent 58%),linear-gradient(124deg,#112f47,#163b52)!important;
+  padding:clamp(12px,2vw,22px);
+}
+.ac-reference-theme .rg-predict-vehicle {display:flex;align-items:center;gap:12px;margin-block-end:13px}
+.ac-reference-theme .rg-predict-vehicle > span {
+  display:grid;place-items:center;flex:none;width:47px;height:47px;border:1px solid #78aec1;
+  background:#91b8cb22;color:#e3f7ff;border-radius:14px;
+}
+.ac-reference-theme #workspace-main .rg-predict-vehicle :is(h3,strong,small,p) {display:block;margin:0;color:#ebf9ff!important}
+.ac-reference-theme #workspace-main .rg-predict-vehicle strong {
+  margin-block:3px;font-size:clamp(1.35rem,3vw,2.1rem);line-height:1;font-variant-numeric:tabular-nums;
+}
+.ac-reference-theme #workspace-main .rg-predict-vehicle small {display:inline;font-size:.58em}
+.ac-reference-theme #workspace-main .rg-predict-vehicle p {font-size:.77rem}
+.ac-reference-theme #workspace-main .rg-s37-forecast-summary .ac-signature-kpis {
+  grid-template-columns:repeat(2,minmax(0,1fr));margin:0;
+}
+.ac-reference-theme #workspace-main .rg-s37-forecast-summary .ac-signature-kpis :is(dt,dd) {color:#ebf9ff!important}
+.ac-reference-theme .rg-s37-forecast-summary .ac-signature-kpis dt {display:flex;align-items:center;gap:6px;min-width:0}
+.ac-reference-theme .rg-s37-forecast-summary .ac-signature-kpis svg {flex:none}
+.ac-reference-theme .rg-predict-empty {display:flex;align-items:center;gap:10px;padding:14px}
+
+/* Monthly Review and Business have distinct layouts for their available data. */
+.ac-reference-theme .rg-monthly-cover > header {
+  display:grid;grid-template-columns:42px minmax(0,1fr);align-items:start;gap:10px;
+  padding:12px;border:1px solid var(--s392-border);border-radius:13px;background:var(--s392-soft);
+}
+.ac-reference-theme .rg-monthly-cover > header > span {
+  display:grid;place-items:center;width:40px;height:40px;border-radius:11px;background:#1a566c;color:#f1fbff;
+}
+.ac-reference-theme .rg-monthly-cover > header :is(h3,p) {margin:0}
+.ac-reference-theme .rg-monthly-cover > header p {margin-block-start:5px;font-size:.82rem}
+.ac-reference-theme .rg-monthly-cover .ed-report-actions {display:flex;flex-wrap:wrap;gap:8px}
+.ac-reference-theme .rg-fleet-list {list-style:none;padding:0;display:grid;gap:5px;margin:9px 0 0}
+.ac-reference-theme .rg-fleet-list button {
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;text-align:start;align-items:center;width:100%;padding:8px 10px;
+}
+.ac-reference-theme .rg-fleet-list button span {display:grid;gap:2px;min-width:0}
+.ac-reference-theme .rg-fleet-list button strong {overflow-wrap:anywhere}
+.ac-reference-theme .rg-fleet-list button small {font-weight:500;line-height:1.2}
+.ac-reference-theme .rg-fleet-overview {border-inline-start:3px solid var(--s392-accent)}
+.ac-reference-theme .rg-fleet-selector .ac-signature-panel-header {align-items:center;flex-wrap:wrap}
+
+/* Premium module controls and surfaces that differ by task. */
+.ac-reference-theme [data-signature-profile=finance] .rg-s35-money-headline {
+  background:radial-gradient(ellipse at 88% 19%,#166f7d,transparent 65%),linear-gradient(135deg,#102e43,#155364);
+}
+.ac-reference-theme [data-signature-profile=finance] .rg-s35-money-trend {border-block-start:3px solid var(--s392-accent)}
+.ac-reference-theme [data-signature-profile=valuation] .ac-value-estimate {border-radius:12px;box-shadow:0 6px 16px #091e2d38}
+.ac-reference-theme [data-signature-profile=valuation] .ac-value-range {gap:8px}
+.ac-reference-theme [data-signature-profile=conversation] .ac-ai-answer {border-inline-start:2px solid #6bacc0}
+.ac-reference-theme [data-signature-profile=instrument] .rg-s35-dial-value {font-variant-numeric:tabular-nums;letter-spacing:-.025em}
+.ac-reference-theme [data-signature-profile=instrument] .rg-s35-instrument-face {filter:drop-shadow(0 2px 6px #05152356)}
+.ac-reference-theme [data-signature-profile=battery] .rg-battery-reading strong {font-size:clamp(1.18rem,2.7vw,1.9rem)}
+.ac-reference-theme [data-signature-profile=battery] .ac-v34-battery-trend {border-block-start:3px solid #418599}
+.ac-reference-theme [data-signature-profile=safety] .ac-v34-recall-sources {background:var(--s392-soft)}
+.ac-reference-theme [data-signature-profile=safety] .ac-v34-recall-sources a {min-height:44px}
+.ac-reference-theme [data-signature-profile=identity] .ac-passport-odometer {letter-spacing:-.025em;line-height:1.13}
+.ac-reference-theme [data-signature-profile=identity] .ac-passport-summary > * {border-block-start:2px solid #7ab4c3}
+.ac-reference-theme [data-signature-profile=capture] .rg-s35-scan-optics {border:1px solid #83bdd13b;border-radius:14px}
+.ac-reference-theme [data-signature-profile=capture] .rg-s35-scan-history {border-inline-start:3px solid var(--s392-accent)}
+.ac-reference-theme [data-signature-profile=inbox] .ac-alert-row[data-priority=priority] {border-inline-start-color:#a34b38}
+.ac-reference-theme [data-signature-profile=inbox] .ac-alert-row[data-priority=deadlines] {border-inline-start-color:#9c6a22}
+.ac-reference-theme [data-signature-profile=sharing] .ac-v34-invite-form .sf2-group-content {gap:11px}
+.ac-reference-theme [data-signature-profile=sharing] .ac-driver-list > li {border-inline-start:2px solid #86b1bc;padding-inline-start:9px}
+.ac-reference-theme [data-signature-profile=vault] .ac-driver-tool dl > div {border-block-start:2px solid #80a9bf}
+.ac-reference-theme [data-signature-profile=guide] .ac-v34-incident-editor {border-inline-start:3px solid var(--s392-accent)}
+.ac-reference-theme [data-signature-profile=guide] .ac-v34-incident-steps button {min-width:0;line-height:1.15;overflow-wrap:anywhere}
+.ac-reference-theme [data-signature-profile=wheel] .ac-v34-wheel-layout button[aria-pressed=true] {
+  border-color:#518fa6;box-shadow:inset 0 0 0 1px #518fa6;
+}
+.ac-reference-theme [data-signature-profile=journey] .ac-v34-journey-command {border:1px solid #79aabd;border-radius:14px}
+.ac-reference-theme [data-signature-profile=journey] .ac-v34-itinerary-stops {min-width:0;overflow-wrap:anywhere}
+
+/* Main workspace pages use the same palette with page-specific hierarchy. */
+.ac-reference-theme[data-workspace-section=Dashboard] .rg-luxury-shortcuts header {
+  border-block-end:1px solid var(--s392-border);padding-block-end:5px;
+}
+.ac-reference-theme[data-workspace-section=Garaj] .rg-garage-vehicle:focus-within {box-shadow:0 0 0 2px #58a3b46b}
+.ac-reference-theme[data-workspace-section=Documente] .rg-vault-toolbar {border-block-end:1px solid var(--s392-border);padding-block-end:8px}
+.ac-reference-theme[data-workspace-section="Întreținere"] .ac-maintenance-timeline {border-inline-start:3px solid #67a5b8}
+.ac-reference-theme[data-workspace-section=Calendar] .rg-calendar-events {border-block-start:2px solid #6daabb}
+.ac-reference-theme[data-workspace-section=Calendar] .rg-month-grid [aria-pressed=true] {outline:1px solid #208098;outline-offset:-2px}
+.ac-reference-theme[data-workspace-section=Cheltuieli] .ac-expense-legend {font-variant-numeric:tabular-nums;line-height:1.3}
+.ac-reference-theme[data-workspace-section=Kilometraj] :is(.rg-mileage-odometer,.rg-mileage-metrics dd) {font-variant-numeric:tabular-nums}
+.ac-reference-theme[data-workspace-section="Istoric auto"] .record-filter-fields label {line-height:1.25}
+.ac-reference-theme[data-workspace-section="RCA & Rovinietă"] .ac-renewal-grid {row-gap:9px}
+.ac-reference-theme[data-workspace-section=Rapoarte] .rg-report-inspector {border-inline-start:3px solid #679bb2}
+.ac-reference-theme[data-workspace-section=Cont] .ac-account-identity > div {min-width:0;overflow-wrap:anywhere}
+.ac-reference-theme[data-workspace-section=Setări] .ws-settings-nav button[aria-pressed=true] {box-shadow:inset 3px 0 #208197}
+.ac-reference-theme[data-workspace-section=Abonament] .subscription-price {font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ac-reference-theme[data-workspace-section=Premium] .rg-s35-directory-group {border-block-start:1px solid var(--s392-border)}
+.ac-reference-theme[data-workspace-section=Notificări] .ac-notification-toolbar {border-inline-start:3px solid var(--s392-accent)}
+.ac-reference-theme[data-workspace-section="Centru de ajutor"] .ac-help-hero {border-block-end:2px solid #6ba9b9}
+.ac-reference-theme[data-workspace-section="Centru de suport"] .sc-hero {background:linear-gradient(130deg,#142e43,#145268)}
+.ac-reference-theme[data-workspace-section="AutoCare AI"] .ac-ai-composer {border-block-start-color:#74a9bc}
+.ac-reference-theme[data-workspace-section=Feedback] .ac-feedback-optional {border-inline-start:3px solid #6da9bb}
+
+/* Menu cues remain visible with a keyboard and under a reduced-motion preference. */
+.ac-reference-theme .rg-intelligent-sidebar .ws-nav-group > a[aria-current=page] {box-shadow:inset 3px 0 #208197}
+.ac-reference-theme .rg-s35-directory-item:focus-visible {outline:2px solid #4d9bb5;outline-offset:-2px}
+.ac-action-popover .ac-action-options :is(button,a)[aria-pressed=true] {box-shadow:inset 3px 0 #208197}
+.ac-action-popover .ac-action-options :is(button,a):focus-visible {outline-offset:-2px}
+@media (max-width:480px) {
+  .ac-reference-theme [data-signature-profile=guide] .ac-v34-incident-steps button {gap:3px}
+  .ac-reference-theme [data-signature-profile=identity] .ac-passport-actions button {line-height:1.2}
+}

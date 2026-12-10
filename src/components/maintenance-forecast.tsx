@@ -4,6 +4,7 @@ import { predictEnabled } from '@/lib/premium-release-flags';
 import {FilterSelect} from '@/components/filter-select';
 
 import { useState } from 'react';
+import { CalendarClock, Gauge, Route, Wrench } from 'lucide-react';
 import ServiceForecastCards from './service-forecast-cards';
 import {currentHomeMaintenance} from '@/lib/application-home';
 import {parseServiceDetails} from '@/lib/service-details';
@@ -54,7 +55,10 @@ export default function MaintenanceForecast({
         )}
       </section>
     );
-  if (!car) return null;
+  if (!car) return dashboard?<section className="card rg-predict-empty" data-workspace-ui>
+    <Wrench size={20} aria-hidden="true"/>
+    <h3>{en?'Add a vehicle to plan maintenance':'Adaugă un vehicul pentru planificarea întreținerii'}</h3>
+  </section>:null;
   const predictive=predictEnabled();
   const carRecords=records.filter((r)=>r.kind==='service'&&!r.cancelled&&r.vehicleId===car.id);
   const today=localDate(new Date(),data.profile.timezone);
@@ -70,11 +74,18 @@ export default function MaintenanceForecast({
   return (
     <section className="card ac-all-maintenance-forecast" data-workspace-ui>
       {dashboard?<section className="ac-signature-panel rg-s37-forecast-summary" aria-label={en?'Maintenance overview':'Rezumat întreținere'}>
-        <h3 data-user-content>{car.brand} {car.model}</h3>
+        <header className="rg-predict-vehicle">
+          <span><Gauge size={25} aria-hidden="true"/></span>
+          <div>
+            <h3 data-user-content>{car.brand} {car.model}</h3>
+            <strong>{car.odometer.toLocaleString(locale)} <small>km</small></strong>
+            <p>{en?'Recorded mileage':'Kilometraj înregistrat'}</p>
+          </div>
+        </header>
         <dl className="ac-signature-kpis">
-          <div><dt>{en?'Recorded mileage':'Kilometraj înregistrat'}</dt><dd>{car.odometer.toLocaleString(locale)} km</dd></div>
-          <div><dt>{en?'Saved thresholds':'Praguri salvate'}</dt><dd>{services.filter(service=>service.nextKm!==null||service.expiresAt).length}</dd></div>
-          <div><dt>{en?'Forecasts from history':'Estimări din istoric'}</dt><dd>{fromHistory?1:0}</dd></div>
+          <div><dt><CalendarClock size={16} aria-hidden="true"/>{en?'Saved thresholds':'Praguri salvate'}</dt>
+            <dd>{services.filter(service=>service.nextKm!==null||service.expiresAt).length}</dd></div>
+          <div><dt><Route size={16} aria-hidden="true"/>{en?'Forecasts from history':'Estimări din istoric'}</dt><dd>{fromHistory?1:0}</dd></div>
         </dl>
       </section>:<header>
         <h3>{en ? 'Maintenance · days & mileage' : 'Întreținere · zile și kilometri'}</h3>

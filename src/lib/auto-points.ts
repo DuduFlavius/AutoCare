@@ -48,6 +48,7 @@ export type ConfirmedService = Exclude<FinderService,'general'>;
 
 export type AutoPointCategory = keyof typeof autoPointCategories;
 export type MapArea = { latitude: number; longitude: number; zoom: number };
+export type MapCameraTarget = MapArea | { bounds: [[number, number], [number, number]]; maxZoom: number };
 export type AutoPoint = {
   id: string;
   latitude: number;
@@ -65,6 +66,7 @@ export type AutoPoint = {
   mapLabel?: string;
   mapSelected?: boolean;
   mapOrigin?: boolean;
+  mapUser?: boolean;
   mapCount?: number;
 };
 

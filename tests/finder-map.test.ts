@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {groupFinderPins} from '../src/lib/finder-map';
+import {finderAreaMoved,finderResultCamera,groupFinderPins} from '../src/lib/finder-map';
 import {parseAutoPoints,type AutoPoint} from '../src/lib/auto-points';
 
 test('Finder groups nearby results and keeps the selected location, origin and price markers available',()=>{
@@ -33,4 +33,19 @@ test('Finder excludes explicitly restricted parking and reports only supplied fe
   assert.equal(parseAutoPoints(rows,'parking').length,4);
   const charging=parseAutoPoints({elements:[{...base,id:5,tags:{'socket:type2':'2','socket:type2_combo':'0'}}]},'charging');
   assert.deepEqual(charging[0].finderFeatures,['type2']);
+});
+
+test('Finder frames actual results including those across the antimeridian',()=>{
+  assert.equal(finderResultCamera([]),undefined);
+  assert.deepEqual(finderResultCamera([{latitude:45.75,longitude:21.23}]),{latitude:45.75,longitude:21.23,zoom:15});
+  assert.deepEqual(finderResultCamera([{latitude:45,longitude:179},{latitude:46,longitude:-179}]),{
+    bounds:[[179,45],[181,46]],maxZoom:15,
+  });
+});
+
+test('Finder offers a new area after a material pan, not a zoom at the same centre',()=>{
+  const start={latitude:45.75,longitude:21.23,zoom:11};
+  assert.equal(finderAreaMoved({...start,zoom:16},start,10),false);
+  assert.equal(finderAreaMoved({...start,longitude:21.24},start,10),false);
+  assert.equal(finderAreaMoved({...start,longitude:21.26},start,10),true);
 });

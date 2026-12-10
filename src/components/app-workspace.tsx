@@ -27,7 +27,7 @@ import {
   Plus,
   ArrowRight,
 } from 'lucide-react';
-import { finderHome, finderMode,
+import { finderHome, finderMode, finderTabs,
   workspaceSections,
   workspaceHref,
 } from '@/lib/workspace';
@@ -57,7 +57,7 @@ export function WorkspaceNavigation({
   path?: string;
 }) {
   const modules=navigationModules(language,premium,path==='/previzualizare');
-  const current=tab==='Dashboard'?tab:(finderMode(tab)?finderHome:tab);
+  const current=tab===finderTabs.parking?tab:finderMode(tab)?finderHome:tab;
   function link(id:string,label:string,Icon:typeof House) {
     const active=current===id;
     const count=id==='Notificări'?notifications:id==='Centru de suport'?support:0;
@@ -70,7 +70,7 @@ export function WorkspaceNavigation({
   return <nav className="ws-navigation rg-intelligent-sidebar" aria-label={language==='en'?'Application sections':'Secțiunile aplicației'} data-workspace-ui>
     <div className="ws-nav-group">{link('Dashboard',language==='en'?'Home':'Acasă',House)}</div>
     {navigationGroups.map(group=>{
-      const entries=modules.filter(module=>module.group===group.id&&!finderMode(module.id));
+      const entries=modules.filter(module=>module.group===group.id&&(!finderMode(module.id)||module.id===finderTabs.parking));
       return entries.length>0&&<details className="ws-nav-group" key={group.id}
         open={entries.some(entry=>entry.id===current)||tab==='Dashboard'&&group.id==='driving'}>
         <summary>{group[language]}<ChevronDown size={15} aria-hidden="true"/></summary>
