@@ -1,18 +1,19 @@
 'use client';
 
-import { ArrowUpRight, CalendarDays, CarFront, ChevronRight, Coins, Files, Fuel, Gauge, Navigation, Plus, ShieldCheck, Sparkles, Wrench } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, CarFront, ChevronRight, Coins, Files, Fuel, Plus, ShieldCheck, Wrench } from 'lucide-react';
 import { useApplicationLanguage, useApplicationLocale } from '../application-locale';
 import { FilterSelect } from '../filter-select';
-import { formatVehicleName } from '@/lib/vehicle-display';
+import { formatRecordedDisplacement, formatVehicleName } from '@/lib/vehicle-display';
 import { documentStatus, localDate } from '@/lib/config';
 import { homeDocument, selectActiveVehicle, upcomingMaintenance } from '@/lib/application-home';
 import { financeOverview, financeGroup } from '@/lib/finance-overview';
 import { fuelConsumption } from '@/lib/fuel-log';
 import { type OdometerReading } from '@/lib/smartdrive-metrics';
 import { AndroidHomeTrends } from './android-home-trends';
+import {HomeShortcuts,LuxuryOdometer} from './luxury-home';
 import type { ApplicationHomeProps } from './home';
 
-export default function AndroidHome({ data, name, selectedVehicle, onSelectVehicle, navigate, onDrill, onVehicle, onCreate, onRecord, money, androidSmartDrive, readings, dailyKm }: ApplicationHomeProps & {
+export default function AndroidHome({ data, name, selectedVehicle, onSelectVehicle, navigate, onDrill, onVehicle, onCreate, onRecord, money, preview, readings, dailyKm }: ApplicationHomeProps & {
   readings: OdometerReading[]; dailyKm: number|null;
 }) {
   const language = useApplicationLanguage();
@@ -37,7 +38,7 @@ export default function AndroidHome({ data, name, selectedVehicle, onSelectVehic
   const number=(n:number,digits=0)=>n.toLocaleString(locale,{maximumFractionDigits:digits});
   const date=(day:string)=>new Date(day+'T12:00:00Z').toLocaleDateString(locale,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
   const due=next?.status.remainingKm!=null?number(Math.abs(next.status.remainingKm))+' km '+(next.status.remainingKm<0?t('peste termen','overdue'):t('rămași','remaining')):next?.raw?date(next.raw):null;
-  const specification=car?[car.year,car.fuel,car.capacity?number(car.capacity/1000,1)+' L':null].filter(Boolean).join(' · '):'';
+  const specification=car?[car.year,car.fuel,formatRecordedDisplacement(car.capacity,locale)].filter(Boolean).join(' · '):'';
   const openExpenses=()=>{if(car)onDrill('Cheltuieli',car.id,finance.entries.map(row=>row.id),t('Cheltuielile mașinii','Vehicle expenses'));};
   return <div className="rg-signature-native-home a21-home" data-workspace-ui>
     <div className="a21-home-intro"><h1 id="workspace-page-title" tabIndex={-1}>{name.trim()?t('Bine ai revenit, ','Welcome back, ')+name.trim().split(/\s+/)[0]+'!':t('Bine ai revenit!','Welcome back!')}</h1>
@@ -55,19 +56,13 @@ export default function AndroidHome({ data, name, selectedVehicle, onSelectVehic
           {vehicles.map(vehicle=><option key={vehicle.id} value={vehicle.id}>{formatVehicleName(vehicle.brand,vehicle.model)} · {vehicle.plate}</option>)}
         </FilterSelect></div>:<button className="a21-car-link" type="button" aria-label={t('Vezi vehiculul','View vehicle')} onClick={()=>onVehicle(car.id)}><ChevronRight size={22}/></button>}
       </div>
-      <button type="button" className="a21-odometer" onClick={()=>navigate('Kilometraj')}>
-        <Gauge size={26} aria-hidden="true"/><span><small>{t('Kilometraj actual','Current mileage')}</small><strong>{number(car.odometer)} <small>km</small></strong></span>
-        <svg viewBox="0 0 84 54" aria-hidden="true"><path d="M8 45a34 34 0 0 1 68 0" fill="none" stroke="#5aa4b6" strokeWidth="7" strokeLinecap="round"/><path d="M8 45a34 34 0 0 1 41-33" fill="none" stroke="#68e1e9" strokeWidth="7" strokeLinecap="round"/><path d="m42 45 14-26" stroke="#c6f4fb" strokeWidth="3" strokeLinecap="round"/><circle cx="42" cy="45" r="5" fill="#c6f4fb"/></svg>
-      </button>
+      <LuxuryOdometer value={car.odometer} onClick={()=>navigate('Kilometraj')}/>
     </section>:<section className="a21-cockpit a21-empty"><CarFront size={27}/><h2>{t('Adaugă primul vehicul','Add your first vehicle')}</h2><button className="primary" type="button" onClick={()=>onCreate('vehicle')}><Plus size={19}/>{t('Adaugă vehicul','Add vehicle')}</button></section>}
     {car&&<div className="a21-metrics">
       <button type="button" onClick={()=>navigate('Rapoarte')}><span className="a21-tile-icon"><Fuel size={22}/></span><span><small>{t('Consum mediu','Average fuel use')}</small><strong>{fuel?number(fuel.litersPer100Km,2)+' L/100 km':t('Date insuficiente','Insufficient data')}</strong></span></button>
       <button type="button" onClick={openExpenses}><span className="a21-tile-icon"><Coins size={22}/></span><span><small>{t('Cost / km','Cost / km')}</small><strong>{finance.costPerKm!=null?money(finance.costPerKm*100):t('Date insuficiente','Insufficient data')}</strong></span></button>
     </div>}
-    <div className="a21-primary-actions">
-      <button type="button" className="a21-drive" onClick={()=>navigate(androidSmartDrive?'Plan întreținere':'Kilometraj')}><span className="a21-tile-icon"><Navigation size={24}/></span><span><strong>SmartDrive</strong><small>{androidSmartDrive?t('Navigație și GPS','Navigation and GPS'):t('Istoric trasee','Trip history')}</small></span><ChevronRight size={16}/></button>
-      <button type="button" className="a21-ai" onClick={()=>navigate('AutoCare AI')}><span className="a21-tile-icon"><Sparkles size={24}/></span><span><strong>AutoCare AI</strong><small>{t('Asistentul tău auto','Your car assistant')}</small></span><ChevronRight size={16}/></button>
-    </div>
+    <HomeShortcuts account={data.profile.userId} premium={data.premium} preview={preview} navigate={navigate}/>
     {car&&<>
       <AndroidHomeTrends key={car.id} rows={rows} entries={finance.entries} readings={readings} today={today} timezone={data.profile.timezone} en={en} locale={locale} money={money}
         onOpen={section=>section==='cost'||section==='category'?openExpenses():navigate(section==='service'?'Întreținere':section==='fuel'?'Rapoarte':'Kilometraj')}

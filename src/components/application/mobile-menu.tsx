@@ -1,26 +1,26 @@
 'use client';
 
 import {useEffect, useRef, useState} from 'react';
-import {Bell, CalendarDays, CarFront, ChevronRight, CircleHelp, CreditCard, FileBarChart, Files, Gauge, Headset, History, House, LogOut, MapPin, Navigation, Settings, ShieldCheck, Sparkles, Wallet, Wrench, X} from 'lucide-react';
-import { finderAvailable, moneyEnabled, passportEnabled } from '@/lib/premium-release-flags';
-import {finderHome,finderMode,workspaceSections} from '@/lib/workspace';
+import {ChevronRight, Clock3, LogOut, Search, Star, X} from 'lucide-react';
+import {findNavigationModules, navigationGroups, navigationModules, type NavigationModule} from './navigation-catalog';
+import {useNavigationPreferences} from './navigation-preferences';
 import {useApplicationLanguage} from '../application-locale';
 
-const groups = [
-  {ro:'Navigație și localizare',en:'Navigation and locations',entries:[[finderHome,MapPin],['Plan întreținere',Navigation],['Kilometraj',Gauge]]},
-  {ro:'Garaj', en:'Garage', entries:[['Dashboard',House],['Garaj',CarFront],['Documente',Files],['Întreținere',Wrench],['Calendar',CalendarDays],['Istoric auto',History]]},
-  {ro:'Costuri și asistență', en:'Costs and assistance', entries:[['Cheltuieli',Wallet],['Rapoarte',FileBarChart],['RCA & Rovinietă',ShieldCheck],['AutoCare AI',Sparkles]]},
-  {ro:'Premium', en:'Premium', entries:[['Premium',Sparkles],['AutoCare Money',Wallet],['Digital Passport',Files]]},
-  {ro:'Cont și suport', en:'Account and support', entries:[['Notificări',Bell],['Setări',Settings],['Abonament',CreditCard],['Centru de suport',Headset],['Centru de ajutor',CircleHelp]]},
-] as const;
-const destinations = new Map<string, (typeof workspaceSections)[number]>(workspaceSections.map(section=>[section.id,section]));
+const featured=['AutoCare Finder','Plan întreținere','Mechanic AI','Documente','Întreținere','Premium'];
 
-export default function MobileMenu({active, onClose, name, premium, navigate, onSignOut, preview, signingOut, smartDrive}: {
-  active:string; onClose:()=>void; name:string; premium:boolean; navigate:(tab:string)=>Promise<boolean>; onSignOut:()=>void; preview:boolean; signingOut:boolean; smartDrive:boolean;
+export default function MobileMenu({active, onClose, name, premium, navigate, onSignOut, preview, signingOut, accountId}: {
+  active:string; onClose:()=>void; name:string; premium:boolean; navigate:(tab:string)=>Promise<boolean>; onSignOut:()=>void; preview:boolean; signingOut:boolean; accountId:string;
 }) {
   const language = useApplicationLanguage();
   const en = language==='en';
   const panel = useRef<HTMLDialogElement>(null);
+  const [query,setQuery]=useState('');
+  const [selectedGroup,setSelectedGroup]=useState('');
+  const prefs=useNavigationPreferences(preview?'':accountId);
+  const items=navigationModules(language,premium,preview);
+  const byId=new Map(items.map(item=>[item.id,item]));
+  const resolve=(ids:string[])=>ids.flatMap(id=>{const item=byId.get(id);return item?[item]:[];});
+  const searchResults=query.trim()?findNavigationModules(items,query):null;
   const [closing,setClosing] = useState(false);
   const navigationInFlight = useRef(false);
 
@@ -52,6 +52,23 @@ export default function MobileMenu({active, onClose, name, premium, navigate, on
     } finally {navigationInFlight.current=false;}
   }
 
+  function renderGroup(title:string,entries:NavigationModule[],GroupIcon?:typeof Star) {
+    if(!entries.length)return null;
+    return <section className="rg-luxury-menu-section" aria-label={title}><h3>{GroupIcon&&<GroupIcon size={15}/>} {title}</h3>
+      {entries.map(({id,icon:Icon,label,description,premium:paid})=>{
+        const starred=prefs.favorites.includes(id);
+        return <div key={id} className="rg-luxury-menu-entry">
+          <button type="button" aria-current={active===id?'page':undefined} onClick={()=>void select(id)}>
+            <Icon size={19} aria-hidden="true"/><span><strong>{label}{paid&&<small> Premium</small>}</strong>
+              {description&&<span>{description}</span>}</span><ChevronRight size={15} aria-hidden="true"/>
+          </button>
+          {!preview&&accountId&&<button type="button" className="rg-menu-star" aria-pressed={starred}
+            aria-label={(en?'Favourite: ':'Favorit: ')+label} onClick={()=>prefs.toggleFavorite(id)}><Star size={18}/></button>}
+        </div>;
+      })}
+    </section>;
+  }
+
   return <dialog ref={panel} className="ac-native-menu" data-visible-dialog data-closing={closing} data-workspace-ui
     aria-labelledby="ac-native-menu-title" onCancel={event=>{event.preventDefault();setClosing(true);}}
     onClick={event=>{if(event.target===event.currentTarget)setClosing(true);}}
@@ -66,20 +83,26 @@ export default function MobileMenu({active, onClose, name, premium, navigate, on
         <span><strong data-user-content>{name}</strong><small>{premium?(en?'Premium active':'Premium activ'):(en?'Free account':'Cont gratuit')}</small></span>
         <ChevronRight size={17} aria-hidden="true"/>
       </button>
+      <div className="rg-luxury-menu-controls">
+        <label><Search size={19} aria-hidden="true"/>
+          <input type="search" value={query} onChange={event=>setQuery(event.target.value)}
+            aria-label={en?'Search modules and features':'Caută module și funcții'}
+            placeholder={en?'Search modules and features…':'Caută module și funcții…'}/>
+        </label>
+        {!searchResults&&<div className="rg-luxury-menu-groups" role="group" aria-label={en?'Navigation categories':'Categorii de navigare'}>
+          <button type="button" aria-pressed={!selectedGroup} onClick={()=>setSelectedGroup('')}>{en?'Quick access':'Acces rapid'}</button>
+          {navigationGroups.map(group=><button type="button" key={group.id} aria-pressed={selectedGroup===group.id}
+            onClick={()=>setSelectedGroup(group.id)}>{group[language]}</button>)}
+        </div>}
+      </div>
       <nav className="ac-native-menu-scroll" aria-label={en?'AutoCare sections':'Secțiuni AutoCare'}>
-        {groups.map(group=>({...group,entries:group.entries.filter(([id])=>
-          (id!==finderHome||premium&&!preview&&finderAvailable())&&(id!=='Plan întreținere'||smartDrive)&&
-          (id!=='AutoCare Money'||premium&&moneyEnabled())&&(id!=='Digital Passport'||premium&&passportEnabled()))}))
-          .filter(group=>group.entries.length>0).map(group=><section key={group.en} aria-label={group[language]}>
-          <h3>{group[language]}</h3>
-          {group.entries.map(([id,Icon])=>{
-            const item=destinations.get(id);
-            if(!item)return null;
-            return <button type="button" key={id} aria-current={active===id||id===finderHome&&!!finderMode(active)?'page':undefined} onClick={()=>void select(id)}>
-              <Icon size={19} aria-hidden="true"/><span>{item[language]}</span><ChevronRight size={15} aria-hidden="true"/>
-            </button>;
-          })}
-        </section>)}
+        {searchResults?<>{renderGroup(en?'Search results':'Rezultate',searchResults)}{!searchResults.length&&<p role="status">{en?'No matching modules.':'Niciun modul găsit.'}</p>}</>
+          :selectedGroup?renderGroup(navigationGroups.find(group=>group.id===selectedGroup)?.[language]??'',items.filter(item=>item.group===selectedGroup))
+          :<>
+            {renderGroup(en?'Favourites':'Favorite',resolve(prefs.favorites),Star)}
+            {renderGroup(en?'Recent':'Recente',resolve(prefs.recents).slice(0,4),Clock3)}
+            {renderGroup(en?'Suggested':'Recomandate',resolve(featured.filter(id=>!prefs.favorites.includes(id)&&!prefs.recents.slice(0,4).includes(id))))}
+          </>}
       </nav>
       <footer><button type="button" onClick={onSignOut} disabled={preview||signingOut}><LogOut size={18} aria-hidden="true"/>{en?'Sign out':'Deconectare'}</button></footer>
     </div>

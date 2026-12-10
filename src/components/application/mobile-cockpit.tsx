@@ -6,19 +6,20 @@ import {fuelConsumption} from '@/lib/fuel-log';
 import {mileageSeries} from '@/lib/mileage-history';
 import type {OdometerReading} from '@/lib/smartdrive-metrics';
 import {FilterSelect} from '../filter-select';
+import {HomeShortcuts,LuxuryOdometer} from './luxury-home';
 import {HomeExpenses} from './home-expenses';
-import { CalendarDays, CarFront, ChevronRight, Files, Fuel, Navigation, Plus, Coins, Sparkles, Wrench, ShieldCheck } from 'lucide-react';
+import { CalendarDays, CarFront, ChevronRight, Files, Fuel, Plus, Coins, Wrench, ShieldCheck } from 'lucide-react';
 import type { dashboard } from '@/lib/service';
 import { useApplicationLanguage, useApplicationLocale } from '../application-locale';
-import {formatVehicleName} from '@/lib/vehicle-display';
+import {formatRecordedDisplacement,formatVehicleName} from '@/lib/vehicle-display';
 import { financeOverview } from '@/lib/finance-overview';
 import { documentStatus, localDate } from '@/lib/config';
 
 type Data=Awaited<ReturnType<typeof dashboard>>;
 type RecordRow=Data['records'][number];
-export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onDrill=(tab)=>navigate(tab),onVehicle,onCreate,onRecord,onNextService,money,exchangeNote,smartDrive,readings=[]}:{
+export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onDrill=(tab)=>navigate(tab),onVehicle,onCreate,onRecord,onNextService,money,exchangeNote,smartDrive,preview=false,readings=[]}:{
  data:Data;selectedVehicle:string;onSelectVehicle:(id:string)=>void;onDrill?:(tab:string,vehicleId:string,ids:string[],label:string)=>void;navigate:(tab:string)=>void;onVehicle:(id:string)=>void;
- onCreate:(kind:'vehicle'|'service'|'document'|'expense',vehicleId?:string)=>void;onRecord:(row:RecordRow)=>void;onNextService:()=>void;money:(bani:number)=>string;exchangeNote:string;smartDrive?:ReactNode;readings?:OdometerReading[];
+ onCreate:(kind:'vehicle'|'service'|'document'|'expense',vehicleId?:string)=>void;onRecord:(row:RecordRow)=>void;onNextService:()=>void;money:(bani:number)=>string;exchangeNote:string;smartDrive?:ReactNode;preview?:boolean;readings?:OdometerReading[];
 }){
  const en=useApplicationLanguage()==='en',locale=useApplicationLocale();
  const t=(ro:string,enText:string)=>en?enText:ro;
@@ -64,29 +65,16 @@ export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onD
         <div className="ac-selected-identity">
           <small>{t('Vehicul selectat','Selected vehicle')}</small>
           <h2 data-user-content>{formatVehicleName(car.brand,car.model)}</h2>
+          {formatRecordedDisplacement(car.capacity,locale)&&<small>{formatRecordedDisplacement(car.capacity,locale)}</small>}
           {car.plate&&<span className="ac-native-plate" data-user-content>{car.plate.toUpperCase()}</span>}
         </div>
         {active.length>1
           ? <FilterSelect aria-label={t('Schimbă vehiculul','Switch vehicle')} value={car.id} onChange={event=>onSelectVehicle(event.target.value)}>{active.map(vehicle=><option key={vehicle.id} value={vehicle.id}>{vehicle.brand} {vehicle.model} · {vehicle.plate}</option>)}</FilterSelect>
           : <button type="button" className="ac-selected-name" onClick={()=>onVehicle(car.id)}><CarFront size={17} aria-hidden="true"/>{t('Vezi vehiculul','View vehicle')}</button>}
       </div>
-      <button type="button" className="ac-selected-odometer" onClick={()=>navigate('Kilometraj')}>
-        <strong>{car.odometer.toLocaleString(locale,{maximumFractionDigits:0})} <span>km</span></strong>
-        <span>{t('Kilometraj înregistrat','Recorded mileage')}</span>
-        {monthly.distance!=null&&<small>+{km(monthly.distance)} {t('luna aceasta','this month')}</small>}
-      </button>
+      <LuxuryOdometer value={car.odometer} month={monthly.distance} onClick={()=>navigate('Kilometraj')}/>
     </section>
-    <section className="rg-home-secondary rg-home-entry" aria-labelledby="home-quick-access-title">
-      <header><h2 id="home-quick-access-title">{t('Acces rapid','Quick access')}</h2></header>
-      <nav className="ac-home-primary-actions" aria-label={t('Acces rapid','Quick access')}>
-        {[
-          {Icon:Navigation,label:'SmartDrive',tab:'Plan întreținere'},
-          {Icon:Sparkles,label:'AutoCare AI',tab:'AutoCare AI'},
-          {Icon:Files,label:t('Documente','Documents'),tab:'Documente'},
-          {Icon:Wrench,label:t('Întreținere','Maintenance'),tab:'Întreținere'},
-        ].map(({Icon,label,tab},i)=><button type="button" key={tab} className={i===1?'rg-home-ai-entry':undefined} onClick={()=>navigate(tab)}><span><Icon size={19} aria-hidden="true"/></span>{label}</button>)}
-      </nav>
-    </section>
+    <HomeShortcuts account={data.profile.userId} premium={data.premium} preview={preview} navigate={navigate}/>
     <div className="rg-home-workbench">
       <HomeExpenses key={car.id} entries={finance.entries} today={today} money={money} exchangeNote={exchangeNote}
         onOpen={()=>onDrill('Cheltuieli',car.id,finance.entries.map(row=>row.id),t('Cheltuielile mașinii','Vehicle expenses'))}/>
@@ -95,6 +83,7 @@ export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onD
       {[
         {Icon:Coins,label:expenseLabel,value:expenseValue,note:expenseNote,empty:!finance.monthKnown&&!lastKnownExpense,run:()=>onDrill('Cheltuieli',car.id,finance.entries.map(r=>r.id),t('Cheltuielile mașinii','Vehicle expenses'))},
         {Icon:Fuel,label:t('Consum mediu confirmat','Confirmed average consumption'),value:consumption?consumption.litersPer100Km.toLocaleString(locale,{maximumFractionDigits:2})+' L/100 km':t('Date insuficiente','Insufficient data'),note:consumption?undefined:t('Necesită două plinuri cu kilometraj diferit','Requires two full fills at different odometer readings'),empty:!consumption,run:()=>navigate('Rapoarte')},
+        {Icon:Coins,label:t('Cost / km','Cost / km'),value:finance.costPerKm!=null?money(Math.round(finance.costPerKm*100)):t('Date insuficiente','Insufficient data'),run:()=>navigate('Cheltuieli')},
         {Icon:Files,label:t('Documente valabile','Valid documents'),value:documents.length.toLocaleString(locale),run:()=>navigate('Documente')},
       ].map(({Icon,label,value,note,empty,run})=><button type="button" key={label} data-incomplete={empty||undefined} onClick={run}>
         <span className="ac-metric-symbol"><Icon size={17} aria-hidden="true"/></span>
@@ -131,6 +120,6 @@ export function MobileCockpit({data,selectedVehicle,onSelectVehicle,navigate,onD
     {smartDrive}
    </div>
   </>}
-  {!car&&smartDrive}
+  {!car&&<><HomeShortcuts account={data.profile.userId} premium={data.premium} preview={preview} navigate={navigate}/>{smartDrive}</>}
  </div>;
 }

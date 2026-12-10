@@ -1,9 +1,8 @@
 export const mobileWorkspaceSections = [
   { id: 'Dashboard', ro: 'Acasă', en: 'Home' },
   { id: 'Garaj', ro: 'Garaj', en: 'Garage' },
-  { id: 'AutoCare Finder', ro: 'Finder', en: 'Finder' },
   { id: 'Acțiuni', ro: 'Adaugă', en: 'Add' },
-  { id: 'Plan întreținere', ro: 'Condu', en: 'Drive' },
+  { id: 'Rapoarte', ro: 'Rapoarte', en: 'Reports' },
   { id: 'Mai multe', ro: 'Mai multe', en: 'More' },
 ] as const;
 export const finderTabs = {

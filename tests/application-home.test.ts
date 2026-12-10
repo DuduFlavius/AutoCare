@@ -29,7 +29,7 @@ test('mobile navigation has five clear destinations and retains secondary module
   assert.equal(mobileWorkspaceSections.length,5);
   assert.ok(mobileWorkspaceSections.some(s=>s.id==='Garaj'));
   assert.ok(mobileWorkspaceSections.some(s=>s.id==='Acțiuni'));
-  assert.ok(mobileWorkspaceSections.some(s=>s.id==='Plan întreținere'));
+  assert.ok(mobileWorkspaceSections.some(s=>s.id==='Rapoarte'));
   assert.ok(mobileWorkspaceSections.some(s=>s.id==='Mai multe'));
   for(const section of mobileWorkspaceSections)assert.ok(section.id==='Acțiuni'||section.id==='Mai multe'||workspaceSections.some(s=>s.id===section.id));
   for(const id of ['Rapoarte','Cont','Centru de ajutor','Notificări','Setări','Plan întreținere','Premium','Abonament','Centru de suport','Istoric auto','Cheltuieli','Calendar','Kilometraj','Documente'])assert.ok(workspaceSections.some(s=>s.id===id));

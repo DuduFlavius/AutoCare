@@ -98,7 +98,7 @@ export function VehicleForm({ vehicle, vehicles, busy, error, onDirty, onCancel,
             <label>{t('Motorizare', 'Engine')}<SearchSuggestions name="engine" value={engine} onValue={setEngine} onPick={onDirty} items={engines.items} loading={engines.loading} maxLength={250} />
               <small>{engines.loading ? t('Se caută motorizări…','Looking up powertrains…') : t('Sugestii unde există date pentru model și an. Poți scrie motorizarea manual.', 'Suggestions where model and year data exist. You can enter a powertrain manually.')}</small>
             </label>
-            <label>{t('Capacitate · cm³', 'Displacement · cm³')}<input name="capacity" type="number" inputMode="numeric" min={0} max={30000} defaultValue={vehicle?.capacity ?? ''} /></label>
+            <label>{t('Capacitate · cm³', 'Displacement · cm³')}<input name="capacity" type="number" inputMode="numeric" min={0} max={30000} defaultValue={vehicle?.capacity ?? ''} /><small>{t('Introdu valoarea exactă în cm³, conform documentelor vehiculului.','Enter the exact value in cm³ from the vehicle documents.')}</small></label>
             <label>{t('Data achiziției', 'Purchase date')}<PremiumDateInput name="purchasedAt" defaultValue={vehicle?.purchasedAt ?? ''} /></label>
             <label className="full">{t('Observații', 'Notes')}<textarea name="notes" maxLength={4000} defaultValue={vehicle?.notes ?? ''} /></label>
           </div>

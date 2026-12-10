@@ -1,10 +1,12 @@
 'use client';
 
-import {finderAvailable,finderModeEnabled} from '@/lib/premium-release-flags';
+import {finderModeEnabled} from '@/lib/premium-release-flags';
+import {recordModuleVisit} from './application/navigation-preferences';
 
 import './application/signature37.css';
 import './application/signature38.css';
 import './application/signature39-menus.css';
+import './application/luxury-navigation.css';
 import {FamilyGarage} from './application/signature27-tools';
 import { premiumWebRelease, smartAlertsEnabled, signature27Qa, signature30Enabled, signature31Enabled, predictEnabled, moneyEnabled, passportEnabled } from '@/lib/premium-release-flags';
 import MileageDashboard from './mileage-dashboard';
@@ -736,6 +738,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     setRecordDirty(false);
     setDrill(null);
     setTab(t);
+    if (!previewData && accountId && t!==tab) recordModuleVisit(accountId,t);
     if(androidApk&&t==='Setări'&&tab!==t)setSettingsPanel('overview');
     setVehicleDetail(workspaceVehicleTab(t) ? vehicle : null);
     setFilter(view?.filter||'');
@@ -1085,7 +1088,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
       <WorkspaceViewport service={tab==='Întreținere'}/>
       <a className="ws-skip" data-workspace-ui href="#workspace-main">{language==='en'?'Skip to workspace':'Sari la conținut'}</a>
       {launcherOpen && <Dialog title={language==='en'?'Search & quick actions':'Căutare și acțiuni rapide'} onClose={()=>setLauncherOpen(false)}><WorkspaceLauncher data={data} language={language} navigate={navigate} onCreate={kind=>{setLauncherOpen(false);setError('');setModal({kind: kind === 'vehicle' || activeCars.length ? kind : 'vehicle'});}} onRecord={record=>{setLauncherOpen(false);setModal({kind:record.kind as 'document'|'service'|'expense',record});}} onVehicle={id=>navigate('Garaj', 'push', id)} /></Dialog>}
-      {racingMenu&&<MobileMenu smartDrive={(androidApk||webSmartDriveQa)&&smartDriveEnabled} active={tab} onClose={()=>setRacingMenu(false)} name={name} premium={!!data?.premium} navigate={navigate} onSignOut={()=>void signOut()} preview={!!previewData} signingOut={signingOut}/>}
+      {racingMenu&&<MobileMenu accountId={accountId??''} active={tab} onClose={()=>setRacingMenu(false)} name={name} premium={!!data?.premium} navigate={navigate} onSignOut={()=>void signOut()} preview={!!previewData} signingOut={signingOut}/>}
       <aside className="rg-sidebar sidebar">
         <Brand racing href={previewData?'/previzualizare':'/cont'} onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();navigate('Dashboard');}}/>
         <div className="rg-sidebar-scroll"><WorkspaceNavigation tab={tab} language={language} navigate={navigate} notifications={data?.notifications.filter(n=>!n.readAt).length} support={supportUnread} premium={!!data?.premium} path={previewData?'/previzualizare':'/cont'}/>
@@ -1097,8 +1100,8 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
       </aside>
       {data&&!previewData&&<NativeTripSync ownerId={data.profile.userId} vehicles={data.vehicles.filter(v=>!v.archived)} onUpdated={refresh} onReview={()=>navigate('Plan întreținere')} english={language==='en'}/>}
       <SiteLanguage language={language} />
-      <ApplicationHeader studio={standalonePremium} android={androidApk} menuOpen={racingMenu} onMenu={()=>setRacingMenu(true)} onHelp={()=>void navigate('Centru de ajutor')} onHome={()=>void navigate('Dashboard')} reference onLanguage={changeLanguage} title={tab === 'Dashboard' ? (language==='en'?'Home':'Acasă') : (tab==='Feedback utilizatori'?(language==='en'?'User feedback':'Feedback utilizatori'):(workspaceSections.find(s=>s.id===tab)?.[language] ?? tab))} name={name} unread={data?.notifications.filter(n=>!n.readAt).length ?? 0} premium={!!data?.premium} onSearch={()=>setLauncherOpen(true)} onNotifications={()=>navigate('Notificări')} onAccount={()=>navigate('Cont')} onPremium={()=>navigate('Premium')} onSignOut={()=>void signOut()} signingOut={signingOut} preview={!!previewData}/>
-      <MobileNavigation finder={!!data?.premium&&!previewData&&finderAvailable()} android={androidApk} menuOpen={racingMenu} smartDrive={(androidApk||webSmartDriveQa)&&smartDriveEnabled} onMenu={()=>setRacingMenu(true)} tab={tab} navigate={navigate} path={previewData?'/previzualizare':'/cont'} onAdd={()=>setLauncherOpen(true)}/>
+      <ApplicationHeader studio={standalonePremium} android={androidApk} menuOpen={racingMenu} onMenu={()=>setRacingMenu(true)} onHelp={()=>void navigate('Centru de ajutor')} onHome={()=>void navigate('Dashboard')} reference onLanguage={changeLanguage} title={finderPage?finderHome:tab === 'Dashboard' ? (language==='en'?'Home':'Acasă') : (tab==='Feedback utilizatori'?(language==='en'?'User feedback':'Feedback utilizatori'):(workspaceSections.find(s=>s.id===tab)?.[language] ?? tab))} name={name} unread={data?.notifications.filter(n=>!n.readAt).length ?? 0} premium={!!data?.premium} onSearch={()=>setLauncherOpen(true)} onNotifications={()=>navigate('Notificări')} onAccount={()=>navigate('Cont')} onPremium={()=>navigate('Premium')} onSignOut={()=>void signOut()} signingOut={signingOut} preview={!!previewData}/>
+      <MobileNavigation menuOpen={racingMenu} onMenu={()=>setRacingMenu(true)} tab={tab} navigate={navigate} path={previewData?'/previzualizare':'/cont'} onAdd={()=>setLauncherOpen(true)}/>
       <main id="workspace-main" tabIndex={-1} aria-busy={busy||!data}
         className={
           'main workspace-' +
@@ -1172,9 +1175,6 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
             {drill && !emptyModule && <div className="card between"><strong>{drill.label}</strong><button type="button" onClick={()=>setDrill(null)}>{language==='en'?'Show all':'Vezi toate'}</button></div>}
             {tab === 'Întreținere' && (!emptyModule || (predictEnabled() && data.premium && !needsVehicle)) && <details open className="app-maintenance-plan" data-workspace-ui><summary><CalendarDays size={18}/>{predictEnabled() && data.premium ? 'AutoCare Predict' : language==='en'?'Maintenance plan · days & mileage':'Planul de întreținere · zile și kilometri'}<ChevronRight size={16}/></summary><MaintenanceForecast data={data} records={predictEnabled() ? visible : visible.filter(row => !isPlannedService(row, nowDate))} vehicleId={filter || primaryVehicleId} preview={!!previewData} onUpdateMileage={()=>navigate('Kilometraj')} onUpgrade={()=>navigate('Abonament')}/></details>}
             {tab==='Întreținere'&&(emptyModule?<EmptyState module="maintenance" needsVehicle={needsVehicle} onAction={()=>needsVehicle?openVehicleForm():setModal({kind:'service'})}/>:<RacingMaintenance money={moneyDisplay} data={data} vehicleId={filter||primaryVehicleId||''} onVehicle={setFilter} today={nowDate} onOpen={record=>setModal({kind:'service',record})} onCreate={()=>setModal({kind:'service'})}/>)}
-            {tab === 'Dashboard' && showPremiumModules && <button className="button rg-home-premium-shortcut" type="button" onClick={()=>navigate('Premium')}>
-              {language==='en'?'Open AutoCare Premium modules':'Deschide modulele AutoCare Premium'} <ChevronRight size={17}/>
-            </button>}
             {tab === 'Dashboard' && <ApplicationHome android={androidApk} androidSmartDrive={androidApk&&smartDriveEnabled} onDrill={async (next,vehicleId,ids,label)=>{if(!await navigate(next))return;setFilter(vehicleId);setQuery('');setRecordState('');setCategoryFilter('');setPeriod('all');setShowArchived(false);setDrill({ids,label});setCalendarView('list');}} data={data} name={name} selectedVehicle={primaryVehicleId} onSelectVehicle={selectVehicle} navigate={navigate} onVehicle={id=>navigate('Garaj', 'push', id)} onCreate={(kind,vehicleId)=>{if(vehicleId)setFilter(vehicleId);setModal({kind});}} onRecord={record=>setModal({kind:record.kind as 'document'|'service'|'expense',record})} onRefresh={refresh} money={moneyDisplay} exchangeNote={exchangeNote} preview={!!previewData}/>}
             {tab === 'RCA & Rovinietă' && <RenewalCenter key={data.profile.offsets.join(',')+String(data.profile.emailEnabled)+String(data.profile.pushEnabled)} data={data} vehicleId={filter||primaryVehicleId||''} onVehicle={setFilter} onDocument={(category,record)=>{setRenewalCategory(category);setModal({kind:'document',record});}} onNavigate={async next=>{if(await navigate(next)&&next==='Setări')setSettingsPanel('alerts');}} onPreferences={async profile=>{await act(()=>api('profile','PUT',{timezone:profile.timezone,emailEnabled:profile.emailEnabled,pushEnabled:profile.pushEnabled,afterExpiry:profile.afterExpiry,offsets:profile.offsets,hour:profile.hour}));}} busy={busy} preview={!!previewData}/>}
             {tab === 'AutoCare AI' && <AutoAiWorkspace onAddVehicle={openVehicleForm} records={data.records} timezone={data.profile.timezone} onNavigate={tab=>void navigate(tab)} onExit={()=>navigate('Dashboard')}
