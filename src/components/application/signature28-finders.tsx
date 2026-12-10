@@ -188,9 +188,6 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
           <button type="button" className="primary"  disabled={!origin||locked} onClick={search}>
             <Search size={16}/> {locked?t('Se caută…','Searching…'):t('Caută în zonă','Search area')}
           </button></div>
-      {status==='provider'&&<p role="status">{t('Harta locațiilor este temporar indisponibilă.','Location data is temporarily unavailable.')}</p>}
-      {status==='done'&&priceUnavailable&&<p role="status">{t('Prețurile sunt temporar indisponibile. Poți consulta locațiile de pe hartă.','Prices are temporarily unavailable. You can still browse locations on the map.')}</p>}
-      {status==='done'&&!visible.length&&<p role="status">{t('Nu există rezultate confirmate pentru acest filtru și această zonă.','There are no confirmed results for this filter and area.')}</p>}
       </div>;
   const map=<div className="ac-discovery-map ac-finder-map" id={'finder-map-'+mode} key={origin?origin.latitude+','+origin.longitude+':'+radius:'default-area'}>
           <RoadMapView points={emptyTrack} active={false} english={locale==='en-GB'}
@@ -209,6 +206,11 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
               onClick={()=>{setExpanded(false);document.getElementById('finder-map-'+mode)?.scrollIntoView({block:'start'});}}>
               {t('Hartă','Map')}</button>}
           </header>
+          <div className="rg-atlas-messages" aria-live="polite">
+      {status==='provider'&&<p role="status">{t('Harta locațiilor este temporar indisponibilă.','Location data is temporarily unavailable.')}</p>}
+      {status==='done'&&priceUnavailable&&<p role="status">{t('Prețurile sunt temporar indisponibile. Poți consulta locațiile de pe hartă.','Prices are temporarily unavailable. You can still browse locations on the map.')}</p>}
+      {status==='done'&&!visible.length&&<p role="status">{t('Nu există rezultate confirmate pentru acest filtru și această zonă.','There are no confirmed results for this filter and area.')}</p>}
+          </div>
           {point&&<section className="ac-finder-place" aria-label={name(point)}>
         <header><MapPin size={20}/><div><h4>{name(point)}</h4><small>{point.address??t('Adresă nepublicată','Address unavailable')} · {formattedDistance(point)}</small></div>
           <button type="button" className="rg-atlas-close" aria-label={t('Închide detaliile','Close details')} onClick={()=>selectPoint('')}><X size={17}/></button>

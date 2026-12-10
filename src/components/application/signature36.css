@@ -126,7 +126,7 @@
 .rg-s35-atlas-map .maplibregl-marker:has(>[data-selected-pin=true]),
 .rg-s35-atlas-map .maplibregl-marker[data-selected-pin=true] {z-index:2}
 @media (max-width:760px) {
-  .rg-s35-atlas-layout {--atlas-stage:clamp(320px,47svh,480px)}
+  .rg-s35-atlas-layout {--atlas-stage:clamp(308px,44svh,440px)}
   .rg-s35-atlas-layout .rg-s35-atlas-results {padding:10px;max-height:none;overflow:visible;scrollbar-gutter:auto}
   .rg-s35-atlas-results .ac-discovery-sheet[data-expanded=false] .ac-finder-results-list {max-height:142px}
   .rg-s35-atlas-results .ac-discovery-sheet[data-expanded=false][data-selected=true] .ac-finder-results-list,
@@ -146,6 +146,9 @@
   .rg-atlas-sheet-toggle[aria-expanded=true] svg {transform:rotate(180deg)}
   .ac-v34-map-sheet[data-expanded=false] .rg-atlas-sheet-body {display:none}
 }
-.rg-atlas-vehicle {margin:0 0 8px;max-width:26rem}
+.rg-atlas-vehicle {margin:8px 0 0;max-width:26rem}
 .rg-atlas-vehicle summary {cursor:pointer;font-size:.81rem;padding:5px 0;color:var(--color-muted)}
 .rg-atlas-vehicle summary::marker {color:var(--color-primary)}
+
+.rg-atlas-messages:empty {display:none}
+.rg-atlas-messages p {margin:0;color:var(--s35-muted);font-size:.875rem;line-height:1.45}

@@ -110,14 +110,14 @@ export function Signature28Workspace(props:WorkspaceProps) {
     </>}
     </>}
     {data.premium && <>
-      {standalone==='fuel' && <details className="ac-module-vehicle rg-atlas-vehicle">
-        <summary>{t('Vehicul pentru observațiile de preț','Vehicle for price observations')}</summary>
-        <CarSelect cars={data.vehicles} value={car?.id ?? ''} change={setVehicleId} t={t}/>
-      </details>}
       {selected!=='business' && selected!=='service' && standalone!=='fuel' &&
         <div className={standalone ? "ac-module-vehicle" : undefined}><CarSelect cars={data.vehicles} value={car?.id ?? ''} change={setVehicleId} t={t}/></div>}
     </>}
     <ModulePanel {...props} key={props.accountId+':'+selected+':'+(car?.id ?? '')} current={selected} car={car}/>
+      {standalone==='fuel' && <details className="ac-module-vehicle rg-atlas-vehicle">
+        <summary>{t('Vehicul pentru observațiile de preț','Vehicle for price observations')}</summary>
+        <CarSelect cars={data.vehicles} value={car?.id ?? ''} change={setVehicleId} t={t}/>
+      </details>}
   </section>;
 }
 
