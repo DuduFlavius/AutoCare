@@ -279,7 +279,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
     charging:t('Stații și conectori','Stations and connectors'),
     parts:t('Magazine de piese și accesorii','Parts and accessory shops'),
   };
-  const mainCategories=unified?.modes.filter(next=>next==='fuel'||next==='service'||next==='parking')??[];
+  const mainCategories:FinderMode[]=unified?.modes.filter(next=>next==='fuel'||next==='service'||next==='parking')??[];
   const quickCategories=mainCategories.includes(mode)?mainCategories:[...mainCategories.slice(0,2),mode];
   const resultTitles:Record<Exclude<FinderMode,'inspection'>,string>={fuel:t('Stații în apropiere','Nearby stations'),
     service:t('Service-uri în apropiere','Nearby workshops'),parking:t('Parcări publice','Public parking'),
