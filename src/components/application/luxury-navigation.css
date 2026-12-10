@@ -145,3 +145,15 @@ html body .ac-reference-theme .rg-luxury-odometer strong {color:#eefaff}
 @media(max-width:550px) {
   .rg-luxury-shortcut-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+@media(max-width:900px) {
+  html body #workspace-main .rg-s35-atlas[data-unified=true] {
+    position:fixed;
+    inset-block-start:calc(62px + env(safe-area-inset-top,0px));
+    inset-block-end:calc(60px + env(safe-area-inset-bottom,0px));
+    inset-inline:8px;
+    height:auto;
+    min-height:0;
+    z-index:2;
+  }
+  html body #workspace-main .rg-s35-atlas[data-unified=true] .rg-s35-atlas-layout {height:100%}
+}
