@@ -56,7 +56,6 @@
   margin:-5px 0 0 -5px; font:750 .72rem/26px system-ui; text-align:center;
 }
 .rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-point-category=parking] {--atlas-pin:#3453a1}
-.rg-finder-parking-toggle {display:none!important}
 .rg-finder-parking-content {min-width:0}
 .rg-finder-entry {align-self:start; justify-self:start}
 @media (max-width:900px) {
@@ -83,11 +82,6 @@
   .rg-s35-atlas[data-unified=true] .ac-discovery-expand {font-size:.78rem;min-height:44px;flex:none}
   .rg-s35-atlas[data-unified=true] .ac-discovery-grip {display:block;margin:0 auto 4px;width:32px;height:4px;border-radius:99px;background:#a5bdc6}
   .rg-s35-atlas[data-unified=true] .rg-s35-atlas-empty {display:none}
-  .rg-finder-parking-toggle {
-    display:flex!important; justify-content:space-between; align-items:center; width:100%;
-    min-height:44px; gap:9px; margin-bottom:4px;
-  }
-  .rg-s35-atlas[data-sheet-expanded=false] .rg-finder-parking-content {display:none}
 }
 @media (max-width:650px) {
   .rg-s35-atlas[data-unified=true] {height:max(345px,calc(100dvh - 195px - env(safe-area-inset-bottom)))}
@@ -171,7 +165,7 @@
 .rg-finder-attribution {display:block;margin:10px 0;color:var(--color-muted,#45637a)}
 .rg-finder-parking {border-bottom:1px solid var(--color-border,#d1e4eb);padding-bottom:5px;margin-bottom:8px}
 .rg-finder-parking-toggle {
-  display:flex!important;
+  display:none;
   align-items:center;
   justify-content:flex-start;
   width:100%;
@@ -180,7 +174,10 @@
 }
 .rg-finder-parking-toggle svg:last-child {margin-inline-start:auto}
 .rg-finder-parking-toggle[aria-expanded=true] svg:last-child {rotate:180deg}
-.rg-finder-parking:not([data-sheet-open=true]) .rg-finder-parking-content {display:none}
+@media (max-width:900px) {
+  .rg-finder-parking-toggle {display:flex;margin-bottom:4px}
+  .rg-finder-parking:not([data-sheet-open=true]) .rg-finder-parking-content {display:none}
+}
 .rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-vehicle-pin=true] {
   --atlas-pin:#764928;
   outline:2px solid #ffe3ba;
