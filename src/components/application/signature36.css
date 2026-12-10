@@ -152,3 +152,18 @@
 
 .rg-atlas-messages:empty {display:none}
 .rg-atlas-messages p {margin:0;color:var(--s35-muted);font-size:.875rem;line-height:1.45}
+.rg-s35-atlas-results .ac-discovery-list-tools {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.rg-s35-atlas-results .ac-discovery-list-tools label {min-width:0;display:grid;gap:4px;font-size:.81rem;line-height:1.28}
+.rg-s35-atlas-results .ac-discovery-list-tools input {
+  min-height:44px;padding:8px 11px;border:1px solid var(--s35-line);border-radius:11px;
+  background:var(--s35-paper);color:var(--s35-ink);font:inherit;
+}
+.rg-s35-atlas-results .ac-finder-inline a {
+  min-height:42px;display:inline-flex;align-items:center;gap:6px;padding:6px 10px;
+  border:1px solid var(--s35-line);border-radius:11px;background:var(--s35-paper);
+  color:var(--s35-ink);text-decoration:none;font-size:.875rem;
+}
+.rg-s35-atlas-results .ac-finder-inline a[href*="/maps/dir/"] {background:var(--s35-petrol);border-color:transparent;color:#fff}
+.rg-s35-atlas-results :is(.ac-finder-inline a,.ac-discovery-list-tools input):focus-visible {
+  outline:2px solid #4693af;outline-offset:2px;
+}
