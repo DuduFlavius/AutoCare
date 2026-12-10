@@ -35,6 +35,7 @@ test('Application navigation preserves every existing functional section, includ
     'Cont',
     'Feedback',
     finderHome,
+    'Finder ITP', 'Finder Vulcanizare', 'Finder Spălătorii', 'Finder Încărcare electrică', 'Finder Piese auto',
     ...premiumWorkspaceNames,
   ];
   assert.deepEqual(new Set(workspaceSections.map((s) => s.id)), new Set(expected));

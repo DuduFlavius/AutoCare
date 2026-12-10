@@ -3,7 +3,7 @@ import { origin } from './config';
 import { autoPointQuery, parseAutoPoints, type AutoPointCategory, type FinderRadius, type FinderService } from './auto-points';
 
 export const loadAutoPoints = unstable_cache(
-  async (latitude: number, longitude: number, category: AutoPointCategory, radius?: FinderRadius, speciality?: FinderService) => {
+  async (latitude: number, longitude: number, category: AutoPointCategory, radius?: FinderRadius, speciality?: FinderService, publicParkingOnly = false) => {
     const europeanArea = latitude >= 35 && latitude <= 70 && longitude >= -12 && longitude <= 35;
     const endpoint = process.env.AUTOCARE_OVERPASS_URL || (europeanArea
       ? 'https://ovp.dresel.systems/api/interpreter'
@@ -21,8 +21,8 @@ export const loadAutoPoints = unstable_cache(
       redirect: 'error',
     });
     if (!response.ok) throw new Error('OpenStreetMap provider unavailable');
-    return parseAutoPoints(await response.json(), category);
+    return parseAutoPoints(await response.json(), category, publicParkingOnly);
   },
-  ['autocare-auto-points-v3'],
+  ['autocare-auto-points-v4'],
   { revalidate: 1800 },
 );

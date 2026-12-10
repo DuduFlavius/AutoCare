@@ -139,3 +139,93 @@
 .rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-point-category=service] {
   --finder-symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.7 6.3a5 5 0 0 0-5.9 6.2l-5.5 5.6a2 2 0 1 0 2.8 2.8l5.6-5.5a5 5 0 0 0 6.2-5.9l-3 3-3-3z'/%3E%3C/svg%3E");
 }
+
+/* Finder keeps the same map while category controls and results update. */
+.rg-s35-atlas[data-unified=true] .rg-s35-atlas-controls {min-width:0;gap:8px}
+.rg-finder-categories {
+  display:flex;
+  min-width:0;
+  max-width:100%;
+  overflow-x:auto;
+  overscroll-behavior-inline:contain;
+  padding:3px 3px 6px;
+  scrollbar-width:thin;
+  scrollbar-color:#92bfcf transparent;
+}
+.rg-finder-categories button {
+  flex:0 0 auto;
+  padding-inline:12px;
+  min-height:44px;
+  white-space:nowrap;
+}
+.rg-finder-categories button[aria-pressed=true] {
+  box-shadow:inset 0 -3px #489cb4;
+}
+.rg-finder-registry {
+  display:grid;
+  gap:10px;
+  padding:12px;
+}
+.rg-finder-registry p,.rg-finder-registry h4 {margin:0}
+.rg-finder-registry svg {color:var(--color-primary,#246378)}
+.rg-finder-attribution {display:block;margin:10px 0;color:var(--color-muted,#45637a)}
+.rg-finder-parking {border-bottom:1px solid var(--color-border,#d1e4eb);padding-bottom:5px;margin-bottom:8px}
+.rg-finder-parking-toggle {
+  display:flex!important;
+  align-items:center;
+  justify-content:flex-start;
+  width:100%;
+  gap:8px;
+  min-height:44px;
+}
+.rg-finder-parking-toggle svg:last-child {margin-inline-start:auto}
+.rg-finder-parking-toggle[aria-expanded=true] svg:last-child {rotate:180deg}
+.rg-finder-parking:not([data-sheet-open=true]) .rg-finder-parking-content {display:none}
+.rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-vehicle-pin=true] {
+  --atlas-pin:#764928;
+  outline:2px solid #ffe3ba;
+  z-index:2;
+}
+.rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-vehicle-pin=true]::after {
+  content:"";
+  display:block;
+  width:14px;
+  height:13px;
+  margin:2px auto;
+  background:#fff;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linejoin='round'%3E%3Cpath d='M4 17v-6l3-5h10l3 5v6M4 12h16M3 17h18M7 17v3m10-3v3'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+.rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-point-category=charging] {--atlas-pin:#276649}
+.rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-point-category=tyres] {--atlas-pin:#425971}
+.rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-point-category=wash] {--atlas-pin:#166388}
+.rg-s35-atlas[data-unified=true] .ac-auto-point-pin[data-point-category=parts] {--atlas-pin:#5b4975}
+@media (max-width:900px) {
+  .rg-s35-atlas[data-unified=true] {height:max(265px,calc(100dvh - 194px - env(safe-area-inset-bottom)))}
+  .rg-s35-atlas[data-unified=true][data-finder=parking] .rg-s35-atlas-layout {grid-template-rows:auto minmax(0,1fr) 108px}
+  .rg-s35-atlas[data-unified=true][data-finder=parking][data-sheet-expanded=false] .rg-s35-atlas-results {max-height:108px}
+  .rg-s35-atlas[data-unified=true][data-finder=inspection] .rg-s35-atlas-layout {grid-template-rows:auto minmax(0,1fr) min(190px,32dvh)}
+  .rg-s35-atlas[data-unified=true][data-finder=inspection][data-sheet-expanded=false] .rg-s35-atlas-results {max-height:none}
+}
+.rg-s35-atlas[data-unified=true] .ac-auto-point-pin:is(
+  [data-point-category=tyres],[data-point-category=wash],[data-point-category=charging],[data-point-category=parts]
+):not([data-cluster-pin],[data-origin-pin])::after {
+  content:"";
+  display:block;
+  width:12px;
+  height:12px;
+  margin:3px auto;
+  background:#fff;
+  mask:var(--finder-symbol) center/contain no-repeat;
+}
+.rg-s35-atlas .ac-auto-point-pin[data-point-category=tyres] {
+  --finder-symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
+}
+.rg-s35-atlas .ac-auto-point-pin[data-point-category=wash] {
+  --finder-symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M12 2c5 7 8 10 8 14a8 8 0 0 1-16 0c0-4 3-7 8-14Z'/%3E%3C/svg%3E");
+}
+.rg-s35-atlas .ac-auto-point-pin[data-point-category=charging] {
+  --finder-symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='m14 2-9 12h6l-1 8 9-12h-6Z'/%3E%3C/svg%3E");
+}
+.rg-s35-atlas .ac-auto-point-pin[data-point-category=parts] {
+  --finder-symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linejoin='round'%3E%3Cpath d='m3 7 9-4 9 4v10l-9 4-9-4Zm0 0 9 4 9-4m-9 4v10'/%3E%3C/svg%3E");
+}

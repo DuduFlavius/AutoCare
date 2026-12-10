@@ -361,7 +361,7 @@ export default function Membership({
           </button>
         )}
       </section>
-      {data.premium && (premiumWebRelease() || signature232()) ? !legacyQa && <PremiumIntelligenceHub language={language} navigate={navigate} preview={preview}/> : (
+      {data.premium && (premiumWebRelease() || signature232()) ? !legacyQa && <PremiumIntelligenceHub language={language} navigate={navigate} preview={preview} smartDrive={smartDriveAvailable}/> : (
       data.premium && <nav aria-label={language==='en'?'Premium shortcuts':'Acces rapid Premium'} data-workspace-ui className="card" style={{display:'flex',gap:12,flexWrap:'wrap',padding:16}}><a className="button" href="#premium-budgets">{language==='en'?'Maintenance budgets':'Bugetele lucrărilor'}</a><a className="button" href="#premium-mechanic-folder">{language==='en'?'Mechanic folder':'Dosar pentru mecanic'}</a><a className="button" href="#premium-reports">{language==='en'?'PDF and CSV reports':'Rapoarte PDF și CSV'}</a></nav>
       )}
       {legacyQa && data.profile?.userId && <Signature28Workspace data={data} legacyQa={legacyQa}

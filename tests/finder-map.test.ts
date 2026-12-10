@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {groupFinderPins} from '../src/lib/finder-map';
-import type {AutoPoint} from '../src/lib/auto-points';
+import {parseAutoPoints,type AutoPoint} from '../src/lib/auto-points';
 
 test('Finder groups nearby results and keeps the selected location, origin and price markers available',()=>{
   const base={latitude:45.75,longitude:21.23,category:'fuel',name:'QA fixture'} as const;
@@ -16,4 +16,21 @@ test('Finder groups nearby results and keeps the selected location, origin and p
   assert.equal(grouped.filter(pin=>pin.mapCount)[0]?.mapCount,2);
   assert.deepEqual(grouped.filter(pin=>!pin.mapCount).map(pin=>pin.id),['selected','origin','price']);
   assert.deepEqual(groupFinderPins(pins,17,'Grouped locations'),pins);
+});
+
+test('Finder excludes explicitly restricted parking and reports only supplied features',()=>{
+  const base={type:'node',lat:45.75,lon:21.23};
+  const rows={elements:[
+    {...base,id:1,tags:{name:'First',access:'private',fee:'no'}},
+    {...base,id:2,tags:{name:'Second',access:'customers'}},
+    {...base,id:3,tags:{name:'Third',fee:'no',parking:'underground'}},
+    {...base,id:4,tags:{name:'Fourth'}},
+  ]};
+  const results=parseAutoPoints(rows,'parking',true);
+  assert.deepEqual(results.map(item=>item.id),['node/3','node/4']);
+  assert.deepEqual(results[0].finderFeatures,['free','covered']);
+  assert.equal(results[1].finderFeatures,undefined);
+  assert.equal(parseAutoPoints(rows,'parking').length,4);
+  const charging=parseAutoPoints({elements:[{...base,id:5,tags:{'socket:type2':'2','socket:type2_combo':'0'}}]},'charging');
+  assert.deepEqual(charging[0].finderFeatures,['type2']);
 });

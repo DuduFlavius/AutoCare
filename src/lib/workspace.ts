@@ -1,12 +1,15 @@
 export const mobileWorkspaceSections = [
   { id: 'Dashboard', ro: 'Acasă', en: 'Home' },
   { id: 'Garaj', ro: 'Garaj', en: 'Garage' },
+  { id: 'AutoCare Finder', ro: 'Finder', en: 'Finder' },
   { id: 'Acțiuni', ro: 'Adaugă', en: 'Add' },
   { id: 'Plan întreținere', ro: 'Condu', en: 'Drive' },
   { id: 'Mai multe', ro: 'Mai multe', en: 'More' },
 ] as const;
 export const finderTabs = {
   fuel:'AutoCare Fuel Finder', service:'AutoCare Service Finder', parking:'Smart Parking',
+  inspection:'Finder ITP', tyres:'Finder Vulcanizare', wash:'Finder Spălătorii',
+  charging:'Finder Încărcare electrică', parts:'Finder Piese auto',
 } as const;
 export type FinderMode = keyof typeof finderTabs;
 export const finderHome = 'AutoCare Finder';
@@ -42,6 +45,10 @@ export const workspaceSections = [
     icon: 'route',
   },
   { id: 'Kilometraj', ro: 'Kilometraj', en: 'Mileage', group: 'care', icon: 'gauge' },
+  ...([
+    ['inspection','ITP','Vehicle inspection'], ['tyres','Vulcanizare','Tyre service'],
+    ['wash','Spălătorii','Car washes'], ['charging','Încărcare electrică','EV charging'], ['parts','Piese auto','Car parts'],
+  ] as const).map(([mode,ro,en])=>({id:finderTabs[mode],ro,en,group:'premium',icon:'route'} as const)),
   ...premiumWorkspaceNames.map(id=>({id,ro:id,en:id,group:'premium',icon:'premium'} as const)),
   { id: 'Cheltuieli', ro: 'Cheltuieli', en: 'Expenses', group: 'account', icon: 'wallet' },
   { id: 'Notificări', ro: 'Notificări', en: 'Notifications', group: 'account', icon: 'bell' },

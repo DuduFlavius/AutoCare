@@ -1,17 +1,18 @@
 'use client';
 
-import {finderHome,finderMode} from '@/lib/workspace';
+import {finderHome} from '@/lib/workspace';
 import { Activity, BatteryCharging, BellRing, CalendarClock, ChevronRight, FileScan, FolderLock, Fuel, Search, ShieldAlert, TrendingUp, WalletCards, Users, Route, MapPin, CircleDot, Building2, Camera, Cloud, Wrench } from 'lucide-react';
 
 import { useState } from 'react';
 import { workspaceHref } from '@/lib/workspace';
 import {
-  localScanEnabled, predictEnabled, moneyEnabled, passportEnabled, smartAlertsEnabled, monthlyReviewEnabled, signature30Enabled, signature31Enabled,
+  finderAvailable, localScanEnabled, predictEnabled, moneyEnabled, passportEnabled, smartAlertsEnabled, monthlyReviewEnabled, signature30Enabled, signature31Enabled,
 } from '@/lib/premium-release-flags';
 
 export function premiumModuleEntries(language:'ro'|'en', preview=false) {
   const en=language==='en';
   return [
+    { enabled: !preview && finderAvailable(), icon: MapPin, name: finderHome, copy: en ? 'Fuel, repairs, parking and automotive locations on one map.' : 'Alimentare, service, parcare și locații auto pe aceeași hartă.' },
     { enabled: localScanEnabled(), icon: FileScan, name: 'AutoCare Scan', copy: en ? 'Extract fields from documents and review the originals before saving.' : 'Extrage câmpurile din documente și verifică originalele înainte de salvare.' },
     { enabled: predictEnabled(), icon: CalendarClock, name: 'AutoCare Predict', copy: en ? 'Plan maintenance using recorded mileage and service intervals.' : 'Planifică lucrările folosind kilometrajul și intervalele de service înregistrate.' },
     { enabled: moneyEnabled(), icon: WalletCards, name: 'AutoCare Money', copy: en ? 'Track recorded costs, budgets and savings for each vehicle.' : 'Urmărește costurile înregistrate, bugetele și economiile fiecărui vehicul.' },
@@ -36,20 +37,24 @@ export function premiumModuleEntries(language:'ro'|'en', preview=false) {
 }
 
 const moduleGroups = [
-  { id:'garage', ro:'Garaj și finanțe', en:'Garage and finances', names:['Digital Passport','AutoCare Scan','AutoCare Money','Monthly Review','AutoCare Family','AutoCare Business','AutoCare Cloud','AutoCare Market Value'] },
-  { id:'care', ro:'Întreținere și siguranță', en:'Maintenance and safety', names:['AutoCare Predict','Smart Alerts','Mechanic AI','Tire Manager','AutoCare Recall Monitor','AutoCare Battery Monitor','AutoCare OBD Connect'] },
-  { id:'road', ro:'Pe drum', en:'On the road', names:['AutoCare Travel','Smart Parking','Accident Assist','AutoCare Fuel Finder','AutoCare Service Finder'] },
+  { id:'road', ro:'Navigație și localizare', en:'Navigation and locations', names:[finderHome,'AutoCare Travel','Plan întreținere','AutoCare Fuel Finder','AutoCare Service Finder','Smart Parking'] },
+  { id:'care', ro:'Diagnoză și întreținere', en:'Diagnostics and maintenance', names:['Mechanic AI','AutoCare OBD Connect','AutoCare Battery Monitor','AutoCare Predict','AutoCare Recall Monitor','Tire Manager'] },
+  { id:'finance', ro:'Finanțe și analiză', en:'Finances and analytics', names:['AutoCare Money','AutoCare Market Value','Monthly Review'] },
+  { id:'documents', ro:'Documente și protecție', en:'Documents and protection', names:['Digital Passport','AutoCare Scan','AutoCare Cloud','Accident Assist'] },
+  { id:'management', ro:'Administrare', en:'Management', names:['AutoCare Family','Smart Alerts','AutoCare Business'] },
 ] as const;
 
-export function PremiumModuleDirectory({language, navigate, preview, current, compact = false}:{
-  language:'ro'|'en'; navigate:(tab:string)=>void; preview?:boolean; current?:string; compact?:boolean;
+export function PremiumModuleDirectory({language, navigate, preview, current, compact = false, smartDrive = false}:{
+  language:'ro'|'en'; navigate:(tab:string)=>void; preview?:boolean; current?:string; compact?:boolean; smartDrive?:boolean;
 }) {
   const en=language==='en';
   const [query,setQuery]=useState('');
   const [groupId,setGroupId]=useState<string>('');
   const normalize=(text:string)=>text.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
   const available=premiumModuleEntries(language,preview).filter(section=>section.enabled);
-  const items=available.filter(({name,copy})=>normalize(name+' '+copy).includes(normalize(query.trim())));
+  if(smartDrive&&!preview) available.push({enabled:true,icon:Route,name:'Plan întreținere',copy:en?'Track journeys and navigate.':'Înregistrează călătorii și navighează.'});
+  const label=(name:string)=>name==='Plan întreținere'?'SmartDrive GPS':name;
+  const items=available.filter(({name,copy})=>normalize(label(name)+' '+copy).includes(normalize(query.trim())));
   const groups=moduleGroups.filter(group=>!groupId||group.id===groupId);
   const shown=groups.filter(group=>items.some(item=>group.names.some(name=>name===item.name)));
   if(!available.length)return null;
@@ -64,14 +69,14 @@ export function PremiumModuleDirectory({language, navigate, preview, current, co
         <button key={group.id} type="button" aria-pressed={groupId===group.id} onClick={()=>setGroupId(group.id)}>{group[language]}</button>)}
     </div>}
     {shown.map(group=>{
-      const entries=items.filter(({name})=>group.names.some(item=>item===name));
+      const entries=group.names.flatMap(name=>items.filter(item=>item.name===name));
       return <section className="rg-s35-directory-group" key={group.id}><h3>{group[language]}</h3>
         <ul>
           {entries.map(({icon:Icon,name,copy})=>
             <li key={name}><a className="rg-s35-directory-item" href={workspaceHref('/cont',name)} aria-current={current===name?'page':undefined} onClick={event=>{
               if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
               event.preventDefault();navigate(name);
-            }}><span className="rg-s35-directory-icon"><Icon size={20} aria-hidden="true"/></span><span><strong>{name}</strong>{!compact&&<small>{copy}</small>}</span><ChevronRight size={17} aria-hidden="true"/></a></li>
+            }}><span className="rg-s35-directory-icon"><Icon size={20} aria-hidden="true"/></span><span><strong>{label(name)}</strong>{!compact&&<small>{copy}</small>}</span><ChevronRight size={17} aria-hidden="true"/></a></li>
           )}
         </ul>
       </section>;
@@ -80,13 +85,11 @@ export function PremiumModuleDirectory({language, navigate, preview, current, co
   </div>;
 }
 
-export function PremiumIntelligenceHub({language,navigate,preview}:{language:'ro'|'en';navigate:(tab:string)=>void;preview?:boolean}) {
+export function PremiumIntelligenceHub({language,navigate,preview,smartDrive}:{language:'ro'|'en';navigate:(tab:string)=>void;preview?:boolean;smartDrive?:boolean}) {
   const enabled=premiumModuleEntries(language,preview).filter(item=>item.enabled);
   if(!enabled.length)return null;
   return <section className="rg-s35-hub" data-workspace-ui aria-labelledby="premium-intelligence-title">
     <h2 id="premium-intelligence-title">Premium Intelligence</h2>
-    {enabled.some(item=>finderMode(item.name))&&<button type="button" className="button rg-finder-entry"
-      onClick={()=>navigate(finderHome)}><MapPin size={17} aria-hidden="true"/>AutoCare Finder</button>}
-    <PremiumModuleDirectory language={language} navigate={navigate} preview={preview}/>
+    <PremiumModuleDirectory language={language} navigate={navigate} preview={preview} smartDrive={smartDrive}/>
   </section>;
 }

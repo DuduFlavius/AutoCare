@@ -7,7 +7,7 @@ import {publishedFuelPrices} from '@/lib/fuel-price-source';
 import {encryptedVaultSchema, vaultKey} from '@/lib/signature27-vault';
 import * as family from '@/lib/signature27-family';
 import {scanFileLimit} from '@/lib/scan-fields';
-import { premiumWebRelease, scanEnabled, scanConfirmationEnabled, localScanEnabled, smartAlertsEnabled, monthlyReviewEnabled, monthlyReviewExtended, signature30ServerEnabled, signature31ServerEnabled, signature232, passportEnabled, moneyEnabled, moneyExtended, signature27Qa } from '@/lib/premium-release-flags';
+import { finderModeEnabled, premiumWebRelease, scanEnabled, scanConfirmationEnabled, localScanEnabled, smartAlertsEnabled, monthlyReviewEnabled, monthlyReviewExtended, signature30ServerEnabled, signature31ServerEnabled, signature232, passportEnabled, moneyEnabled, moneyExtended, signature27Qa } from '@/lib/premium-release-flags';
 import {premiumSmartAlerts, smartAlertPreferencesSchema, updatePremiumSmartAlerts} from '@/lib/premium-smart-alerts';
 import {supportAppDestination} from '@/lib/app-links';
 import {automationSettings,saveAutomationSettings} from '@/lib/mail-lifecycle';
@@ -525,6 +525,21 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
       await rate(uid,'drive-route',8);
       const input=z.object({start:roadCoordinate,end:roadCoordinate,accuracy:z.number().min(0).max(500).default(0)}).parse(await body(req));
       return json(await loadDrivingRoutes(input.start,input.end,input.accuracy,req.signal));
+    }
+    if (route === 'finder/locations' && method === 'POST') {
+      const { latitude, longitude, category, radius, speciality } = roadCoordinate.extend({
+        category: z.enum(['fuel','service','parking','tyres','wash','charging','parts']),
+        radius: z.literal(finderRadii),
+        speciality: z.enum(Object.keys(finderServices) as [keyof typeof finderServices, ...(keyof typeof finderServices)[]]).optional(),
+      }).strict().parse(await body(req));
+      if (!finderModeEnabled(category)) return json({error:'NOT_FOUND'},404);
+      if (!await svc.premium(uid)) return json({error:'PREMIUM_REQUIRED'},403);
+      await rate(uid,'finder-locations',30);
+      try {
+        return json(await loadAutoPoints(Number(latitude.toFixed(3)),Number(longitude.toFixed(3)),category,radius,speciality,true));
+      } catch {
+        throw new svc.AppError(503,'Punctele auto sunt temporar indisponibile. Reîncearcă.');
+      }
     }
     if (route === 'smartdrive/auto-points' && method === 'POST') {
       await rate(uid, 'auto-points', 10);

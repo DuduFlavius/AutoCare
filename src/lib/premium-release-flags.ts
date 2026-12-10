@@ -74,3 +74,13 @@ export function signature31Enabled(module: Signature31Module) {
 export function signature31ServerEnabled(module: Signature31Module) {
   return signature31Enabled(module) || (process.env.VERCEL_ENV === 'preview' && signature27Qa());
 }
+
+/** Finder has the same availability in the workspace and API. */
+export function finderModeEnabled(mode: import('./workspace').FinderMode) {
+  if (mode === 'parking') return signature30Enabled('parking');
+  return signature31Enabled(mode === 'fuel' ? 'fuel' : 'service');
+}
+
+export function finderAvailable() {
+  return finderModeEnabled('fuel') || finderModeEnabled('service') || finderModeEnabled('parking');
+}

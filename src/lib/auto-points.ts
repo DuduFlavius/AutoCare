@@ -60,6 +60,8 @@ export type AutoPoint = {
   fuels?: string[];
   website?: string;
   services?: ConfirmedService[];
+  finderFeatures?: FinderPlaceFeature[];
+  mapVehicle?: boolean;
   mapLabel?: string;
   mapSelected?: boolean;
   mapOrigin?: boolean;
@@ -75,7 +77,10 @@ export function autoPointQuery(latitude: number, longitude: number, category: Au
   return `[out:json][timeout:8];nwr(around:${radius ? radius*1000 : 4000},${latitude.toFixed(radius ? 3 : 2)},${longitude.toFixed(radius ? 3 : 2)})["${tag}"="${value}"]${serviceFilter};out center 120;`;
 }
 
-export function parseAutoPoints(data: unknown, category: AutoPointCategory): AutoPoint[] {
+const positiveSocket = (value: unknown) =>
+  value === 'yes' || (typeof value === 'string' && /^[1-9]\d*$/.test(value));
+
+export function parseAutoPoints(data: unknown, category: AutoPointCategory, publicParkingOnly = false): AutoPoint[] {
   if (!data || typeof data !== 'object' || !('elements' in data) || !Array.isArray(data.elements))
     throw new Error('Invalid OpenStreetMap response');
   return data.elements.slice(0, 120).flatMap((row) => {
@@ -91,6 +96,9 @@ export function parseAutoPoints(data: unknown, category: AutoPointCategory): Aut
     )
       return [];
     const tags = row.tags;
+    if (publicParkingOnly && category === 'parking' &&
+      (['private','no','customers','permit','residents','staff'].includes(tags?.access) ||
+        ['private','no','customers','permit','residents','staff'].includes(tags?.motorcar))) return [];
     const clean = (value: unknown) => typeof value === 'string' ? value.trim().slice(0, 240) || undefined : undefined;
     const name = tags?.name ?? tags?.brand ?? tags?.operator;
     const street = [clean(tags?.['addr:street']), clean(tags?.['addr:housenumber'])].filter(Boolean).join(' ');
@@ -100,12 +108,25 @@ export function parseAutoPoints(data: unknown, category: AutoPointCategory): Aut
       key!=='general' && tags?.['service:vehicle:'+finderServices[key]] === 'yes');
     const webpage = clean(tags?.['contact:website'] ?? tags?.website);
     const website = webpage && URL.canParse(webpage) && new URL(webpage).protocol === 'https:' ? webpage : undefined;
+    const finderFeatures: FinderPlaceFeature[] = [];
+    if (category === 'parking') {
+      if (tags?.fee === 'no') finderFeatures.push('free');
+      if (tags?.fee === 'yes') finderFeatures.push('paid');
+      if (tags?.covered === 'yes' || ['multi-storey','underground'].includes(tags?.parking)) finderFeatures.push('covered');
+    }
+    if (category === 'wash' && tags?.self_service === 'yes') finderFeatures.push('selfService');
+    if (category === 'charging') {
+      if (positiveSocket(tags?.['socket:type2'])) finderFeatures.push('type2');
+      if (positiveSocket(tags?.['socket:type2_combo'])) finderFeatures.push('ccs');
+    }
+    if (category === 'parts' && ['yes','only'].includes(tags?.second_hand)) finderFeatures.push('secondHand');
     return [
       {
         id: row.type + '/' + row.id,
         latitude,
         longitude,
         category,
+        ...(finderFeatures.length > 0 && {finderFeatures}),
         address: clean(tags?.['addr:full']) ?? ([street, clean(tags?.['addr:city'])].filter(Boolean).join(', ') || undefined),
         hours: clean(tags?.opening_hours),
         ...(fuels.length && {fuels}),
@@ -117,3 +138,11 @@ export function parseAutoPoints(data: unknown, category: AutoPointCategory): Aut
     ];
   });
 }
+
+export const finderPlaceFeatures = {
+  free: ['Fără taxă', 'No fee'], paid: ['Cu taxă', 'Paid'],
+  covered: ['Acoperită', 'Covered'], selfService: ['Autoservire', 'Self-service'],
+  type2: ['Mufă Type 2', 'Type 2 socket'], ccs: ['Mufă CCS', 'CCS socket'],
+  secondHand: ['Piese second-hand', 'Used parts'],
+} as const;
+export type FinderPlaceFeature = keyof typeof finderPlaceFeatures;

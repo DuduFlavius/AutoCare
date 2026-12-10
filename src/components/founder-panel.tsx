@@ -1,4 +1,6 @@
 'use client';
+
+import './application/signature39-menus.css';
 import './application/signature37.css';
 import {SignaturePlot} from './application/signature-plot';
 import {requestConfirmation} from '@/components/premium-dialogs';
@@ -246,7 +248,7 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
           <span className="founder-owner-dot" /> SPAȚIUL FONDATORULUI
         </div>
         {searchInput}
-        <nav aria-label="Panou Fondator">
+        <nav className="rg-founder-menu" aria-label={t('Panou Fondator','Founder console')}>
           {relevantResults(nav, sectionQuery, ([key,,ro,en]) => [t(ro,en),key,ro,en]).map(([label, Icon, ro, en]) => (
             <button
               aria-current={tab === label ? 'page' : undefined}

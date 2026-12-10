@@ -30,6 +30,12 @@ export function SmartParkingQa({accountId,language,onSpot,onRecenter}:{accountId
   onSpot?:(spot:ParkingSpot|null)=>void;onRecenter?:(spot:ParkingSpot)=>void}) {
   const storageKey = 'autocare:qa-parking:' + accountId;
   const [spot,setSpot] = useState<ParkingSpot | null>(null);
+  const [now,setNow]=useState(()=>Date.now());
+  useEffect(()=>{
+    if(!spot)return;
+    const timer=window.setInterval(()=>setNow(Date.now()),60_000);
+    return ()=>window.clearInterval(timer);
+  },[spot]);
   const [distance,setDistance] = useState<number|null>(null);
   const [pending,setPending] = useState(false);
   const [addressPending,setAddressPending] = useState(false);
@@ -131,6 +137,8 @@ export function SmartParkingQa({accountId,language,onSpot,onRecenter}:{accountId
     storage:t('Locul nu poate fi accesat în stocarea browserului.','The parking spot cannot be accessed in browser storage.'),
     address:t('Adresa nu este disponibilă. Marcajul salvat rămâne pe hartă.','The address is unavailable. The saved pin remains on the map.'),
   };
+  const elapsed=spot?Math.max(0,Math.floor((now-spot.savedAt)/60_000)):0;
+  const relative=new Intl.RelativeTimeFormat(locale,{numeric:'auto'});
   const sheet=<section className={styles.parking} aria-label="Smart Parking" data-workspace-ui>
     <div className={styles.hero}>
       <MapPin size={24} aria-hidden="true"/>
@@ -142,7 +150,7 @@ export function SmartParkingQa({accountId,language,onSpot,onRecenter}:{accountId
     </div>
     {spot&&<>
       <dl className={styles.metrics}>
-        <div><Clock3 size={16}/><dt>{t('Ora parcării','Parked at')}</dt><dd><time dateTime={new Date(spot.savedAt).toISOString()}>{new Date(spot.savedAt).toLocaleString(locale,{dateStyle:'medium',timeStyle:'short'})}</time></dd></div>
+        <div><Clock3 size={16}/><dt>{t('Ora parcării','Parked at')}</dt><dd><time dateTime={new Date(spot.savedAt).toISOString()}>{new Date(spot.savedAt).toLocaleString(locale,{dateStyle:'medium',timeStyle:'short'})}</time><br/><small>{elapsed<60?relative.format(-elapsed,'minute'):relative.format(-Math.floor(elapsed/60),'hour')}</small></dd></div>
         <div><LocateFixed size={16}/><dt>{t('Distanță în linie dreaptă','Straight-line distance')}</dt><dd>{distance===null?'—':distance<1000?Math.round(distance)+' m':(distance/1000).toLocaleString(locale,{maximumFractionDigits:1})+' km'}</dd></div>
       </dl>
     </>}

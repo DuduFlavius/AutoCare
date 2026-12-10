@@ -534,6 +534,7 @@ export default function RoadMapView({
         element.style.setProperty('--poi-color', category.color);
         if(point.mapOrigin)element.dataset.originPin='true';
         if(point.mapSelected)element.dataset.selectedPin='true';
+        if(point.mapVehicle)element.dataset.vehiclePin='true';
         element.dataset.pointCategory=point.category;
         if(point.services?.[0])element.dataset.pointSpecialty=point.services[0];
         if(point.mapCount){element.dataset.clusterPin='true';element.textContent=String(point.mapCount);}

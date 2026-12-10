@@ -333,12 +333,12 @@ export default function MailCenter() {
         </div>
         <label className="sig-mail-other">
           <span>{t('Instrumente Mail Studio','Mail Studio tools')}</span>
-          <select aria-label={t('Instrumente Mail Studio','Mail Studio tools')} value={['compose','library','history','overview'].includes(section)?'':section}
+          <FilterSelect aria-label={t('Instrumente Mail Studio','Mail Studio tools')} value={['compose','library','history','overview'].includes(section)?'':section}
             onChange={event=>{if(event.target.value)setSection(event.target.value as StudioSection);}}>
             <option value="" disabled>{t('Alege un instrument','Choose a tool')}</option>
             {studioSections.filter(([id])=>!['compose','library','history','overview'].includes(id)).map(([id,ro,english])=>
               <option key={id} value={id}>{t(ro,english)}</option>)}
-          </select>
+          </FilterSelect>
         </label>
       </nav>
       {data.permissions.canApprove && (section==='overview'||section==='settings'||section==='compose'&&step===3) &&

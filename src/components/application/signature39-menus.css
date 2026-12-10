@@ -1,0 +1,89 @@
+.rg-sidebar .ws-nav-group > summary {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  list-style:none;
+}
+.rg-sidebar .ws-nav-group > summary::-webkit-details-marker {display:none}
+.rg-sidebar .ws-nav-group[open] > summary svg {rotate:180deg}
+.rg-sidebar .ws-navigation a[aria-current=page] {
+  box-shadow:inset 3px 0 #489cb4;
+}
+.rg-sidebar .ws-navigation a,
+.ac-native-menu-scroll nav button,
+.ac-native-menu-scroll section button {
+  min-height:44px;
+}
+.rg-profile-menu .ac-action-trigger {
+  width:40px;
+  height:40px;
+  padding:0;
+  border-radius:50%;
+  color:var(--color-primary-ink);
+  background:var(--color-primary-soft);
+}
+.ac-native-menu-head {
+  color:#effbff;
+  background:linear-gradient(125deg,#0c283d,#174e62);
+}
+.ac-native-menu-head button {
+  background:#214b60;
+  color:#fff;
+  border-color:#4c7184;
+}
+.ac-native-menu-scroll section + section {
+  margin-block-start:12px;
+  padding-block-start:9px;
+  border-block-start:1px solid var(--color-border,#dce8ee);
+}
+.ac-native-menu-scroll section button[aria-current=page] {
+  background:var(--color-primary-soft,#e1f3f8);
+  color:var(--color-primary-ink,#0b526a);
+  box-shadow:inset 3px 0 #489cb4;
+}
+.rg-s35-directory-item[aria-current=page] {
+  box-shadow:inset 3px 0 #489cb4;
+  border-color:var(--color-border-strong,#6c9dad);
+}
+.rg-s35-directory-filters button {min-height:44px}
+.ac-action-options > :is(button,a),
+.ac-filter-select-menu [role=option] {
+  min-height:44px;
+  gap:9px;
+}
+.ac-action-popover,.ac-filter-select-menu {
+  border-radius:15px;
+  box-shadow:0 12px 30px #102e4c29;
+}
+.rg-account .rg-m-settings-list > button:focus-visible,
+.ws-launch-actions button:focus-visible,
+.rg-founder-menu button:focus-visible,
+.sig-mail-primary button:focus-visible {
+  outline:2px solid #489cb4;
+  outline-offset:-2px;
+}
+.rg-founder-menu button {
+  min-height:44px;
+  border-radius:11px;
+}
+.rg-founder-menu button[aria-current=page],
+.sig-mail-primary button[aria-current=page] {
+  box-shadow:inset 3px 0 #489cb4;
+}
+.sig-mail-index .sig-mail-primary button {min-height:44px}
+@media (max-width:900px) {
+  html body .ac-workspace .rg-mobile-dock[data-finder=true] {
+    grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  }
+  html body .ac-workspace .rg-mobile-dock[data-finder=true] > :is(a,button) {
+    padding-inline:1px;
+    min-width:0;
+  }
+  html body .ac-workspace .rg-mobile-dock > a[aria-current=page] svg {
+    background:#d8eff6;
+    padding:4px;
+    width:28px;
+    height:28px;
+    border-radius:10px;
+  }
+}

@@ -331,6 +331,7 @@ export default function RasterRoadMap({
         dot.style.setProperty('--poi-color', category.color);
         if(point.mapOrigin)dot.dataset.originPin='true';
         if(point.mapSelected)dot.dataset.selectedPin='true';
+        if(point.mapVehicle)dot.dataset.vehiclePin='true';
         dot.dataset.pointCategory=point.category;
         if(point.services?.[0])dot.dataset.pointSpecialty=point.services[0];
         if(point.mapCount){dot.dataset.clusterPin='true';dot.textContent=String(point.mapCount);}

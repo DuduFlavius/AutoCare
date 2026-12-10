@@ -1,7 +1,10 @@
 'use client';
 
+import {finderAvailable,finderModeEnabled} from '@/lib/premium-release-flags';
+
 import './application/signature37.css';
 import './application/signature38.css';
+import './application/signature39-menus.css';
 import {FamilyGarage} from './application/signature27-tools';
 import { premiumWebRelease, smartAlertsEnabled, signature27Qa, signature30Enabled, signature31Enabled, predictEnabled, moneyEnabled, passportEnabled } from '@/lib/premium-release-flags';
 import MileageDashboard from './mileage-dashboard';
@@ -848,9 +851,8 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
   const needsVehicle = !activeCars.length;
   const currentFinderMode=finderMode(tab);
   const finderPage=tab===finderHome||!!currentFinderMode;
-  const finderEntries=finderPage&&data?.premium&&!previewData?premiumModuleEntries(language,false):[];
-  const finderModes=(['fuel','service','parking'] as const).filter(mode=>
-    finderEntries.some(entry=>entry.enabled&&entry.name===finderTabs[mode]));
+  const finderModes=finderPage&&data?.premium&&!previewData
+    ?(Object.keys(finderTabs) as (keyof typeof finderTabs)[]).filter(finderModeEnabled):[];
   const activeFinderMode=currentFinderMode??finderModes[0];
   const standalonePremium = finderPage||premiumWorkspaceNames.some(name=>name===tab);
   const showPremiumModules = premiumWebRelease() && !!data?.premium;
@@ -1083,7 +1085,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
       <WorkspaceViewport service={tab==='Întreținere'}/>
       <a className="ws-skip" data-workspace-ui href="#workspace-main">{language==='en'?'Skip to workspace':'Sari la conținut'}</a>
       {launcherOpen && <Dialog title={language==='en'?'Search & quick actions':'Căutare și acțiuni rapide'} onClose={()=>setLauncherOpen(false)}><WorkspaceLauncher data={data} language={language} navigate={navigate} onCreate={kind=>{setLauncherOpen(false);setError('');setModal({kind: kind === 'vehicle' || activeCars.length ? kind : 'vehicle'});}} onRecord={record=>{setLauncherOpen(false);setModal({kind:record.kind as 'document'|'service'|'expense',record});}} onVehicle={id=>navigate('Garaj', 'push', id)} /></Dialog>}
-      {racingMenu&&<MobileMenu active={tab} onClose={()=>setRacingMenu(false)} name={name} premium={!!data?.premium} navigate={navigate} onSignOut={()=>void signOut()} preview={!!previewData} signingOut={signingOut}/>}
+      {racingMenu&&<MobileMenu smartDrive={(androidApk||webSmartDriveQa)&&smartDriveEnabled} active={tab} onClose={()=>setRacingMenu(false)} name={name} premium={!!data?.premium} navigate={navigate} onSignOut={()=>void signOut()} preview={!!previewData} signingOut={signingOut}/>}
       <aside className="rg-sidebar sidebar">
         <Brand racing href={previewData?'/previzualizare':'/cont'} onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();navigate('Dashboard');}}/>
         <div className="rg-sidebar-scroll"><WorkspaceNavigation tab={tab} language={language} navigate={navigate} notifications={data?.notifications.filter(n=>!n.readAt).length} support={supportUnread} premium={!!data?.premium} path={previewData?'/previzualizare':'/cont'}/>
@@ -1096,7 +1098,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
       {data&&!previewData&&<NativeTripSync ownerId={data.profile.userId} vehicles={data.vehicles.filter(v=>!v.archived)} onUpdated={refresh} onReview={()=>navigate('Plan întreținere')} english={language==='en'}/>}
       <SiteLanguage language={language} />
       <ApplicationHeader studio={standalonePremium} android={androidApk} menuOpen={racingMenu} onMenu={()=>setRacingMenu(true)} onHelp={()=>void navigate('Centru de ajutor')} onHome={()=>void navigate('Dashboard')} reference onLanguage={changeLanguage} title={tab === 'Dashboard' ? (language==='en'?'Home':'Acasă') : (tab==='Feedback utilizatori'?(language==='en'?'User feedback':'Feedback utilizatori'):(workspaceSections.find(s=>s.id===tab)?.[language] ?? tab))} name={name} unread={data?.notifications.filter(n=>!n.readAt).length ?? 0} premium={!!data?.premium} onSearch={()=>setLauncherOpen(true)} onNotifications={()=>navigate('Notificări')} onAccount={()=>navigate('Cont')} onPremium={()=>navigate('Premium')} onSignOut={()=>void signOut()} signingOut={signingOut} preview={!!previewData}/>
-      <MobileNavigation android={androidApk} menuOpen={racingMenu} smartDrive={(androidApk||webSmartDriveQa)&&smartDriveEnabled} onMenu={()=>setRacingMenu(true)} tab={tab} navigate={navigate} path={previewData?'/previzualizare':'/cont'} onAdd={()=>setLauncherOpen(true)}/>
+      <MobileNavigation finder={!!data?.premium&&!previewData&&finderAvailable()} android={androidApk} menuOpen={racingMenu} smartDrive={(androidApk||webSmartDriveQa)&&smartDriveEnabled} onMenu={()=>setRacingMenu(true)} tab={tab} navigate={navigate} path={previewData?'/previzualizare':'/cont'} onAdd={()=>setLauncherOpen(true)}/>
       <main id="workspace-main" tabIndex={-1} aria-busy={busy||!data}
         className={
           'main workspace-' +

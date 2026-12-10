@@ -1,6 +1,6 @@
 'use client';
 import { premiumModuleEntries } from './application/premium-intelligence-hub';
-import {signature27Qa} from '@/lib/premium-release-flags';
+import {finderAvailable,finderModeEnabled,signature27Qa} from '@/lib/premium-release-flags';
 import {nativeNavigation} from '@/lib/native-tracking';
 import {FilterSelect} from '@/components/filter-select';
 
@@ -8,6 +8,8 @@ import { useState, useEffect, useDeferredValue, type ReactNode } from 'react';
 import ReferenceArtwork,{type ReferenceArtworkName} from './reference-artwork';
 import {
   House,
+  MapPin,
+  ChevronDown,
   CarFront,
   Files,
   History,
@@ -26,7 +28,7 @@ import {
   Plus,
   ArrowRight,
 } from 'lucide-react';
-import {
+import { finderHome, finderMode,
   workspaceSections,
   workspaceHref,
 } from '@/lib/workspace';
@@ -78,18 +80,18 @@ export function WorkspaceNavigation({
       data-workspace-ui
     >
       {[
-        {ro:'Condus',en:'Driving',ids:['Dashboard','Garaj','Plan întreținere','Kilometraj']},
+        {ro:'Condus',en:'Driving',ids:['Dashboard','Garaj',...(premium&&finderAvailable()?['AutoCare Finder']:[]),'Plan întreținere','Kilometraj']},
         {ro:'Evidență',en:'Records',ids:['Cheltuieli','Întreținere','Documente','Rapoarte','Calendar']},
         {ro:'Asistență',en:'Assistance',ids:['AutoCare AI','Centru de suport','Centru de ajutor']},
         {ro:'Premium',en:'Premium',ids:premium?premiumModuleEntries(language).filter(entry=>entry.enabled&&['AutoCare Money','Digital Passport'].includes(entry.name)).map(entry=>entry.name):[]},
         {ro:'Aplicație',en:'Application',ids:['Notificări','Setări']},
         {ro:'Mai multe',en:'More',ids:['RCA & Rovinietă','Istoric auto','Premium','Abonament','Cont'],collapsed:true},
-      ].filter(group=>group.ids.length).map(group => {const Group=group.collapsed?'details':'div';return <Group className="ws-nav-group" key={group.en}>{group.collapsed?<summary>{group[language]}</summary>:<p>{group[language]}</p>}{group.ids.filter(id=>androidNavigation||signature27Qa()||id!=='Plan întreținere').map(id => {
+      ].filter(group=>group.ids.length).map(group => {const Group=group.collapsed?'details':'div';return <Group className="ws-nav-group" key={group.en}>{group.collapsed?<summary>{group[language]}<ChevronDown size={15} aria-hidden="true"/></summary>:<p>{group[language]}</p>}{group.ids.filter(id=>androidNavigation||signature27Qa()||id!=='Plan întreținere').map(id => {
         const section=workspaceSections.find(section=>section.id===id)!;
-        const Icon=icons[section.icon];
+        const Icon=id===finderHome?MapPin:icons[section.icon];
         const count=id==='Notificări'?notifications:id==='Centru de suport'?support:0;
         const label = id==='Dashboard' ? (language==='en'?'Home':'Acasă') : id==='Garaj'?(language==='en'?'Garage':'Garaj'):id==='Cont'?(language==='en'?'Settings':'Setări'):id==='Rapoarte'?(language==='en'?'Reports':'Rapoarte'):id==='Setări'?(language==='en'?'Settings':'Setări'):section[language];
-        return <a href={workspaceHref(path,id)} key={id} aria-current={tab===id?'page':undefined} className={tab===id?'active':''} onClick={event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();navigate(id);}}>{referenceIcons[id]?<ReferenceArtwork name={referenceIcons[id]} width={32} height={32}/>:<Icon size={18}/>}<span>{label}</span>{count>0&&<span className="ws-nav-count">{count}</span>}{id==='Premium'&&premium&&<small className="ws-premium-state">{language==='en'?'Active':'Activ'}</small>}</a>;
+        return <a href={workspaceHref(path,id)} key={id} aria-current={tab===id||id===finderHome&&!!finderMode(tab)?'page':undefined} className={tab===id||id===finderHome&&!!finderMode(tab)?'active':''} onClick={event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();navigate(id);}}>{referenceIcons[id]?<ReferenceArtwork name={referenceIcons[id]} width={32} height={32}/>:<Icon size={18}/>}<span>{label}</span>{count>0&&<span className="ws-nav-count">{count}</span>}{id==='Premium'&&premium&&<small className="ws-premium-state">{language==='en'?'Active':'Activ'}</small>}</a>;
       })}</Group>;})}
     </nav>
   );
@@ -115,7 +117,7 @@ export function WorkspaceLauncher({
   const [androidNavigation,setAndroidNavigation]=useState(false);
   useEffect(()=>setAndroidNavigation(nativeNavigation.available()),[]);
   const entitled = new Set(data?.premium?premiumModuleEntries(language).filter(entry=>entry.enabled).map(entry=>entry.name):[]);
-  const sections = relevantResults(workspaceSections.filter(s=>(androidNavigation||signature27Qa()||s.id!=='Plan întreținere') && (s.group!=='premium'||entitled.has(s.id))),deferred,s=>[s[language],s.ro,s.en,s.id]);
+  const sections = relevantResults(workspaceSections.filter(s=>(androidNavigation||signature27Qa()||s.id!=='Plan întreținere') && (s.id===finderHome?!!data?.premium&&finderAvailable():s.group!=='premium'||entitled.has(s.id)||!!data?.premium&&!!finderMode(s.id)&&finderModeEnabled(finderMode(s.id)!))),deferred,s=>[s[language],s.ro,s.en,s.id]);
   const cars = data?.vehicles.filter((v) => !v.archived) || [];
   const carById = new Map(cars.map(car => [car.id, car]));
   const records = searching
