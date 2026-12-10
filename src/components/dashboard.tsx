@@ -1,5 +1,6 @@
 'use client';
 
+import './application/signature37.css';
 import {FamilyGarage} from './application/signature27-tools';
 import { premiumWebRelease, smartAlertsEnabled, signature27Qa, signature30Enabled, signature31Enabled, predictEnabled, moneyEnabled, passportEnabled } from '@/lib/premium-release-flags';
 import MileageDashboard from './mileage-dashboard';
@@ -1168,7 +1169,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
             {drill && !emptyModule && <div className="card between"><strong>{drill.label}</strong><button type="button" onClick={()=>setDrill(null)}>{language==='en'?'Show all':'Vezi toate'}</button></div>}
             {tab === 'Întreținere' && (!emptyModule || (predictEnabled() && data.premium && !needsVehicle)) && <details open className="app-maintenance-plan" data-workspace-ui><summary><CalendarDays size={18}/>{predictEnabled() && data.premium ? 'AutoCare Predict' : language==='en'?'Maintenance plan · days & mileage':'Planul de întreținere · zile și kilometri'}<ChevronRight size={16}/></summary><MaintenanceForecast data={data} records={predictEnabled() ? visible : visible.filter(row => !isPlannedService(row, nowDate))} vehicleId={filter || primaryVehicleId} preview={!!previewData} onUpdateMileage={()=>navigate('Kilometraj')} onUpgrade={()=>navigate('Abonament')}/></details>}
             {tab==='Întreținere'&&(emptyModule?<EmptyState module="maintenance" needsVehicle={needsVehicle} onAction={()=>needsVehicle?openVehicleForm():setModal({kind:'service'})}/>:<RacingMaintenance money={moneyDisplay} data={data} vehicleId={filter||primaryVehicleId||''} onVehicle={setFilter} today={nowDate} onOpen={record=>setModal({kind:'service',record})} onCreate={()=>setModal({kind:'service'})}/>)}
-            {tab === 'Dashboard' && showPremiumModules && <button className="button" type="button" onClick={()=>navigate('Premium')}>
+            {tab === 'Dashboard' && showPremiumModules && <button className="button rg-home-premium-shortcut" type="button" onClick={()=>navigate('Premium')}>
               {language==='en'?'Open AutoCare Premium modules':'Deschide modulele AutoCare Premium'} <ChevronRight size={17}/>
             </button>}
             {tab === 'Dashboard' && <ApplicationHome android={androidApk} androidSmartDrive={androidApk&&smartDriveEnabled} onDrill={async (next,vehicleId,ids,label)=>{if(!await navigate(next))return;setFilter(vehicleId);setQuery('');setRecordState('');setCategoryFilter('');setPeriod('all');setShowArchived(false);setDrill({ids,label});setCalendarView('list');}} data={data} name={name} selectedVehicle={primaryVehicleId} onSelectVehicle={selectVehicle} navigate={navigate} onVehicle={id=>navigate('Garaj', 'push', id)} onCreate={(kind,vehicleId)=>{if(vehicleId)setFilter(vehicleId);setModal({kind});}} onRecord={record=>setModal({kind:record.kind as 'document'|'service'|'expense',record})} onRefresh={refresh} money={moneyDisplay} exchangeNote={exchangeNote} preview={!!previewData}/>}

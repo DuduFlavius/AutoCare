@@ -1,4 +1,5 @@
 'use client';
+import './application/signature37.css';
 import {SignaturePlot} from './application/signature-plot';
 import {requestConfirmation} from '@/components/premium-dialogs';
 

@@ -6,6 +6,7 @@ import { JsonLd } from '@/components/seo-content';
 import { brandGraph, homeDescription, homeTitle, publicMetadata } from '@/lib/seo';
 import { googleVerification } from '@/lib/google-verification-server';
 import '@/app/public-brand.css';
+import '@/components/application/signature37.css';
 
 export async function generateMetadata() {
   const verification = await googleVerification();

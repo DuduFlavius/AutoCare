@@ -308,7 +308,13 @@ export function BatteryReadings({ledger,t,vehicle}:{ledger:Ledger;t:Translate;ve
   return <ToolPanel id="signature28-battery-readings" title="Battery Monitor" icon={<BatteryCharging size={20}/>}>
     <div className="ac-finder"><div className="ac-v34-battery-grid"><section className="ac-diagnostic-hero">
       <small>{t('Ultima măsurătoare manuală în repaus','Latest manual resting reading')}</small>
-      <strong>{latest?latest.voltage.toLocaleString(t('ro-RO','en-GB'),{minimumFractionDigits:2})+' V':'—'}</strong>
+      <div className="rg-battery-reading">
+        <svg className="rg-battery-symbol" viewBox="0 0 42 27" aria-hidden="true">
+          <rect x="2" y="4" width="34" height="19" rx="4" fill="none" stroke="currentColor" strokeWidth="2"/>
+          <path d="M37 9h3v9h-3M8 13.5h8m-4-4v8m11-4h7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+        </svg>
+        <strong>{latest?latest.voltage.toLocaleString(t('ro-RO','en-GB'),{minimumFractionDigits:2})+' V':'—'}</strong>
+      </div>
       {latest&&<p>{latest.date}</p>}
     <p>{t('Tensiunea măsurată. Starea de sănătate a bateriei necesită un test separat.','Measured voltage. Battery health requires a separate test.')}</p>
     </section><div className="ac-v34-battery-trend">
@@ -397,6 +403,11 @@ export function TyreMeasurements({ledger,t,history}:{ledger:Ledger;t:Translate;h
       <section className="ac-signature-panel">
         <h4><ClipboardCheck size={16}/> {t('Profil pe poziții','Tread by position')}</h4>
         <div className="ac-signature-tyre-corners ac-v34-wheel-layout" role="group" aria-label={t('Alege poziția roții','Select wheel position')}>
+          <svg className="rg-wheel-plan" viewBox="0 0 76 132" fill="none" aria-hidden="true">
+            <path d="M38 6c-13 0-22 8-24 23l-3 22v48c0 18 10 26 27 26 17 0 27-8 27-26V51l-3-22C60 14 51 6 38 6Z" fill="currentColor" fillOpacity=".08" stroke="currentColor" strokeWidth="2"/>
+            <path d="M19 48c4-8 10-12 19-12s15 4 19 12m-38 44c5 7 11 10 19 10s14-3 19-10M38 22v8m-3-5 3-3 3 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+            <path d="M5 32h6v24H5zM65 32h6v24h-6zM5 81h6v24H5zM65 81h6v24h-6z" fill="currentColor" opacity=".75"/>
+          </svg>
           {(Object.keys(positions) as (keyof typeof positions)[]).map(position=>{
             const reading=rows.find(row=>row.position===position);
             return <div key={position} data-wheel={position} data-measurement={reading?'recorded':'missing'}>

@@ -7,6 +7,7 @@ import {PremiumModuleDirectory,premiumModuleEntries} from './premium-intelligenc
 import './signature34.css';
 import './signature35.css';
 import './signature36.css';
+import {signatureProfile} from './signature37';
 
 const signature35Modules: Record<string, string> = {
   "AutoCare Finder":"finder", "AutoCare Service Finder":"finder", "Mechanic AI":"mechanic", "AutoCare Money":"money",
@@ -22,7 +23,7 @@ export function SignatureStudio({tab,language,preview,premium,navigate,children}
   const item=entries.find(entry=>entry.name===tab);
   const Icon=tab==='AutoCare Finder'?MapPin:item?.icon??LayoutGrid;
   const edition=signature35Modules[tab]??"workspace";
-  return <section data-signature35={edition} className="ac-standalone-premium ac-v34-studio" aria-labelledby="workspace-page-title" data-workspace-ui>
+  return <section data-signature35={edition} data-signature-profile={signatureProfile(tab)} className="ac-standalone-premium ac-v34-studio" aria-labelledby="workspace-page-title" data-workspace-ui>
     <header className="rg-s35-masthead">
       <div className="rg-s35-mark" aria-hidden="true"><Icon size={22}/></div>
       <h1 id="workspace-page-title" tabIndex={-1}>{tab}</h1>

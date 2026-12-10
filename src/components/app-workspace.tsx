@@ -276,9 +276,11 @@ export function WorkspaceModuleHeader({ tab, language, children }: { tab: string
   useEffect(()=>setAndroidNavigation(nativeNavigation.available()),[]);
   const copy = tab==='Plan întreținere'&&!androidNavigation&&!signature27Qa()?{title:['SmartDrive GPS','SmartDrive GPS'],description:['Navigație pentru Android.','Navigation for Android.']}:moduleCopy[tab];
   const lang = language === 'en' ? 1 : 0;
+  const Icon=section?icons[section.icon]:undefined;
   return (
     <header className="rg-page-heading" data-workspace-ui>
-      <div>
+      <div className="rg-page-heading-identity">
+        {Icon&&<span className="rg-page-heading-mark" aria-hidden="true"><Icon size={20}/></span>}
         <div>
           <h1 id="workspace-page-title" tabIndex={-1}>{copy?.title[lang] ?? section?.[language] ?? tab}</h1>
           {copy && <p className="muted small">{copy.description[lang]}</p>}

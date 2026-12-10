@@ -69,7 +69,7 @@ export default function MaintenanceForecast({
   const fromHistory=predictive ? historicalOilForecast(carRecords,car.id,today) : null;
   return (
     <section className="card ac-all-maintenance-forecast" data-workspace-ui>
-      {dashboard?<section className="ac-signature-panel" aria-label={en?'Maintenance overview':'Rezumat întreținere'}>
+      {dashboard?<section className="ac-signature-panel rg-s37-forecast-summary" aria-label={en?'Maintenance overview':'Rezumat întreținere'}>
         <h3 data-user-content>{car.brand} {car.model}</h3>
         <dl className="ac-signature-kpis">
           <div><dt>{en?'Recorded mileage':'Kilometraj înregistrat'}</dt><dd>{car.odometer.toLocaleString(locale)} km</dd></div>
