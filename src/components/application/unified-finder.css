@@ -229,3 +229,21 @@
 .rg-s35-atlas .ac-auto-point-pin[data-point-category=parts] {
   --finder-symbol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linejoin='round'%3E%3Cpath d='m3 7 9-4 9 4v10l-9 4-9-4Zm0 0 9 4 9-4m-9 4v10'/%3E%3C/svg%3E");
 }
+/* Keep map controls above the expanding mobile results panel. */
+html body #workspace-main .rg-s35-atlas[data-unified=true] #finder-map .rg-map-modes {
+  display:flex;
+  inset:10px auto auto 10px;
+}
+html body #workspace-main .rg-s35-atlas[data-unified=true] #finder-map .sd-map-light {
+  inset:64px auto auto 10px;
+  max-width:calc(100% - 76px);
+  max-height:calc(100% - 84px);
+  overflow:auto;
+}
+.rg-s35-atlas[data-unified=true] .rg-finder-recenter {
+  inset-block-start:118px;
+  inset-block-end:auto;
+}
+.rg-s35-atlas[data-unified=true] .rg-finder-picking {
+  inset-block-start:66px;
+}
