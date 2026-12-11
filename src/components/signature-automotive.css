@@ -27,7 +27,7 @@
 .ac-403-dial-track {stroke:#5a7c8f}
 .ac-403-dial-arc {stroke:#67e0e0;transition:stroke-dasharray .22s ease-out}
 .ac-403-dial>div { position:absolute; inset:auto 0 2px; display:grid; justify-items:center }
-.ac-403-dial strong { font-size:clamp(44px,9vw,76px); line-height:.9; font-variant-numeric:tabular-nums; letter-spacing:-.08em; color:#f5fbff }
+.ac-403-dial output { font-size:clamp(44px,9vw,76px); line-height:.9; font-variant-numeric:tabular-nums; letter-spacing:-.08em; color:#f5fbff }
 .ac-403-dial small { margin-top:5px; color:#bcd8e3 }
 .ac-403-trip-metrics,.ac-403-trip-readouts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
 .ac-403-trip-metrics>div { min-width:0; border-top:1px solid #6c95a6; padding-top:10px }
@@ -72,7 +72,7 @@
 .ac-403-journey .ac-travel-summary strong {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 @media(max-width:670px){.ac-403-cockpit{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.ac-403-dial-arc{transition:none}}
-.ac-403 .ac-403-instruments :is(.ac-403-dial strong, .ac-403-instrument-top > strong) {
+.ac-403 .ac-403-instruments :is(.ac-403-dial output, .rg-trip-vehicle strong) {
   color: #f5fbff !important;
 }
 .ac-403 .ac-403-finder-heading { background: #102b3b; border-radius: 12px; }
@@ -96,4 +96,13 @@
     justify-content: space-between;
     font-size: 10px;
   }
+}
+html body .app-shell main .ac-403-instruments :is(.ac-403-dial output, .rg-trip-vehicle strong) {
+  color: #f5fbff !important;
+  -webkit-text-fill-color: #f5fbff !important;
+}
+.ac-403.rg-reborn-mileage .rg-chart-reading {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
 }

@@ -28,13 +28,13 @@ export default function SignatureTripCockpit({locale,visible,position,points,met
   </header>
   <div className="ac-403-cockpit">
    <section className="ac-403-instruments">
-    <div className="ac-403-instrument-top">{vehicle}<span data-signal={signal}><LocateFixed size={15}/>{signalLabel}</span></div>
+    <div className="ac-403-instrument-top"><div className="rg-trip-vehicle">{vehicle}</div><span data-signal={signal}><LocateFixed size={15}/>{signalLabel}</span></div>
     <div className="ac-403-dial" aria-label={t('Viteza GPS','GPS speed')}>
       <svg viewBox="0 0 220 145" aria-hidden="true">
         <path d="M37 134a87 87 0 1 1 146 0" pathLength="250" className="ac-403-dial-track"/>
         <path d="M37 134a87 87 0 1 1 146 0" pathLength="250" className="ac-403-dial-arc" strokeDasharray={sweep+' 250'}/>
       </svg>
-      <div><strong>{currentSpeed??'—'}</strong><small>km/h</small></div>
+      <div><output>{currentSpeed??'—'}</output><small>km/h</small></div>
     </div>
     <dl className="ac-403-trip-metrics">
      <div><dt>{t('Distanță parcursă','Distance recorded')}</dt><dd>{km(meters/1000)} <small>km</small></dd></div>
