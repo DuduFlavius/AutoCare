@@ -1,4 +1,5 @@
 'use client';
+import { observeMapMarkerFocus } from '@/lib/map-marker-focus';
 import type { SpeedRoad } from '@/lib/road-speed-limit';
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
@@ -529,6 +530,7 @@ export default function RoadMapView({
   useEffect(() => {
     const view = map.current;
     if (!view || loading || failed || !autoPoints?.length) return;
+    const markerFocus = observeMapMarkerFocus(view.getContainer());
     let cancelled = false;
     const pins: Marker[] = [];
     void import('maplibre-gl').then(({ Marker }) => {
@@ -554,9 +556,10 @@ export default function RoadMapView({
         if(point.mapLabel){element.dataset.pricePin='true';element.textContent=point.mapLabel;}
         element.addEventListener('click', event => { event.stopPropagation(); autoPointAction.current?.(point.id); });
         pins.push(new Marker({ element }).setLngLat([point.longitude, point.latitude]).addTo(view));
+        if (!point.mapOrigin) markerFocus.add(element);
       }
     });
-    return () => { cancelled = true; pins.forEach(pin => pin.remove()); };
+    return () => { cancelled = true; markerFocus.disconnect(); pins.forEach(pin => pin.remove()); };
   }, [autoPoints, loading, failed, english]);
   useEffect(()=>{
     const view=map.current;if(!view||loading||failed)return;

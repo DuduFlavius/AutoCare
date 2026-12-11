@@ -1,4 +1,5 @@
 'use client';
+import { observeMapMarkerFocus } from '@/lib/map-marker-focus';
 import type { SpeedRoad } from '@/lib/road-speed-limit';
 import { useEffect, useRef, useState } from 'react';
 import { Crosshair } from 'lucide-react';
@@ -329,6 +330,7 @@ export default function RasterRoadMap({
   useEffect(() => {
     const view = map.current;
     if (!view || !ready || !autoPoints?.length) return;
+    const markerFocus = observeMapMarkerFocus(view.getContainer());
     let cancelled = false;
     const markers: Marker[] = [];
     void import('leaflet').then((L) => {
@@ -347,13 +349,16 @@ export default function RasterRoadMap({
         if(point.services?.[0])dot.dataset.pointSpecialty=point.services[0];
         if(point.mapCount){dot.dataset.clusterPin='true';dot.textContent=String(point.mapCount);}
         if(point.mapLabel){dot.dataset.pricePin='true';dot.textContent=point.mapLabel;}
-        markers.push(L.marker([point.latitude, point.longitude], {
+        const pin = L.marker([point.latitude, point.longitude], {
           icon: L.divIcon({ className: 'ac-auto-point-leaflet', html: dot, iconSize: [20, 20] }),
           title: label, alt: label, keyboard: !point.mapOrigin, zIndexOffset: point.mapSelected?600:point.mapOrigin?450:0,
-        }).on('click', () => autoPointAction.current?.(point.id)).addTo(view));
+        }).on('click', () => autoPointAction.current?.(point.id)).addTo(view);
+        markers.push(pin);
+        const element = pin.getElement();
+        if (!point.mapOrigin && element) markerFocus.add(element);
       }
     });
-    return () => { cancelled = true; markers.forEach(pin => pin.remove()); };
+    return () => { cancelled = true; markerFocus.disconnect(); markers.forEach(pin => pin.remove()); };
   }, [autoPoints, ready, english]);
   return (
     <div className="ac-road-map" data-workspace-ui>
