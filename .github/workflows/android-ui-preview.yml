@@ -133,7 +133,7 @@ jobs:
           if [[ "$AUTOCARE_SIGNATURE_QA_BUILD" == true ]]; then
             output=app/build/outputs/apk/debug
             jq -e '.applicationId == "ro.autocare.garage.signature263.qa" and
-              (.elements | length == 1 and .[0].versionCode == 40004)' "$output/output-metadata.json" >/dev/null
+              (.elements | length == 1 and .[0].versionCode == 40005)' "$output/output-metadata.json" >/dev/null
             if [[ -n "${AUTOCARE_QA_KEYSTORE:-}" ]]; then
               apk="$output/app-debug.apk"
               fingerprint=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" |
@@ -149,7 +149,7 @@ jobs:
             "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" |
               grep -E "^(package:|sdkVersion:|targetSdkVersion:)" > "$RUNNER_TEMP/android-qa-sdk.txt"
             grep -Fx "targetSdkVersion:'36'" "$RUNNER_TEMP/android-qa-sdk.txt"
-            grep -F "package: name='ro.autocare.garage.signature263.qa' versionCode='40004'" "$RUNNER_TEMP/android-qa-sdk.txt"
+            grep -F "package: name='ro.autocare.garage.signature263.qa' versionCode='40005'" "$RUNNER_TEMP/android-qa-sdk.txt"
             mkdir -p "$RUNNER_TEMP/autocare-qa-artifact"
             cp "$RUNNER_TEMP/android-qa-sdk.txt" "$RUNNER_TEMP/autocare-qa-artifact/"
             cp "$apk" "$RUNNER_TEMP/autocare-qa-artifact/"
@@ -160,7 +160,7 @@ jobs:
         if: github.ref == 'refs/heads/feature/signature-26-qa-followup'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: AutoCare-Signature-40.4-QA-APK
+          name: AutoCare-Signature-40.5-QA-APK
           path: ${{ runner.temp }}/autocare-qa-artifact/
           if-no-files-found: error
           retention-days: 7

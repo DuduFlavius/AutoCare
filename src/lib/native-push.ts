@@ -4,12 +4,30 @@ import { getMessaging } from 'firebase-admin/messaging';
 import { db } from './db';
 import type {ReleaseDraft} from './update-center';
 import { nativePushTokens } from './schema';
+import productionFirebase from '../../mobile/firebase/google-services.production.json';
 
-export function nativePushConfigured() { return !!process.env.AUTOCARE_FIREBASE_SERVICE_ACCOUNT; }
+export function nativePushCredentials(env: NodeJS.ProcessEnv = process.env) {
+  if (env.VERCEL_ENV !== 'preview') return env.AUTOCARE_FIREBASE_SERVICE_ACCOUNT;
+  const credentials = env.AUTOCARE_FIREBASE_QA_SERVICE_ACCOUNT;
+  const project = env.AUTOCARE_FIREBASE_QA_PROJECT_ID;
+  if (!credentials || !project || project === productionFirebase.project_info.project_id) return undefined;
+  try {
+    const account = JSON.parse(credentials);
+    if (account.project_id === project && account.client_email && account.private_key) return credentials;
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+export function nativePushConfigured() { return !!nativePushCredentials(); }
 function messaging() {
-  const name = 'autocare-push';
+  const credential = nativePushCredentials();
+  if (!credential) throw new Error('NATIVE_PUSH_NOT_CONFIGURED');
+  const account = JSON.parse(credential);
+  const name = process.env.VERCEL_ENV === 'preview' ? `autocare-qa-push-${account.project_id}` : 'autocare-push';
   const app = getApps().find(app => app.name === name) ?? initializeApp({
-    credential: cert(JSON.parse(process.env.AUTOCARE_FIREBASE_SERVICE_ACCOUNT || '{}')),
+    credential: cert(account),
   }, name);
   return getMessaging(app);
 }

@@ -74,7 +74,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
   const previewRequest=useRef<AbortController|null>(null);
   useEffect(()=>()=>previewRequest.current?.abort(),[]);
   const [feature,setFeature]=useState<FinderPlaceFeature|''>('');
-  const [sort,setSort]=useState<'distance'|'price'>('distance');
+  const [sort,setSort]=useState<'distance'|'price'|'name'>('distance');
   const [sheetLevel,setSheetLevel]=useState<0|1|2>(0);
   const expanded=sheetLevel>0;
   const [categoriesOpen,setCategoriesOpen]=useState(false);
@@ -118,8 +118,12 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
       searchTerms.every(term=>normalized([point.name,point.address,...(point.services??[]).map(type=>serviceLabels[type]),
         point.category==='tyres'?serviceLabels.tyres:''].filter(Boolean).join(' ')).includes(term))&&
       (mode!=='fuel'||point.providerQuote||point.fuels?.includes(fuelTags[fuel])||!point.fuels?.length))
-      .sort((a,b)=>(sort==='price'&&mode==='fuel'?freshPrice(a)-freshPrice(b)||0:0)||dist(a)-dist(b));
-  },[dist,favoriteIds,feature,fuel,mode,nameFilter,points,radius,resultMode,savedOnly,serviceLabels,sort]);
+      .sort((a,b)=>{
+        if(sort==='price'&&mode==='fuel')return (freshPrice(a)-freshPrice(b)||0)||dist(a)-dist(b);
+        if(sort==='name')return Number(!a.name)-Number(!b.name)||(a.name??'').localeCompare(b.name??'',locale)||dist(a)-dist(b);
+        return dist(a)-dist(b);
+      });
+  },[dist,favoriteIds,feature,fuel,locale,mode,nameFilter,points,radius,resultMode,savedOnly,serviceLabels,sort]);
   const priced=mode==='fuel'?visible.map(freshPrice).filter(Number.isFinite):[];
   const lowestPrice=priced.length?Math.min(...priced):Infinity;
   const highestPrice=priced.length?Math.max(...priced):Infinity;
@@ -548,13 +552,19 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
               {fuelTypes.map(type=><option key={type} value={type}>{fuelLabels[type]}</option>)}
             </FilterSelect></label>
             <label>{t('Sortează','Sort by')}<FilterSelect value={sort} onChange={event=>setSort(event.target.value as typeof sort)}>
-              <option value="distance">{t('Distanță','Distance')}</option><option value="price">{t('Preț recent','Recent price')}</option>
+              <option value="distance">{t('Distanță','Distance')}</option><option value="price">{t('Preț recent','Recent price')}</option><option value="name">{t('Nume','Name')}</option>
             </FilterSelect></label>
           </>:null}
+          {mode!=='fuel'&&<label>{t('Sortează','Sort by')}<FilterSelect value={sort==='price'?'distance':sort} onChange={event=>setSort(event.target.value as 'distance'|'name')}>
+            <option value="distance">{t('Distanță','Distance')}</option><option value="name">{t('Nume','Name')}</option>
+          </FilterSelect></label>}
         </div>
       </div>
         {mode==='fuel'&&unified?.vehicleOptions}
-        <button type="button" className="button primary" onClick={()=>setFilterOpen(false)}>{t('Arată rezultatele','Show results')}</button>
+        <div className="ac-v34-finder-command">
+          <button type="button" disabled={locked} onClick={()=>{setRadius(10);setCategory('general');setFuel('diesel');setSort('distance');setFeature('');setNameFilter('');setSavedOnly(false);selectPoint('');}}>{t('Resetează filtrele','Reset filters')}</button>
+          <button type="button" className="button primary" onClick={()=>setFilterOpen(false)}>{t('Arată rezultatele','Show results')}</button>
+        </div>
       </div></SignatureDialog>}
       {!unified&&<small><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> · {t('Distanțe în linie dreaptă','Straight-line distances')}</small>}
     </div>;

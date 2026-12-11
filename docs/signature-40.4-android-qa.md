@@ -1,11 +1,11 @@
-# Signature 40.4 — semnare și validare Android QA
+# Signature 40.5 — semnare și validare Android QA
 
 | Câmp | Valoare |
 | --- | --- |
 | Ramură | feature/signature-26-qa-followup |
 | Pachet QA | ro.autocare.garage.signature263.qa |
 | Pachet oficial | ro.autocare.garage |
-| versionCode QA | 40004 |
+| versionCode QA | 40005 |
 | target SDK | 36 |
 | Destinație | https://auto-care-git-feature-signature-26-qa-followup-auto-care4.vercel.app/cont |
 
@@ -44,3 +44,17 @@ Firebase Android necesită un proiect separat, clientul pentru pachetul QA și c
 - Verifică harta de zi/noapte, MapLibre, fallback 2D, recalcularea și sosirea.
 - În trafic, pasagerul verifică GPS, viteza, manevrele, vocea în română, Bluetooth, baterie, ecran blocat și revenirea din fundal.
 - Verifică Finder cu rezultate, filtrare, markere, detalii și transfer către navigație.
+
+## Provisionare pentru 40.5
+
+Dacă proprietarul confirmă că nu există o cheie QA recuperabilă, inițializează un certificat nou într-un director privat, în afara depozitului, pe calculatorul proprietarului. Comanda solicită parola interactiv:
+
+```sh
+umask 077
+keytool -genkeypair -storetype PKCS12 -alias autocare-qa -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=AutoCare Android QA' -keystore /cale/privata/autocare-qa.p12
+keytool -list -v -storetype PKCS12 -alias autocare-qa -keystore /cale/privata/autocare-qa.p12
+```
+
+Păstrează keystore-ul și parola în depozitul securizat al organizației. Folosește procedura de mai sus pentru configurarea secretelor. Un APK instalat anterior cu alt certificat nu poate fi actualizat direct.
+
+Pentru FCM adaugă `AUTOCARE_FIREBASE_QA_SERVICE_ACCOUNT` (JSON al contului de serviciu din proiectul QA) și `AUTOCARE_FIREBASE_QA_PROJECT_ID` exclusiv în Vercel Preview, cu domeniu limitat la ramura QA. Project ID trebuie să coincidă cu valoarea din `google-services.json`. Preview refuză trimiterea când proiectul este absent sau diferit de cel declarat în credențiale.
