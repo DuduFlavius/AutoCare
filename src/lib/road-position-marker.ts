@@ -5,7 +5,7 @@ export function createRoadPositionMarker(english = false): HTMLDivElement {
   element.className = 'ac-road-position';
   element.setAttribute('role', 'img');
   element.setAttribute('aria-label', english ? 'Your GPS position' : 'Poziția ta GPS');
-  element.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 3h10l3 6v10h-3v-2H7v2H4V9zm1 2L6 9h12l-2-4zM7 11v3h3v-3zm7 0v3h3v-3z" fill="currentColor" fill-rule="evenodd"/></svg>';
+  element.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2 22 21 12 16 2 21Z" fill="currentColor" stroke="#092432" stroke-width="1.2" stroke-linejoin="round"/></svg>';
   return element;
 }
 

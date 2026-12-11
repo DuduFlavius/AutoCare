@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import {DriveSessionPanel,type DrivePanelData} from './drive-session-panel';
 
 import dynamic from 'next/dynamic';
-import { MapPin,Volume2,VolumeX,ChevronDown,X,SlidersHorizontal,ArrowLeft,Radio,MoreHorizontal,History,Bluetooth, RotateCcw } from 'lucide-react';
+import { MapPin,Volume2,VolumeX,ChevronDown,X,SlidersHorizontal,ArrowLeft,Radio,MoreHorizontal,History,Bluetooth, RotateCcw, Route as RouteIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState,type ReactNode } from 'react';
 import { autoPointCategories, defaultAutoPointsArea, type AutoPoint, type MapArea } from '@/lib/auto-points';
 import {canReuseRoute,routeHandoffEvent,takeRoute,type RouteDestination,type RoutePlan} from '@/lib/route-handoff';
@@ -31,10 +31,19 @@ const RoadMap = dynamic(() => import('./road-map'), { ssr: false });
 const noRoute: GPSFix[] = [];
 
 export type NavigationSession=DrivePanelData & {now?:number;position:GPSFix|null;points:GPSFix[];meters:number;active:boolean;controls:ReactNode;vehicle:ReactNode;messages?:ReactNode;start:()=>void;stop:()=>void;locate:()=>void};
-export default function AutoPointsMap({ preview, visible, ownerId, session,onExit,onView,previewRoute,previewNavigation=false }: { preview: boolean; visible: boolean; ownerId: string;session?:NavigationSession;onExit?:()=>void;onView?:(view:'live'|'history'|'points'|'bluetooth')=>void;previewRoute?:DrivingRoute;previewNavigation?:boolean }) {
+export default function AutoPointsMap({ preview, visible, ownerId, session,onExit,onView,previewRoute,previewNavigation=false,trackerRequest=0 }: { preview: boolean; visible: boolean; ownerId: string;session?:NavigationSession;onExit?:()=>void;onView?:(view:'live'|'history'|'points'|'bluetooth')=>void;previewRoute?:DrivingRoute;previewNavigation?:boolean;trackerRequest?:number }) {
   const locale = useApplicationLocale();
   const english = locale.startsWith('en');
   const t = (ro: string, en: string) => english ? en : ro;
+  const [trackerOpen, setTrackerOpen] = useState(trackerRequest>0);
+  useEffect(()=>{if(trackerRequest>0)setTrackerOpen(true);},[trackerRequest]);
+  const [autoRecord, setAutoRecord] = useState(false);
+  const trackerKey = 'autocare-trip-auto-record:' + ownerId;
+  useEffect(() => {
+    try { setAutoRecord(localStorage.getItem(trackerKey) === '1'); }
+    catch { setAutoRecord(false); }
+  }, [trackerKey]);
+  const recording = session?.state === 'active' || session?.state === 'paused';
   const [androidApk, setAndroidApk] = useState(false);
   useEffect(() => {
     setAndroidApk(Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android');
@@ -532,21 +541,37 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
           waypoint={waypoint?.name} selectingStop={selectingStop}
           onWaypoint={()=>{if(!waypoint){setSelectingStop(!selectingStop);return;}
             setWaypoint(null);setRoutes([]);locate(fix=>void plan(fix,destination,false,null));}}
-          onStart={()=>{setNavigating(true);requestLocate();lastReroute.current=0}}/>}
+          onStart={()=>{setNavigating(true);requestLocate();lastReroute.current=0;if(autoRecord&&!recording)session?.start();}}/>}
         {navigating && <div className="sd-route-strip">
           <div className="sd-route-arrival">
             <small className="ac-drive-signal" data-signal={guidanceSignal}><Radio size={14} aria-hidden="true"/>{guidanceSignalLabel}</small>
-            <strong aria-label={progress?t('Durata rămasă','Time remaining'):t('Ora estimată a sosirii','Estimated arrival')}>{progress ? `${minutes} min` : eta ?? '—'}</strong>
-            <span>{progress ? `${remaining != null ? distance(remaining) : '—'}${eta ? ' · '+t('Sosire','Arrival')+' '+eta : ''}` :
+            <strong aria-label={t('Ora estimată a sosirii','Estimated arrival')}>{eta ?? '—'}</strong>
+            <span>{progress ? `${minutes} min · ${remaining != null ? distance(remaining) : '—'}` :
               !online ? t('Fără internet', 'Offline') : arrived ? t('Destinație atinsă', 'Destination reached') : t('Estimare indisponibilă', 'Estimate unavailable')}</span>
           </div>
-          <button type="button" aria-label={t('Detalii traseu', 'Route details')} aria-expanded={details} onClick={() => setDetails(value => !value)}><ChevronDown size={20}/></button>
+          <button type="button" aria-label={t('Detalii traseu', 'Route details')} aria-expanded={details} onClick={() => {setTrackerOpen(false);setDetails(value => !value);}}><ChevronDown size={20}/></button>
           <button type="button" className="sd-stop-guidance" onClick={() => stopGuidance()}><X size={16}/>{arrived ? t('Închide', 'Close') : t('Oprește', 'Stop')}</button>
         </div>}
-        {session && !navigating && !destination && <DriveSessionPanel session={session} english={english} compact={androidApk} suspendDetails={searchFocused} vehicleSelector={androidApk ? session.vehicle : undefined}/>}
+        {session && <button type="button" className="sd-tracker-entry" data-recording={recording}
+          aria-expanded={trackerOpen} aria-controls="sd-tracker-sheet"
+          onClick={() => {setTrackerOpen(value => !value);setDetails(false);setSearchOpen(false);}}>
+          <RouteIcon size={18}/><span>Trip Tracker</span>
+          {recording && <small>{session.state==='paused'?t('În pauză','Paused'):t('Înregistrare activă','Recording')}</small>}
+        </button>}
         {(!destination||navigating)&&(routeError||locationError)&&<p role="alert">{routeError||locationError}</p>}
       </section>
-      <aside className="rg-navigation-sidebar" data-open={searchOpen||details} ref={routeCard}>
+      {session && <section id="sd-tracker-sheet" className="sd-tracker-sheet" hidden={!trackerOpen||searchFocused} aria-label="AutoCare Trip Tracker">
+        <header><div><h2>Trip Tracker</h2><p>{t('Înregistrare deplasări','Trip recording')}</p></div>
+          <button type="button" aria-label={t('Închide Trip Tracker','Close Trip Tracker')} onClick={()=>setTrackerOpen(false)}><X size={20}/></button>
+        </header>
+        {session.vehicle}
+        <DriveSessionPanel session={session} english={english}/>
+        <label className="sd-tracker-auto"><input type="checkbox" checked={autoRecord&&!preview} disabled={preview} onChange={event=>{
+          const enabled=event.target.checked;setAutoRecord(enabled);
+          try { localStorage.setItem(trackerKey,enabled?'1':'0'); } catch { /* The preference remains active for the current screen. */ }
+        }}/>{t('Pornește înregistrarea când aleg Pornește navigația','Start recording when I choose Start navigation')}</label>
+      </section>}
+      <aside className="rg-navigation-sidebar" data-open={!trackerOpen&&(searchOpen||details)} ref={routeCard}>
         <header><span>SMARTDRIVE</span><h2>{navigating ? t('Detalii traseu', 'Route details') : t('Unde mergem?','Where to?')}</h2><button type="button" aria-label={t('Închide panoul','Close panel')} onClick={()=>{setSearchOpen(false);setDetails(false);}}><X size={20}/></button></header>
         {navigating&&audioMode!=='off'&&background==='active'&&<button type="button" onClick={()=>void nativeNavigation.audio(ownerId,audioMode,true).then(()=>setVoiceError('')).catch(()=>setVoiceError(t('Vocea nu este disponibilă. Verifică motorul vocal și limba din setările Android.','Voice is unavailable. Check the speech engine and language in Android settings.')))}>{t('Testează vocea','Test voice')}</button>}
         {navigating&&audioMode==='full'&&<div className="sd-voice-controls">
@@ -559,7 +584,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
         {navigating&&voiceError&&<p role="status">{voiceError}</p>}
         {navigating && speed != null && speed < 5 &&<button type="button" onClick={()=>stopGuidance(true)}>{t('Schimbă destinația','Change destination')}</button>}
         {!navigating&&!destination&&lastDestination.current&&<button type="button" onClick={()=>{const point=lastDestination.current;if(point)choose(point,true);}}>{t('Reia navigația','Resume navigation')}</button>}
-        {navigating && details && session && <DriveSessionPanel session={session} english={english} compact={androidApk} vehicleSelector={session.vehicle}/>}
+        {navigating && details && session && <button type="button" onClick={()=>{setTrackerOpen(true);setDetails(false);}}><RouteIcon size={18}/>Trip Tracker</button>}
         {!androidApk && !navigating && session?.vehicle}
         {!navigating&&favorites.length>0&&<div className="rg-saved-places"><small>{t('Favorite · pe acest dispozitiv','Favorites · on this device')}</small>{favorites.map(point=><div key={point.kind+':'+destinationIdentity(point)}><button type="button" onClick={()=>choose(point)}>{point.kind==='home'?t('Acasă','Home'):point.kind==='work'?t('Serviciu','Work'):point.name}</button><button type="button" aria-label={t('Elimină favorita','Remove favorite')} onClick={()=>setFavorites(previous=>{const next=previous.filter(p=>p!==point);persistPlaces(recent,next);return next})}>×</button></div>)}</div>}
         {!navigating && searchOpen && !preview && <NearbyDrivePlaces area={area} position={searchPosition} english={english} onResults={setNearby} onChoose={chooseNearby}/>}

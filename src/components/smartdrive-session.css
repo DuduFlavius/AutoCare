@@ -482,3 +482,28 @@
 .sd-live-cockpit.rg-smartdrive-map[data-guiding=true]:has([data-map-theme=night]) .sd-route-strip {
   background:#102b37;color:#e2f1f5;border-color:#416478;
 }
+
+/* Signature navigation chrome and a separate, optional trip recording sheet. */
+.sd-live-cockpit .sd-speed-sign {border:3px solid #c92f34;background:#fff;color:#15232c}
+.sd-live-cockpit .sd-tracker-entry {
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  min-height:48px;width:100%;margin:0;padding:7px 12px;
+  background:#103a4b;color:#f3fbff;border:1px solid #477284;
+}
+.sd-tracker-entry small {color:#c3edf3;font-size:11px}
+.sd-tracker-entry[data-recording=true] svg {color:#83e8de}
+.sd-tracker-sheet {
+  position:absolute;z-index:24;inset:auto max(10px,env(safe-area-inset-right)) calc(var(--nav-bottom-height,100px) + 12px) auto;
+  width:min(440px,calc(100% - 20px));max-height:calc(100% - var(--nav-bottom-height,100px) - 24px);
+  overflow:auto;overscroll-behavior:contain;padding:14px;border:1px solid #466a7e;border-radius:20px;
+  background:#102633;color:#f0f9fc;box-shadow:0 10px 28px #06141c70;
+}
+.sd-tracker-sheet[hidden] {display:none}
+.sd-tracker-sheet header {display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:12px}
+.sd-tracker-sheet header :is(h2,p) {margin:0;color:inherit}
+.sd-tracker-sheet header p {font-size:13px;color:#b9dbe5}
+.sd-tracker-sheet header button {background:#234455;color:#fff}
+.sd-tracker-sheet .sd-session-panel {margin-top:10px;background:#f6fafc}
+.sd-tracker-sheet .sd-session-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
+.sd-tracker-auto {display:flex;align-items:center;gap:8px;min-height:44px;margin-top:8px;font-size:13px}
+.sd-tracker-auto input {flex:none}
