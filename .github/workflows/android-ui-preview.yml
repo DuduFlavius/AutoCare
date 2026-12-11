@@ -124,7 +124,7 @@ jobs:
           if [[ "$AUTOCARE_SIGNATURE_QA_BUILD" == true ]]; then
             output=app/build/outputs/apk/debug
             jq -e '.applicationId == "ro.autocare.garage.signature263.qa" and
-              (.elements | length == 1 and .[0].versionCode == 39301)' "$output/output-metadata.json" >/dev/null
+              (.elements | length == 1 and .[0].versionCode == 40001)' "$output/output-metadata.json" >/dev/null
             if [[ -n "${AUTOCARE_QA_KEYSTORE:-}" ]]; then
               apk="$output/app-debug.apk"
               fingerprint=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" |
@@ -134,7 +134,11 @@ jobs:
               apk="$output/app-debug-unsigned.apk"
               fingerprint=unsigned
             fi
+            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" |
+              grep -E "^(package:|sdkVersion:|targetSdkVersion:)" > "$RUNNER_TEMP/android-qa-sdk.txt"
+            grep -Fx "targetSdkVersion:'36'" "$RUNNER_TEMP/android-qa-sdk.txt"
             mkdir -p "$RUNNER_TEMP/autocare-qa-artifact"
+            cp "$RUNNER_TEMP/android-qa-sdk.txt" "$RUNNER_TEMP/autocare-qa-artifact/"
             cp "$apk" "$RUNNER_TEMP/autocare-qa-artifact/"
             printf 'commit=%s\ncertificate_sha256=%s\n' "$GITHUB_SHA" "$fingerprint" > "$RUNNER_TEMP/autocare-qa-artifact/build-identity.txt"
             printf 'version_code=%s\n' "$(jq -r '.elements[0].versionCode' "$output/output-metadata.json")" >> "$RUNNER_TEMP/autocare-qa-artifact/build-identity.txt"
