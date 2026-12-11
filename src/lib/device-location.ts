@@ -28,6 +28,7 @@ async function ensurePreciseLocation(driver: GeolocationPlugin = Geolocation) {
 }
 export function getDevicePosition(ok: PositionCallback, fail: PositionErrorCallback) {
   if (!nativeLocation()) {
+    if (!navigator.geolocation) { fail(locationFailure(null)); return; }
     navigator.geolocation.getCurrentPosition(ok, fail, preciseLocationOptions);
     return;
   }

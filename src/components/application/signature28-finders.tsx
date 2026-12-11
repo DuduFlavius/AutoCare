@@ -370,6 +370,11 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
           <div className="rg-atlas-messages" aria-live="polite">
       {status==='provider'&&<p role="status">{t('Harta locațiilor este temporar indisponibilă.','Location data is temporarily unavailable.')}</p>}
       {status==='done'&&priceUnavailable&&<p role="status">{t('Prețurile sunt temporar indisponibile. Poți consulta locațiile de pe hartă.','Prices are temporarily unavailable. You can still browse locations on the map.')}</p>}
+      {status==='done'&&mode==='fuel'&&visible.length>0&&!priceUnavailable&&<p>
+        {Number.isFinite(lowestPrice)
+          ?t('Prețuri raportate în ultimele 48 h. Verifică prețul la pompă.','Prices reported in the past 48 hours. Check the price at the pump.')
+          :t('Niciun preț raportat în ultimele 48 h pentru aceste rezultate.','No prices reported in the past 48 hours for these results.')}
+      </p>}
       {status==='done'&&!visible.length&&<p role="status">{t('Nu există rezultate confirmate pentru acest filtru și această zonă.','There are no confirmed results for this filter and area.')}</p>}
           </div>
           {point&&<section className="ac-finder-place" aria-label={name(point)}>
@@ -377,6 +382,9 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
           <div><h4>{name(point)}</h4><small>{point.address??t('Adresă nepublicată','Address unavailable')} · {formattedDistance(point)}</small></div>
           <button type="button" className="rg-atlas-close" aria-label={t('Închide detaliile','Close details')} onClick={()=>selectPoint('')}><X size={17}/></button>
         </header>
+        {service&&!!point.services?.length&&<p className="rg-finder-specialties">
+          {point.services.map(key=><span key={key}>{serviceLabels[key]}</span>)}
+        </p>}
         {point.hours&&<p>{point.hours}</p>}
         {!!point.finderFeatures?.length&&<p>{point.finderFeatures.map(featureLabel).join(' · ')}</p>}
         {parking&&<small>{t('Locație cartografiată. Locurile libere nu sunt raportate în timp real.','Mapped location. Live space availability is not reported.')}</small>}

@@ -32,14 +32,17 @@ jobs:
           node --input-type=module <<'JS'
           const routing='https://routing.openstreetmap.de/routed-car/route/v1/driving/21.2257,45.7556;21.2450,45.7660?overview=false';
           const checks=[
-            ['Photon','https://photon.komoot.io/api?q=Timisoara&limit=1',{},data=>data.features?.length],
+            ['Photon','https://photon.komoot.io/api/?q=Timisoara&limit=1',{},data=>data.features?.length],
             ['Photon reverse','https://photon.komoot.io/reverse?lat=45.7556&lon=21.2257&limit=1',{},data=>data.features?.length],
             ['OSRM',routing,{},data=>data.code==='Ok'&&data.routes?.length],
-            ['AutoMetric','https://www.autometric.ro/data/exports/latest.json',{},data=>data.rows?.some(row=>Number.isFinite(row.price_ron_per_unit)&&row.last_updated)],
+            ['AutoMetric','https://www.autometric.ro/data/exports/latest.json',{},data=>data.rows?.some(row=>{
+              const age=Date.now()-Date.parse(row.last_updated);
+              return row.unit==='L'&&Number.isFinite(row.price_ron_per_unit)&&row.price_ron_per_unit>0&&age>=-60000&&age<48*3600000;
+            })],
             ['NHTSA','https://api.nhtsa.gov/recalls/recallsByVehicle?make=acura&model=rdx&modelYear=2012',{},data=>data.results?.some(row=>row.NHTSACampaignNumber)],
             ['Overpass','https://ovp.dresel.systems/api/interpreter',{
               method:'POST',body:new URLSearchParams({data:'[out:json][timeout:8];nwr(around:2500,45.7556,21.2257)["shop"="car_repair"];out center tags 3;'})
-            },data=>data.elements?.length]
+            },data=>!data.remark&&data.elements?.some(row=>typeof row.tags?.name==='string')]
           ];
           for(const [name,url,options,validate] of checks) {
             try {
@@ -121,7 +124,7 @@ jobs:
           if [[ "$AUTOCARE_SIGNATURE_QA_BUILD" == true ]]; then
             output=app/build/outputs/apk/debug
             jq -e '.applicationId == "ro.autocare.garage.signature263.qa" and
-              (.elements | length == 1 and .[0].versionCode == 34001)' "$output/output-metadata.json" >/dev/null
+              (.elements | length == 1 and .[0].versionCode == 39301)' "$output/output-metadata.json" >/dev/null
             if [[ -n "${AUTOCARE_QA_KEYSTORE:-}" ]]; then
               apk="$output/app-debug.apk"
               fingerprint=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" |
@@ -140,7 +143,7 @@ jobs:
         if: github.ref == 'refs/heads/feature/signature-26-qa-followup'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: AutoCare-Signature-34.0-QA-APK
+          name: AutoCare-Signature-39.3-QA-APK
           path: ${{ runner.temp }}/autocare-qa-artifact/
           if-no-files-found: error
           retention-days: 7

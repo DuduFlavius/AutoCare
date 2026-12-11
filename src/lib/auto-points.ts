@@ -85,6 +85,9 @@ const positiveSocket = (value: unknown) =>
 export function parseAutoPoints(data: unknown, category: AutoPointCategory, publicParkingOnly = false): AutoPoint[] {
   if (!data || typeof data !== 'object' || !('elements' in data) || !Array.isArray(data.elements))
     throw new Error('Invalid OpenStreetMap response');
+  if ('remark' in data && typeof data.remark === 'string' && data.remark.trim()) {
+    throw new Error('OpenStreetMap returned partial results');
+  }
   return data.elements.slice(0, 120).flatMap((row) => {
     const latitude = row?.lat ?? row?.center?.lat;
     const longitude = row?.lon ?? row?.center?.lon;

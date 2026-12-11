@@ -5,6 +5,7 @@ import {LocateFixed, MapPin, Search} from 'lucide-react';
 import type {Coordinate} from '@/lib/road-navigation';
 import type {RouteDestination} from '@/lib/route-handoff';
 import type {GPSFix} from '@/lib/gps-tracking';
+import {getDevicePosition} from '@/lib/device-location';
 import {findSavedDrivePlaces} from '@/lib/drive-destinations';
 import RoadMapView from '../road-map';
 import {signatureRequest} from './signature-request';
@@ -39,13 +40,13 @@ export function LocationPicker({accountId,t,label,value,onChange,bias,usePositio
   const [suggestions,setSuggestions]=useState<ChosenLocation[]>([]);
   const [status,setStatus]=useState<'idle'|'loading'|'empty'|'unavailable'|'saved'>('idle');
   const [locating,setLocating]=useState(false);
-  const [locationError,setLocationError]=useState(false);
+  const [locationError,setLocationError]=useState<0|1|2>(0);
   const geoRevision=useRef(0);
   const mapRequest=useRef<AbortController|null>(null);
   const [resolving,setResolving]=useState(false);
   const latestQuery=useRef('');
-  const latitude=bias?.latitude;
-  const longitude=bias?.longitude;
+  const latitude=bias?Number(bias.latitude.toFixed(2)):undefined;
+  const longitude=bias?Number(bias.longitude.toFixed(2)):undefined;
   useEffect(()=>{
     const term=query.trim();
     if(!editing||term.length<3||disabled) return;
@@ -82,7 +83,7 @@ export function LocationPicker({accountId,t,label,value,onChange,bias,usePositio
     setSuggestions([]);
     setStatus('idle');
     setLocating(false);
-    setLocationError(false);
+    setLocationError(0);
     onChange(point);
   }
 
@@ -96,20 +97,20 @@ export function LocationPicker({accountId,t,label,value,onChange,bias,usePositio
   }
 
   function locate() {
-    setLocationError(false);
-    if(!navigator.geolocation){setLocationError(true);return;}
+    setLocationError(0);
     const revision=++geoRevision.current;
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(({coords})=>{
+    getDevicePosition(({coords})=>{
       if(revision!==geoRevision.current)return;
-      if(coords.accuracy>2000||Math.abs(coords.latitude)>85){
-        setLocating(false);setLocationError(true);return;
+      if (![coords.latitude,coords.longitude,coords.accuracy].every(Number.isFinite)||
+        coords.accuracy<0||coords.accuracy>2000||Math.abs(coords.latitude)>85||Math.abs(coords.longitude)>180) {
+        setLocating(false);setLocationError(2);return;
       }
       choose({latitude:coords.latitude,longitude:coords.longitude,accuracy:coords.accuracy,
         name:t('Locația mea','My location'),details:''});
-    },()=>{
-      if(revision===geoRevision.current){setLocating(false);setLocationError(true);}
-    },{timeout:10000,maximumAge:30000});
+    },(error)=>{
+      if(revision===geoRevision.current){setLocating(false);setLocationError(error.code===1?1:2);}
+    });
   }
 
   function changeQuery(value:string) {
@@ -118,7 +119,7 @@ export function LocationPicker({accountId,t,label,value,onChange,bias,usePositio
     setEditing(true);
     setStatus('idle');
     setSuggestions([]);
-    setLocationError(false);
+    setLocationError(0);
   }
 
   const message=status==='loading'?t('Se caută adrese…','Searching addresses…'):
@@ -155,7 +156,11 @@ export function LocationPicker({accountId,t,label,value,onChange,bias,usePositio
     </ul>}
     {message&&<small role="status">{message}</small>}
     {!compact&&controls}
-    {locationError&&<small role="status">{t('Locația nu este disponibilă. Caută o adresă sau alege pe hartă.','Location is unavailable. Search for an address or pick on the map.')}</small>}
+    {!!locationError&&<small role="status">{locationError===1
+      ?t('Permite locația precisă din setările dispozitivului sau alege un punct pe hartă.',
+        'Allow precise location in your device settings or pick a point on the map.')
+      :t('Locația nu este disponibilă. Caută o adresă sau alege pe hartă.',
+        'Location is unavailable. Search for an address or pick on the map.')}</small>}
     {resolving&&<small role="status">{t('Se caută numele zonei…','Finding the area name…')}</small>}
     {mapOpen&&<div className="ac-finder-map">
       <RoadMapView points={emptyTrack} active={false} english={t('ro','en')==='en'}

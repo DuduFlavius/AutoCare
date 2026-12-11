@@ -53,7 +53,7 @@ async function geocoderPayload(url:URL,params:URLSearchParams,signal?:AbortSigna
 
 export async function loadRoadDestinations(query: string, latitude: number | undefined, longitude: number | undefined, signal?: AbortSignal) {
   try {
-    const url=new URL(process.env.AUTOCARE_GEOCODING_URL||'https://photon.komoot.io/api');
+    const url=new URL(process.env.AUTOCARE_GEOCODING_URL||'https://photon.komoot.io/api/');
     const params=new URLSearchParams({q:query.trim(),limit:'12'});
     if(latitude!==undefined&&longitude!==undefined) {
       params.set('lat',latitude.toFixed(2));
@@ -68,7 +68,7 @@ export async function loadRoadDestinations(query: string, latitude: number | und
 
 export async function reverseRoadDestination(point:Coordinate,signal?:AbortSignal) {
   try {
-    const url=new URL(process.env.AUTOCARE_GEOCODING_URL||'https://photon.komoot.io/api');
+    const url=new URL(process.env.AUTOCARE_GEOCODING_URL||'https://photon.komoot.io/api/');
     if(!/\/api\/?$/.test(url.pathname))return null;
     url.pathname=url.pathname.replace(/\/api\/?$/,'/reverse');
     const params=new URLSearchParams({lat:point.latitude.toFixed(4),lon:point.longitude.toFixed(4),limit:'1'});

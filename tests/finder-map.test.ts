@@ -49,3 +49,9 @@ test('Finder offers a new area after a material pan, not a zoom at the same cent
   assert.equal(finderAreaMoved({...start,longitude:21.24},start,10),false);
   assert.equal(finderAreaMoved({...start,longitude:21.26},start,10),true);
 });
+
+test('Finder reports a partial Overpass response as provider failure, not zero results',()=>{
+  assert.throws(()=>parseAutoPoints({elements:[],remark:'runtime error: Query timed out'},'service'),
+    /partial results/);
+  assert.deepEqual(parseAutoPoints({elements:[]},'service'),[]);
+});

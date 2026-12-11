@@ -62,7 +62,7 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix signatureQa ? ".signature263.qa" : ".preview"
-            versionNameSuffix signatureQa ? "-signature34.0-qa" : "-preview"
+            versionNameSuffix signatureQa ? "-signature39.3-qa" : "-preview"
             if (signatureQa) signingConfig = stableQaSigning ? signingConfigs.signatureQaKey : null
         }
 
@@ -77,7 +77,7 @@ android {
 
 androidComponents {
     onVariants(selector().withBuildType('debug')) { variant ->
-        if (signatureQa) variant.outputs.each { it.versionCode.set(34001) }
+        if (signatureQa) variant.outputs.each { it.versionCode.set(39301) }
     }
 }
 
