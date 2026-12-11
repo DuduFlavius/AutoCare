@@ -109,15 +109,22 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           if [[ "$AUTOCARE_SIGNATURE_QA_BUILD" == true ]]; then
-            if [[ -n "$QA_KEYSTORE_BASE64$AUTOCARE_QA_KEYSTORE_PASSWORD$QA_CERT_SHA256" ]]; then
-              [[ -n "$QA_KEYSTORE_BASE64" && -n "$AUTOCARE_QA_KEYSTORE_PASSWORD" && "$QA_CERT_SHA256" =~ ^[0-9a-f]{64}$ ]]
+            missing=()
+            [[ -n "$QA_KEYSTORE_BASE64" ]] || missing+=(AUTOCARE_QA_KEYSTORE_BASE64)
+            [[ -n "$AUTOCARE_QA_KEYSTORE_PASSWORD" ]] || missing+=(AUTOCARE_QA_KEYSTORE_PASSWORD)
+            [[ -n "$QA_CERT_SHA256" ]] || missing+=(AUTOCARE_QA_CERT_SHA256)
+            if (( ${#missing[@]} == 0 )); then
+              if [[ ! "$QA_CERT_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
+                echo '::error::AUTOCARE_QA_CERT_SHA256 must contain 64 lowercase hexadecimal characters.'
+                exit 1
+              fi
               umask 077
               export AUTOCARE_QA_KEYSTORE
               AUTOCARE_QA_KEYSTORE=$(mktemp "$RUNNER_TEMP/autocare-qa.XXXXXX")
               trap 'rm -f -- "$AUTOCARE_QA_KEYSTORE"' EXIT
               printf '%s' "$QA_KEYSTORE_BASE64" | base64 --decode > "$AUTOCARE_QA_KEYSTORE"
             else
-              echo 'QA signing is not provisioned. The candidate will be archived unsigned.'
+              echo "::warning::Missing QA signing configuration: ${missing[*]}. This APK will be unsigned."
             fi
           fi
           unset QA_KEYSTORE_BASE64
@@ -126,12 +133,15 @@ jobs:
           if [[ "$AUTOCARE_SIGNATURE_QA_BUILD" == true ]]; then
             output=app/build/outputs/apk/debug
             jq -e '.applicationId == "ro.autocare.garage.signature263.qa" and
-              (.elements | length == 1 and .[0].versionCode == 40001)' "$output/output-metadata.json" >/dev/null
+              (.elements | length == 1 and .[0].versionCode == 40004)' "$output/output-metadata.json" >/dev/null
             if [[ -n "${AUTOCARE_QA_KEYSTORE:-}" ]]; then
               apk="$output/app-debug.apk"
               fingerprint=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" |
                 awk -F ': ' '/Signer #1 certificate SHA-256 digest:/ {print $2}')
-              [[ "$fingerprint" == "$QA_CERT_SHA256" ]]
+              if [[ "$fingerprint" != "$QA_CERT_SHA256" ]]; then
+                echo '::error::The APK certificate does not match the pinned QA certificate.'
+                exit 1
+              fi
             else
               apk="$output/app-debug-unsigned.apk"
               fingerprint=unsigned
@@ -139,6 +149,7 @@ jobs:
             "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" |
               grep -E "^(package:|sdkVersion:|targetSdkVersion:)" > "$RUNNER_TEMP/android-qa-sdk.txt"
             grep -Fx "targetSdkVersion:'36'" "$RUNNER_TEMP/android-qa-sdk.txt"
+            grep -F "package: name='ro.autocare.garage.signature263.qa' versionCode='40004'" "$RUNNER_TEMP/android-qa-sdk.txt"
             mkdir -p "$RUNNER_TEMP/autocare-qa-artifact"
             cp "$RUNNER_TEMP/android-qa-sdk.txt" "$RUNNER_TEMP/autocare-qa-artifact/"
             cp "$apk" "$RUNNER_TEMP/autocare-qa-artifact/"
@@ -149,7 +160,7 @@ jobs:
         if: github.ref == 'refs/heads/feature/signature-26-qa-followup'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: AutoCare-Signature-40.0-QA-APK
+          name: AutoCare-Signature-40.4-QA-APK
           path: ${{ runner.temp }}/autocare-qa-artifact/
           if-no-files-found: error
           retention-days: 7

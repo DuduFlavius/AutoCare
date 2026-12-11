@@ -4,7 +4,7 @@ import '../signature-automotive.css';
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {ChevronDown, ChevronUp, LayoutGrid, SlidersHorizontal, Fuel, MapPin, Navigation, ParkingCircle, Crosshair, Phone, Search, Star, Wrench, X, BadgeCheck, CarFront, CircleDot, Droplets, PlugZap, Settings2} from 'lucide-react';
 import {signature27Qa, signature30Enabled} from '@/lib/premium-release-flags';
-import {defaultAutoPointsArea,finderPlaceFeatures,finderRadii,type AutoPoint, type FinderPlaceFeature, type FinderRadius, type FinderService, type MapArea,type MapCameraTarget} from '@/lib/auto-points';
+import {defaultAutoPointsArea,finderPlaceFeatures,finderRadii,type AutoPoint, type FinderPlaceFeature, type FinderRadius, type FinderService, type MapCameraTarget} from '@/lib/auto-points';
 import type {PricedStation} from '@/lib/fuel-price-source';
 import {offerRoute,routeHandoffEvent} from '@/lib/route-handoff';
 import type {Coordinate,DrivingRoute} from '@/lib/road-navigation';
@@ -268,6 +268,8 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
   }
 
   function changeMode(next:FinderMode){
+    pickRequest.current?.abort();
+    pickRequest.current=null;
     fitNextZone.current=null;
     setPicking(false);
     setResolving(false);

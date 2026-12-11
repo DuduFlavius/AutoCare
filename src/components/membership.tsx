@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect,useState} from 'react';
+import {useEffect} from 'react';
 import {BusinessWorkspace} from './application/signature28-business';
 import {Signature28Workspace} from './application/signature28-workspace';
 
