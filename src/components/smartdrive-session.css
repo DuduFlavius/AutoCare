@@ -507,3 +507,7 @@
 .sd-tracker-sheet .sd-session-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
 .sd-tracker-auto {display:flex;align-items:center;gap:8px;min-height:44px;margin-top:8px;font-size:13px}
 .sd-tracker-auto input {flex:none}
+.sd-live-cockpit.rg-smartdrive-map .sd-tracker-entry[data-standalone=true] {
+  margin:4px auto; width:fit-content; min-height:44px; padding:4px 12px;
+  border-radius:999px; background:transparent; color:inherit;
+}

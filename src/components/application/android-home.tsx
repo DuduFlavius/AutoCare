@@ -13,7 +13,7 @@ import { AndroidHomeTrends } from './android-home-trends';
 import {HomeShortcuts,LuxuryOdometer} from './luxury-home';
 import type { ApplicationHomeProps } from './home';
 
-export default function AndroidHome({ data, name, selectedVehicle, onSelectVehicle, navigate, onDrill, onVehicle, onCreate, onRecord, money, preview, readings, dailyKm }: ApplicationHomeProps & {
+export default function AndroidHome({ data, name, selectedVehicle, onSelectVehicle, navigate, onDrill, onVehicle, onCreate, onRecord, money, preview, readings, dailyKm, onOpenTracker }: ApplicationHomeProps & {
   readings: OdometerReading[]; dailyKm: number|null;
 }) {
   const language = useApplicationLanguage();
@@ -62,6 +62,7 @@ export default function AndroidHome({ data, name, selectedVehicle, onSelectVehic
       <button type="button" onClick={()=>navigate('Rapoarte')}><span className="a21-tile-icon"><Fuel size={22}/></span><span><small>{t('Consum mediu','Average fuel use')}</small><strong>{fuel?number(fuel.litersPer100Km,2)+' L/100 km':t('Date insuficiente','Insufficient data')}</strong></span></button>
       <button type="button" onClick={openExpenses}><span className="a21-tile-icon"><Coins size={22}/></span><span><small>{t('Cost / km','Cost / km')}</small><strong>{finance.costPerKm!=null?money(finance.costPerKm*100):t('Date insuficiente','Insufficient data')}</strong></span></button>
     </div>}
+    {onOpenTracker&&<button type="button" className="button" onClick={onOpenTracker}><CarFront size={20}/> Trip Tracker</button>}
     <HomeShortcuts account={data.profile.userId} premium={data.premium} preview={preview} navigate={navigate}/>
     {car&&<>
       <AndroidHomeTrends key={car.id} rows={rows} entries={finance.entries} readings={readings} today={today} timezone={data.profile.timezone} en={en} locale={locale} money={money}

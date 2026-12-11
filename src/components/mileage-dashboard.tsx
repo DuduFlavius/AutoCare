@@ -1,5 +1,6 @@
 'use client';
 
+import './signature-automotive.css';
 import {useEffect,useState,type FormEvent} from 'react';
 import {ArrowDownUp,CalendarClock,Download,Gauge,Route,TrendingUp} from 'lucide-react';
 import {localDate} from '@/lib/config';
@@ -98,9 +99,9 @@ export default function MileageDashboard({cars,primaryId,timezone,preview,onUpda
     <InlineMileageEditor key={car.id} vehicleId={car.id} currentKm={car.odometer} preview={preview}
       onSaved={refresh} triggerLabel={t('Înregistrează kilometrajul','Record mileage')}/>
   </EmptyState>;
-  return <section className="ac-mileage-board rg-reborn-mileage" data-workspace-ui>
+  return <section className="ac-mileage-board rg-reborn-mileage ac-403" data-workspace-ui>
     <header className="rg-mileage-command">
-      <div>
+      <div className="ac-403-mileage-instrument">
         <FilterSelect aria-label={t('Vehicul','Vehicle')} value={car.id} onChange={event=>{setVehicle(event.target.value);setPage(0);setEdit(null);}}>
           {cars.filter(x=>!x.archived).map(x=><option key={x.id} value={x.id}>{x.brand} {x.model} · {x.plate}</option>)}
         </FilterSelect>

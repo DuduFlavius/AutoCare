@@ -253,12 +253,12 @@ export default function RoadMapView({
             view.addSource('directions' , { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
             view.addLayer({
               id: 'directions-outline', type: 'line', source: 'directions',
-              paint: { 'line-color': plannedRoutePaint.day.outline, 'line-width': 14 },
+              paint: { 'line-color': plannedRoutePaint.day.outline, 'line-width':['interpolate',['linear'],['zoom'],8,6,14,12,19,21] },
               layout: { 'line-cap': 'round', 'line-join': 'round' },
             });
             view.addLayer({
               id: 'directions-line', type: 'line', source: 'directions',
-              paint: { 'line-color': plannedRoutePaint.day.line, 'line-width': 9 },
+              paint: { 'line-color': plannedRoutePaint.day.line, 'line-width':['interpolate',['linear'],['zoom'],8,3,14,8,19,15] },
               layout: { 'line-cap': 'round', 'line-join': 'round' },
             });
             view.addSource('trip', { type: 'geojson', data: {type:'FeatureCollection',features:[]} });

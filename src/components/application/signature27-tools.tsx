@@ -1,5 +1,6 @@
 'use client';
 
+import '../signature-automotive.css';
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {ArrowDownUp, Bookmark, MapPin, CircleHelp, Route, Users, Navigation, Gauge, Wrench, Fuel, Clock3, Coins} from 'lucide-react';
 import type {dashboard} from '@/lib/service';
@@ -340,7 +341,7 @@ export function TravelTool({data,accountId,t,money,navigate,smartDriveAvailable=
     return minutes>=60?Math.floor(minutes/60)+' h '+(minutes%60)+' min':minutes+' min';
   };
   return <ToolPanel id="signature27-travel" icon={<Route size={20}/>} title="AutoCare Travel">
-    <div className="ac-finder ac-travel ac-journey">
+    <div className="ac-finder ac-travel ac-journey ac-403 ac-403-journey">
       <SignatureMapWorkspace tone="journey" label={t('Hartă traseu','Route map')} sheetLabel={t('Detalii traseu','Route details')}
         tools={<div className="ac-v34-journey-command"><header className="ac-journey-controls"><div className="ac-travel-places">
         <LocationPicker compact accountId={accountId} t={t} label={t('Plecare','Start')} value={start}

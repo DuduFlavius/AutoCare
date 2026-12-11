@@ -114,8 +114,8 @@ export const roadMapStyle = 'https://tiles.openfreemap.org/styles/fiord';
 /** Keep OSM's topology, source filters and labels. Rebuild the navigation hierarchy around stroked roads. */
 export function streetOnlyStyle(style: StyleSpecification, day = false, finder = false): StyleSpecification {
   const background=day?(finder?'#f2eee5':'#f1f3eb'):'#101f29';
-  const roadEdge=day?(finder?'#aab5bd':'#becbd1'):'#162c38';
-  const street=day?'#ffffff':'#405a68';
+  const roadEdge=day?(finder?'#aab5bd':'#adbfc5'):'#233745';
+  const street=day?'#ffffff':'#4a6271';
   const major=day?(finder?'#fff1c6':'#fff7dc'):'#536978';
   const motorway=day?'#f4c982':'#748ba0';
   const isStreet=(id:string)=>id==='highway_minor'||id==='autocare-local-casing';
@@ -167,7 +167,7 @@ export function streetOnlyStyle(style: StyleSpecification, day = false, finder =
     if(!/shield/.test(layer.id))delete layout['icon-image'];
     if(!layout['text-field']&&!layout['icon-image'])return [];
     if(layer.id.startsWith('highway_name')){
-      layout['text-size']=['interpolate',['linear'],['zoom'],12,finder?11:10,16,finder?13:12,19,finder?15:14];
+      layout['text-size']=['interpolate',['linear'],['zoom'],12,11,16,14,19,16];
     }
     return [{...layer,layout,paint:{...layer.paint,
       'text-color':day?(finder?'#172e38':'#233d45'):(finder?'#edf7fb':'#d8e6e8'),

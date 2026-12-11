@@ -8,6 +8,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import AutoDrivePanel from './auto-drive-panel';
 import {driveElapsedMs,startDriveClock,pauseDriveClock,resumeDriveClock,finishDriveClock,measuredSpeed,driveStats,type DriveClock} from '@/lib/drive-session';
 import AutoPointsMap from './auto-points-map';
+import SignatureTripCockpit from './signature-trip-cockpit';
 import { MapPin, Play, Square } from 'lucide-react';
 
 import {hasNativeTracking,nativeAutomation,nativeTracking,type NativeTrip} from '@/lib/native-tracking';
@@ -24,6 +25,8 @@ import { acceptGPSFix, browserGPSFix, latestGPSFix, type GPSFix as Sample } from
 export default function SmartDriveTrip({ preview, vehicles, onSaved, ownerId, bluetoothOnly, bluetoothVisible, liveVisible,onExit,onView,trackerRequest }: { preview: boolean; bluetoothOnly: boolean; bluetoothVisible: boolean; liveVisible: boolean; trackerRequest?:number; ownerId:string; vehicles: { id: string; brand: string; model: string; plate?: string; odometer:number }[]; onSaved:()=>Promise<unknown>;onExit?:()=>void;onView?:(view:'live'|'history'|'points'|'bluetooth')=>void }) {
 
   const locale=useApplicationLocale();
+  const [trackerVisible,setTrackerVisible]=useState(!!trackerRequest);
+  useEffect(()=>{if(trackerRequest)setTrackerVisible(true);},[trackerRequest]);
   const [pendingDrives,setPendingDrives]=useState<PendingDriveTrip[]>([]);
   const [queuedSummary,setQueuedSummary]=useState<string|null>(null);
   const [queueBusy,setQueueBusy]=useState(false);
@@ -504,13 +507,23 @@ export default function SmartDriveTrip({ preview, vehicles, onSaved, ownerId, bl
       if(pendingDrives.some(trip=>trip.id===discardedId))setPendingDrives(removePendingDrive(ownerId,discardedId));
       distanceRef.current=0;started.current=null;timing.current=null;nativeElapsed.current=null;endedAt.current=null;draftSnapshot.current='';setPaused(false);maxSpeedRef.current=null;setMaxSpeed(null);setDistance(0);setRoutePoints([]);setStartedAt(null);setTrackingSeconds(0);setNotice('');setError('');}).catch(e=>setError(e instanceof Error?e.message:'GPS indisponibil.'));return;}distanceRef.current=0;started.current=null;previous.current=null;timing.current=null;nativeElapsed.current=null;endedAt.current=null;draftSnapshot.current='';setPaused(false);maxSpeedRef.current=null;setMaxSpeed(null);setDistance(0);setRoutePoints([]);setStartedAt(null);setTrackingSeconds(0);setNotice('');setError('');try{localStorage.removeItem(draftKey);}catch{/* Storage unavailable. */}}}>{t('Renunță la traseu', 'Discard trip')}</button>;
   const syncOption=!automatic&&<label className="ac-smartdrive-sync"><input type="checkbox" checked={syncMileage} disabled={saving||saved||saveAttempted} onChange={e=>setSyncMileage(e.target.checked)}/> {t('Adaugă distanța validă la kilometraj și actualizează planul de întreținere la salvare.', 'Sync recorded distance with vehicle mileage and maintenance when saving.')}</label>;
+  const vehicleControl=vehicles.length>0?<label>{t('Vehicul','Vehicle')}<FilterSelect value={currentCar?.id||''} disabled={active||!!startedAt&&!saved} onChange={e=>setVehicleId(e.target.value)}>{vehicles.map(v=><option key={v.id} value={v.id}>{v.brand} {v.model}{v.plate?' · '+v.plate:''}</option>)}</FilterSelect></label>:null;
+  const sessionMessages=<>{awaitingMotion&&<p role="status">{t('Așteaptă deplasarea mașinii.','Waiting for the vehicle to move.')}</p>}{!endedAt.current&&notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}</>;
+  const sessionOptions=<>{!!endedAt.current&&!saved&&<button type="button" onClick={()=>setSummaryOpen(true)}>{t('Rezumat sesiune','Trip summary')}</button>}{syncOption}{queuePanel}</>;
   return <section className="ac-smartdrive-trip" aria-label="SmartDrive GPS">
     <div className="ac-drive-live-content" hidden={bluetoothOnly}>
-    <AutoPointsMap trackerRequest={trackerRequest} onExit={onExit} onView={onView} preview={preview} visible={liveVisible} ownerId={ownerId} session={{now:clock,position:currentPosition,points:routePoints,meters:recording?distance:0,seconds:recording?trackingSeconds:0,speed:speed===null?null:dial??speed,average:stats.averageKmh,maximum:stats.maximumKmh,signal:status,accuracy:telemetry.accuracy,startedAt,vehicleLabel:currentCar?[currentCar.brand,currentCar.model,currentCar.plate].filter(Boolean).join(' · '):undefined,state:paused?'paused':active?'active':'idle',active,locate:idleLocation.locate,start,stop,
-      vehicle:vehicles.length>0?<label>{t('Vehicul','Vehicle')}<FilterSelect value={currentCar?.id||''} disabled={active||!!startedAt&&!saved} onChange={e=>setVehicleId(e.target.value)}>{vehicles.map(v=><option key={v.id} value={v.id}>{v.brand} {v.model}{v.plate?' · '+v.plate:''}</option>)}</FilterSelect></label>:null,
-      messages:<>{awaitingMotion&&<p role="status">{t('Așteaptă deplasarea mașinii.','Waiting for the vehicle to move.')}</p>}{!endedAt.current&&notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}</>,
-      controls:sessionControls,options:<>{!!endedAt.current&&!saved&&<button type="button" onClick={()=>setSummaryOpen(true)}>{t('Rezumat sesiune','Trip summary')}</button>}{syncOption}{queuePanel}</>,pendingCount:queues.length
-    }}/>
+    <div hidden={trackerVisible}><AutoPointsMap receiveTransfers={liveVisible} onRouteReceived={()=>setTrackerVisible(false)} onOpenTracker={()=>setTrackerVisible(true)} onExit={onExit} onView={onView} preview={preview} visible={liveVisible&&!trackerVisible} ownerId={ownerId} session={{now:clock,position:currentPosition,points:routePoints,meters:recording?distance:0,seconds:recording?trackingSeconds:0,speed:speed===null?null:dial??speed,average:stats.averageKmh,maximum:stats.maximumKmh,signal:status,accuracy:telemetry.accuracy,startedAt,vehicleLabel:currentCar?[currentCar.brand,currentCar.model,currentCar.plate].filter(Boolean).join(' · '):undefined,state:paused?'paused':active?'active':'idle',active,locate:idleLocation.locate,start,stop,
+      vehicle:vehicleControl,
+      messages:sessionMessages,
+      controls:sessionControls,options:sessionOptions,pendingCount:queues.length
+    }}/></div>
+    {trackerVisible&&<SignatureTripCockpit locale={locale} visible={liveVisible&&!bluetoothOnly}
+      position={currentPosition} points={routePoints} meters={recording?distance:0} seconds={recording?trackingSeconds:0}
+      speed={speed===null?null:dial??speed} average={recording?stats.averageKmh:null} maximum={recording?stats.maximumKmh:null}
+      accuracy={telemetry.accuracy} signal={status} recording={recording} paused={paused}
+      odometer={currentCar?(recording?baseline.current:currentCar.odometer):null}
+      vehicle={vehicleControl} controls={sessionControls} options={sessionOptions} messages={sessionMessages}
+      onBack={()=>setTrackerVisible(false)} onHistory={onView?()=>onView('history'):undefined}/>}
     <dialog ref={summaryDialog} className="sd-trip-review" onClose={()=>setSummaryOpen(false)} aria-labelledby="sd-trip-review-title">
       <h2 id="sd-trip-review-title">{t('Rezumatul sesiunii','Trip summary')}</h2>
       <p>{currentCar&&[currentCar.brand,currentCar.model,currentCar.plate].filter(Boolean).join(' · ')}</p>

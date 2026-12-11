@@ -1,4 +1,5 @@
 'use client';
+import './signature-automotive.css';
 import {SignaturePlot} from './application/signature-plot';
 import {EmptyState} from './application/empty-state';
 import {requestConfirmation} from '@/components/premium-dialogs';
@@ -121,7 +122,9 @@ export default function SmartDriveHistory({ vehicles, preview, onUpdateMileage, 
     catch(e) { setError(e instanceof Error ? e.message : 'Salvarea a eșuat.'); }
     finally { setBusy(false); }
   };
-  return <section className="ac-smartdrive-history">
+  const chartTrips=filteredTrips.slice(0,7);
+  const chartMax=Math.max(1,...chartTrips.map(trip=>trip.distanceMeters));
+  return <section className="ac-smartdrive-history ac-403">
     <div className="ac-smartdrive-history-head"><div><span className="ac-premium-kicker"><History size={17}/> SMARTDRIVE · ISTORIC</span><h3>{t('Citiri confirmate și călătorii', 'Trips and confirmed mileage')}</h3></div>
       {vehicles.length > 1 && <label>{t('Mașina', 'Vehicle')} <FilterSelect value={vehicleId} onChange={e => { setSelected(e.target.value); setPage(0); }}>{vehicles.map(v => <option data-user-content key={v.id} value={v.id}>{v.brand} {v.model}{v.plate ? ' · ' + v.plate : ''}</option>)}</FilterSelect></label>}</div>
     <section aria-label={t('Statistici GPS', 'GPS statistics')}>
@@ -131,6 +134,13 @@ export default function SmartDriveHistory({ vehicles, preview, onUpdateMileage, 
         <div><Route size={18}/><span>{t('Distanță', 'Distance')}</span><strong>{totals ? (totals.meters / 1000).toLocaleString(locale, { maximumFractionDigits: 2 }) + ' km' : '—'}</strong></div>
         <div><Clock3 size={18}/><span>{t('Durată', 'Duration')}</span><strong>{totals ? driveDuration(totals.seconds) : '—'}</strong></div>
       </div>
+      {chartTrips.length>1&&<div className="ac-403-history-chart" aria-label={t('Distanța ultimelor deplasări afișate','Distance of recently listed trips')}>
+        {chartTrips.map(trip=><button type="button" key={trip.id} aria-pressed={selectedTrip?.id===trip.id} onClick={()=>setSelectedTripId(trip.id)}>
+          <span>{new Date(trip.startedAt).toLocaleDateString(locale,{timeZone:timezone,day:'numeric',month:'short'})}</span>
+          <meter max={chartMax} value={trip.distanceMeters} aria-label={t('Distanță parcursă','Distance recorded')}/>
+          <strong>{(trip.distanceMeters/1000).toLocaleString(locale,{maximumFractionDigits:2})} km</strong>
+        </button>)}
+      </div>}
       {statsError && <p className="small muted" role="status">{t('Statisticile nu s-au putut încărca.', 'Statistics could not be loaded.')}</p>}
     </section>
     {!hasSavedTrips && !tripDate && !page && !tripError && !statsError &&

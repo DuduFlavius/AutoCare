@@ -1,0 +1,74 @@
+.ac-403 {
+  --ac403-paper: var(--color-surface, #f7fbfd);
+  --ac403-ink: var(--color-text, #142a39);
+  --ac403-muted: var(--color-muted, #536971);
+  --ac403-line: color-mix(in srgb, var(--ac403-ink) 17%, transparent);
+  color: var(--ac403-ink);
+}
+.ac-403 :is(button,input,select) { max-inline-size:100% }
+.ac-403 button:focus-visible { outline:3px solid #35a9ba; outline-offset:3px }
+.ac-403-tracker {
+  padding:clamp(12px,3vw,30px); border:1px solid var(--ac403-line);
+  background:var(--ac403-paper); border-radius:20px; box-sizing:border-box;
+}
+.ac-403-tracker-heading { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:14px; margin-block-end:20px }
+.ac-403-tracker-heading h2 { margin:0; font-size:clamp(26px,5vw,43px); letter-spacing:-.05em; line-height:1 }
+.ac-403-tracker-heading small { font-size:11px; font-weight:750; letter-spacing:.14em; color:var(--ac403-muted) }
+.ac-403-icon-button { min-width:48px; min-height:48px; display:grid; place-items:center; background:var(--ac403-paper); color:var(--ac403-ink); border:1px solid var(--ac403-line); border-radius:13px }
+.ac-403-cockpit { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); align-items:start; gap:16px }
+.ac-403-cockpit dl {margin:0}
+.ac-403-instruments { background:radial-gradient(ellipse at 50% 35%,#1a4556,#102536 62%,#0d1d2b); color:#f1fafc; border:1px solid #376276; padding:clamp(12px,3vw,24px); border-radius:24px; min-width:0 }
+.ac-403-instrument-top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; font-size:13px }
+.ac-403-instrument-top span[data-signal] { display:inline-flex; align-items:center; gap:5px; color:#d5e6f0 }
+.ac-403-instrument-top [data-signal=connected] svg { color:#7de0e0 }
+.ac-403-dial { position:relative; width:min(240px,85%); margin:14px auto 4px; text-align:center }
+.ac-403-dial svg { display:block; width:100%; overflow:visible }
+.ac-403-dial path { fill:none; stroke-width:6; stroke-linecap:round }
+.ac-403-dial-track {stroke:#5a7c8f}
+.ac-403-dial-arc {stroke:#67e0e0;transition:stroke-dasharray .22s ease-out}
+.ac-403-dial>div { position:absolute; inset:auto 0 2px; display:grid; justify-items:center }
+.ac-403-dial strong { font-size:clamp(44px,9vw,76px); line-height:.9; font-variant-numeric:tabular-nums; letter-spacing:-.08em; color:#f5fbff }
+.ac-403-dial small { margin-top:5px; color:#bcd8e3 }
+.ac-403-trip-metrics,.ac-403-trip-readouts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+.ac-403-trip-metrics>div { min-width:0; border-top:1px solid #6c95a6; padding-top:10px }
+.ac-403-trip-metrics dt,.ac-403-trip-readouts dt { display:flex; align-items:center; gap:5px; font-size:12px }
+.ac-403-trip-metrics dd,.ac-403-trip-readouts dd { margin:4px 0 0; font-variant-numeric:tabular-nums; font-weight:750; overflow-wrap:anywhere }
+.ac-403-trip-metrics dd { font-size:clamp(19px,4.7vw,34px); letter-spacing:-.045em }
+.ac-403-trip-metrics dd small {font-size:12px;letter-spacing:0}
+.ac-403-instrument-actions {display:flex;flex-wrap:wrap;gap:8px;margin-block:16px 0}
+.ac-403-instrument-actions button { min-height:48px; color:#fff; background:#174c61; border:1px solid #6799a8; border-radius:12px; padding:7px 12px; display:inline-flex; align-items:center; gap:7px }
+.ac-403-instrument-actions button:disabled {opacity:.55}
+.ac-403-trip-context {display:grid;gap:12px;min-width:0}
+.ac-403-trip-readouts { grid-template-columns:repeat(auto-fit,minmax(78px,1fr)); background:var(--ac403-paper); padding:12px; border:1px solid var(--ac403-line); border-radius:12px }
+.ac-403-trip-readouts dt { color:var(--ac403-muted) }
+.ac-403-trip-options,.ac-403-trip-map { border:1px solid var(--ac403-line); border-radius:14px; padding:10px; min-width:0 }
+.ac-403-trip-options summary,.ac-403-trip-map>button { display:flex; align-items:center; gap:9px; min-height:44px; cursor:pointer }
+.ac-403-trip-map [id] { min-width:0 }
+.ac-403-trip-map .ac-road-map { position:relative; height:clamp(240px,40vh,450px) }
+.ac-403-history-chart { border-block:1px solid var(--ac403-line); padding:10px 0; margin:12px 0; display:grid; gap:6px }
+.ac-403-history-chart>button { display:grid; grid-template-columns:minmax(74px,110px) minmax(40px,1fr) auto;align-items:center;gap:9px;min-height:44px;text-align:start }
+.ac-403-history-chart meter { width:100%; accent-color:#117689 }
+.ac-403-mileage-instrument { display:grid; gap:7px; padding:clamp(12px,3vw,24px); border-radius:20px; background:linear-gradient(115deg,#102535,#1d4b5b); color:#e7f6fb; min-width:0 }
+.ac-403-mileage-instrument .rg-mileage-odometer { color:#fff; font-variant-numeric:tabular-nums; letter-spacing:-.06em }
+.ac-403-mileage-instrument .rg-mileage-odometer-label {color:#bce1ea}
+.ac-403-finder-heading { display:grid;grid-template-columns:42px minmax(0,1fr);align-items:center;gap:10px;padding:8px 10px;border-block-end:1px solid var(--ac403-line) }
+.ac-403-finder-heading :is(h3,p) {margin:0;overflow-wrap:anywhere}
+.ac-403-finder-heading p {color:var(--ac403-muted);font-size:12px}
+.ac-403-finder-heading>span { display:grid;place-items:center;min-height:42px;background:#183c50;color:#d0f2f5;border-radius:12px }
+.ac-403[data-finder=fuel] .ac-403-fuel-quote { display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px;align-items:baseline;padding:12px;border:1px solid var(--ac403-line);border-radius:12px }
+.ac-403-fuel-quote strong {font-variant-numeric:tabular-nums;font-size:clamp(24px,5vw,32px);letter-spacing:-.05em}
+.ac-403-fuel-quote time {grid-column:1/-1;color:var(--ac403-muted)}
+.ac-403[data-finder=service] .rg-finder-specialties span { border-inline-start:3px solid #467db0;font-size:12px }
+.ac-403[data-finder=parking] .rg-finder-parking {border-inline-start:3px solid #238196}
+.ac-403[data-finder=charging] .ac-403-finder-heading>span {background:#294766}
+.ac-403[data-finder=wash] .ac-403-finder-heading>span {background:#146172}
+.ac-403[data-finder=tyres] .ac-403-finder-heading>span {background:#354a62}
+.ac-403[data-finder=parts] .ac-403-finder-heading>span {background:#344f68}
+.ac-403[data-finder=inspection] .rg-finder-registry {border:1px solid var(--ac403-line);border-inline-start:4px solid #237789;padding:16px}
+.ac-403-location-facts {display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.ac-403-location-facts span {border:1px solid var(--ac403-line);border-radius:8px;padding:5px 8px;font-size:12px}
+.ac-403-journey .ac-v34-itinerary-stops { position:relative; border-inline-start:2px solid #258396; padding-inline-start:12px }
+.ac-403-journey .ac-travel-summary { border-block:1px solid var(--ac403-line);padding-block:12px }
+.ac-403-journey .ac-travel-summary strong {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:670px){.ac-403-cockpit{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.ac-403-dial-arc{transition:none}}

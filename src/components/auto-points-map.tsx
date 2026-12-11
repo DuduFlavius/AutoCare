@@ -31,7 +31,7 @@ const RoadMap = dynamic(() => import('./road-map'), { ssr: false });
 const noRoute: GPSFix[] = [];
 
 export type NavigationSession=DrivePanelData & {now?:number;position:GPSFix|null;points:GPSFix[];meters:number;active:boolean;controls:ReactNode;vehicle:ReactNode;messages?:ReactNode;start:()=>void;stop:()=>void;locate:()=>void};
-export default function AutoPointsMap({ preview, visible, ownerId, session,onExit,onView,previewRoute,previewNavigation=false,trackerRequest=0 }: { preview: boolean; visible: boolean; ownerId: string;session?:NavigationSession;onExit?:()=>void;onView?:(view:'live'|'history'|'points'|'bluetooth')=>void;previewRoute?:DrivingRoute;previewNavigation?:boolean;trackerRequest?:number }) {
+export default function AutoPointsMap({ preview, visible, ownerId, session,onExit,onView,previewRoute,previewNavigation=false,trackerRequest=0,onOpenTracker,receiveTransfers=visible,onRouteReceived }: { preview: boolean; visible: boolean; ownerId: string;session?:NavigationSession;onExit?:()=>void;onView?:(view:'live'|'history'|'points'|'bluetooth')=>void;previewRoute?:DrivingRoute;previewNavigation?:boolean;trackerRequest?:number;onOpenTracker?:()=>void;receiveTransfers?:boolean;onRouteReceived?:()=>void }) {
   const locale = useApplicationLocale();
   const english = locale.startsWith('en');
   const t = (ro: string, en: string) => english ? en : ro;
@@ -264,15 +264,15 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
   const receiveRoute = useEffectEvent(() => {
     if (navigating) return;
     const incoming = takeRoute('smartdrive',ownerId);
-    if (incoming) { const {plan,...point}=incoming; choose(point,false,plan); }
+    if (incoming) { const {plan,...point}=incoming; onRouteReceived?.(); choose(point,false,plan); }
   });
   useEffect(() => {
-    if (!visible || preview || navigating) return;
+    if (!receiveTransfers || preview || navigating) return;
     const onTransfer = () => receiveRoute();
     onTransfer();
     window.addEventListener(routeHandoffEvent,onTransfer);
     return () => window.removeEventListener(routeHandoffEvent,onTransfer);
-  },[visible,preview,ownerId,navigating]);
+  },[receiveTransfers,preview,ownerId,navigating]);
 
   const route = routes[alternative];
   const alternatives = useMemo<RouteVariant[]>(() => navigating ? [] : routes.flatMap(
@@ -552,15 +552,15 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
           <button type="button" aria-label={t('Detalii traseu', 'Route details')} aria-expanded={details} onClick={() => {setTrackerOpen(false);setDetails(value => !value);}}><ChevronDown size={20}/></button>
           <button type="button" className="sd-stop-guidance" onClick={() => stopGuidance()}><X size={16}/>{arrived ? t('Închide', 'Close') : t('Oprește', 'Stop')}</button>
         </div>}
-        {session && <button type="button" className="sd-tracker-entry" data-recording={recording}
-          aria-expanded={trackerOpen} aria-controls="sd-tracker-sheet"
-          onClick={() => {setTrackerOpen(value => !value);setDetails(false);setSearchOpen(false);}}>
+        {session && <button type="button" className="sd-tracker-entry" data-standalone={!!onOpenTracker} data-recording={recording}
+          aria-expanded={onOpenTracker?undefined:trackerOpen} aria-controls={onOpenTracker?undefined:"sd-tracker-sheet"}
+          onClick={() => {if(onOpenTracker)onOpenTracker();else setTrackerOpen(value => !value);setDetails(false);setSearchOpen(false);}}>
           <RouteIcon size={18}/><span>Trip Tracker</span>
           {recording && <small>{session.state==='paused'?t('În pauză','Paused'):t('Înregistrare activă','Recording')}</small>}
         </button>}
         {(!destination||navigating)&&(routeError||locationError)&&<p role="alert">{routeError||locationError}</p>}
       </section>
-      {session && <section id="sd-tracker-sheet" className="sd-tracker-sheet" hidden={!trackerOpen||searchFocused} aria-label="AutoCare Trip Tracker">
+      {session && !onOpenTracker && <section id="sd-tracker-sheet" className="sd-tracker-sheet" hidden={!trackerOpen||searchFocused} aria-label="AutoCare Trip Tracker">
         <header><div><h2>Trip Tracker</h2><p>{t('Înregistrare deplasări','Trip recording')}</p></div>
           <button type="button" aria-label={t('Închide Trip Tracker','Close Trip Tracker')} onClick={()=>setTrackerOpen(false)}><X size={20}/></button>
         </header>
@@ -582,9 +582,14 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
           {androidApk?<small>{t('Volumul se reglează din comenzile media Android.','Use Android media controls to adjust volume.')}</small>:<label>{t('Volum voce','Voice volume')} <input type="range" min="0" max="1" step=".1" value={volume} onChange={event=>setVolume(Number(event.target.value))}/></label>}
         </div>}
         {navigating&&voiceError&&<p role="status">{voiceError}</p>}
+        {onOpenTracker&&session&&<label className="sd-tracker-auto"><input type="checkbox" checked={autoRecord&&!preview} disabled={preview} onChange={event=>{
+          const enabled=event.target.checked;setAutoRecord(enabled);
+          try{localStorage.setItem(trackerKey,enabled?'1':'0');}catch{/* Keep the in-memory preference. */}
+        }}/>{t('Înregistrează și când pornești navigația','Record when starting navigation')}</label>}
+
         {navigating && speed != null && speed < 5 &&<button type="button" onClick={()=>stopGuidance(true)}>{t('Schimbă destinația','Change destination')}</button>}
         {!navigating&&!destination&&lastDestination.current&&<button type="button" onClick={()=>{const point=lastDestination.current;if(point)choose(point,true);}}>{t('Reia navigația','Resume navigation')}</button>}
-        {navigating && details && session && <button type="button" onClick={()=>{setTrackerOpen(true);setDetails(false);}}><RouteIcon size={18}/>Trip Tracker</button>}
+        {navigating && details && session && <button type="button" onClick={()=>{if(onOpenTracker)onOpenTracker();else setTrackerOpen(true);setDetails(false);}}><RouteIcon size={18}/>Trip Tracker</button>}
         {!androidApk && !navigating && session?.vehicle}
         {!navigating&&favorites.length>0&&<div className="rg-saved-places"><small>{t('Favorite · pe acest dispozitiv','Favorites · on this device')}</small>{favorites.map(point=><div key={point.kind+':'+destinationIdentity(point)}><button type="button" onClick={()=>choose(point)}>{point.kind==='home'?t('Acasă','Home'):point.kind==='work'?t('Serviciu','Work'):point.name}</button><button type="button" aria-label={t('Elimină favorita','Remove favorite')} onClick={()=>setFavorites(previous=>{const next=previous.filter(p=>p!==point);persistPlaces(recent,next);return next})}>×</button></div>)}</div>}
         {!navigating && searchOpen && !preview && <NearbyDrivePlaces area={area} position={searchPosition} english={english} onResults={setNearby} onChoose={chooseNearby}/>}

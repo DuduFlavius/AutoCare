@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useRef, useState} from 'react';
-import {ChevronRight, Clock3, LogOut, Search, Star, X} from 'lucide-react';
+import {ChevronRight, Clock3, Gauge, LogOut, Search, Star, X} from 'lucide-react';
 import {findNavigationModules, navigationGroups, navigationModules, type NavigationModule} from './navigation-catalog';
 import {useNavigationPreferences} from './navigation-preferences';
 import {useApplicationLanguage} from '../application-locale';
@@ -9,8 +9,8 @@ import {finderHome,finderTabs} from '@/lib/workspace';
 
 const featured=[finderHome,finderTabs.parking,'Plan întreținere','Mechanic AI','Documente','Întreținere','Premium'];
 
-export default function MobileMenu({active, onClose, name, premium, navigate, onSignOut, preview, signingOut, accountId}: {
-  active:string; onClose:()=>void; name:string; premium:boolean; navigate:(tab:string)=>Promise<boolean>; onSignOut:()=>void; preview:boolean; signingOut:boolean; accountId:string;
+export default function MobileMenu({active, onClose, name, premium, navigate, onSignOut, preview, signingOut, accountId,onOpenTracker}: {
+  active:string; onClose:()=>void; name:string; premium:boolean; navigate:(tab:string)=>Promise<boolean>; onSignOut:()=>void; preview:boolean; signingOut:boolean; accountId:string;onOpenTracker?:()=>Promise<boolean>;
 }) {
   const language = useApplicationLanguage();
   const en = language==='en';
@@ -22,6 +22,7 @@ export default function MobileMenu({active, onClose, name, premium, navigate, on
   const byId=new Map(items.map(item=>[item.id,item]));
   const resolve=(ids:string[])=>ids.flatMap(id=>{const item=byId.get(id);return item?[item]:[];});
   const searchResults=query.trim()?findNavigationModules(items,query):null;
+  const showTracker=!!onOpenTracker&&(!query.trim()?(!selectedGroup):/trip|track|gps|kilomet|deplas/i.test(query));
   const [closing,setClosing] = useState(false);
   const navigationInFlight = useRef(false);
 
@@ -99,7 +100,12 @@ export default function MobileMenu({active, onClose, name, premium, navigate, on
         </div>}
       </div>
       <nav className="ac-native-menu-scroll" aria-label={en?'AutoCare sections':'Secțiuni AutoCare'}>
-        {searchResults?<>{renderGroup(en?'Search results':'Rezultate',searchResults)}{!searchResults.length&&<p role="status">{en?'No matching modules.':'Niciun modul găsit.'}</p>}</>
+        {showTracker&&<section className="rg-luxury-menu-section" aria-label="Trip Tracker"><div className="rg-luxury-menu-entry">
+          <button type="button" onClick={async()=>{if(!closing&&await onOpenTracker?.())setClosing(true);}}>
+            <Gauge size={19} aria-hidden="true"/><span><strong>Trip Tracker</strong><span>{en?'Record a trip':'Înregistrează o deplasare'}</span></span><ChevronRight size={15} aria-hidden="true"/>
+          </button>
+        </div></section>}
+        {searchResults?<>{renderGroup(en?'Search results':'Rezultate',searchResults)}{!searchResults.length&&!showTracker&&<p role="status">{en?'No matching modules.':'Niciun modul găsit.'}</p>}</>
           :selectedGroup?renderGroup(navigationGroups.find(group=>group.id===selectedGroup)?.[language]??'',items.filter(item=>item.group===selectedGroup))
           :<>
             {renderGroup(en?'Favourites':'Favorite',resolve(prefs.favorites),Star)}

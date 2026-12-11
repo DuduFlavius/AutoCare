@@ -1,5 +1,6 @@
 'use client';
 
+import '../signature-automotive.css';
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {ChevronDown, ChevronUp, LayoutGrid, SlidersHorizontal, Fuel, MapPin, Navigation, ParkingCircle, Crosshair, Phone, Search, Star, Wrench, X, BadgeCheck, CarFront, CircleDot, Droplets, PlugZap, Settings2} from 'lucide-react';
 import {signature27Qa, signature30Enabled} from '@/lib/premium-release-flags';
@@ -387,7 +388,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
           {point.services.map(key=><span key={key}>{serviceLabels[key]}</span>)}
         </p>}
         {point.hours&&<p>{point.hours}</p>}
-        {!!point.finderFeatures?.length&&<p>{point.finderFeatures.map(featureLabel).join(' · ')}</p>}
+        {point.finderFeatures?.length?<div className="ac-403-location-facts">{point.finderFeatures.map(key=><span key={key}>{featureLabel(key)}</span>)}</div>:null}
         {parking&&<small>{t('Locație cartografiată. Locurile libere nu sunt raportate în timp real.','Mapped location. Live space availability is not reported.')}</small>}
         <div className="ac-finder-inline rg-finder-place-actions">
           <a className="button primary" href={'https://www.google.com/maps/dir/?api=1&destination='+point.latitude+','+point.longitude}
@@ -409,8 +410,8 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
         {routeStatus==='none'&&<small role="status">{t('Nu există traseu auto între locații.','No driving route connects these places.')}</small>}
         {previewRoute&&<small role="status">{(previewRoute.distance/1000).toLocaleString(locale,{maximumFractionDigits:1})} km · {Math.ceil(previewRoute.duration/60)} min · {t('De la zona aleasă','From the selected area')}</small>}
         {mode==='fuel'&&<>
-          {quote?<p>{quote.price.toLocaleString(locale,{minimumFractionDigits:2})} RON/L · <time dateTime={quote.updated}>{new Date(quote.updated).toLocaleString(locale)}</time> ·
-            {' '}<a href={quote.source} target="_blank" rel="noopener noreferrer">AutoMetric.ro · CC BY 4.0</a>{!isFresh&&' · '+t('Preț vechi','Outdated price')}</p>
+          {quote?<div className="ac-403-fuel-quote"><strong>{quote.price.toLocaleString(locale,{minimumFractionDigits:2})} RON/L</strong><span>{fuelLabels[fuel]}</span><time dateTime={quote.updated}>{new Date(quote.updated).toLocaleString(locale)}</time> ·
+            {' '}<a href={quote.source} target="_blank" rel="noopener noreferrer">AutoMetric.ro · CC BY 4.0</a>{!isFresh&&' · '+t('Preț vechi','Outdated price')}</div>
             :<p>{t('Prețul actual nu este disponibil pentru acest carburant.','A current price is unavailable for this fuel.')}</p>}
           {isFresh&&<details><summary>{t('Estimează alimentarea','Estimate refuelling')}</summary>
             <label>{t('Cantitate (litri)','Quantity (litres)')}<input type="number" step=".1" min=".1" max="200" value={litres} onChange={event=>setLitres(event.target.value)}/></label>
@@ -457,7 +458,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
           </ul>
         </section>;
 
-  const atlas=<div className="rg-s35-atlas" data-finder={mode} data-unified={!!unified} data-sheet-expanded={expanded} data-sheet-level={sheetLevel}>
+  const atlas=<div className="rg-s35-atlas ac-403" data-finder={mode} data-unified={!!unified} data-sheet-expanded={expanded} data-sheet-level={sheetLevel}>
       <div className="rg-s35-atlas-layout">
         <header className="rg-s35-atlas-controls">
           {unified&&<div className="rg-finder-category-toolbar">
@@ -472,6 +473,9 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
             <button type="button" className="rg-finder-all" aria-label={t('Toate categoriile','All categories')}
               aria-haspopup="dialog" aria-expanded={categoriesOpen} onClick={()=>setCategoriesOpen(true)}><LayoutGrid size={18} aria-hidden="true"/></button>
           </div>}
+          <div className="ac-403-finder-heading"><span><ResultIcon size={22} aria-hidden="true"/></span>
+            <div><h3>{categoryLabels[mode]}</h3><p>{categoryDescriptions[mode]}</p></div>
+          </div>
           {!inspection&&tools}
           {service?<div className="rg-s35-filter-rail" role="group" aria-label={t('Specializări','Specialties')}>
             {(['general','mechanic','electrical','tyres','diagnostics','inspection','climate','body'] as const).map(key=><button
