@@ -72,3 +72,28 @@
 .ac-403-journey .ac-travel-summary strong {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 @media(max-width:670px){.ac-403-cockpit{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.ac-403-dial-arc{transition:none}}
+.ac-403 .ac-403-instruments :is(.ac-403-dial strong, .ac-403-instrument-top > strong) {
+  color: #f5fbff !important;
+}
+.ac-403 .ac-403-finder-heading { background: #102b3b; border-radius: 12px; }
+.ac-403 .ac-403-finder-heading :is(h3,p) {
+  color: #e8f4f8 !important;
+}
+.ac-403 .ac-403-history-chart meter::-webkit-meter-optimum-value {
+  background: linear-gradient(90deg, #0d5265, #2594a9);
+}
+.ac-403 .ac-403-history-chart meter::-moz-meter-bar {
+  background: linear-gradient(90deg, #0d5265, #2594a9);
+}
+@media (max-width: 480px) {
+  .ac-403.rg-reborn-mileage .rg-signature-chart-grid {
+    display: grid;
+    grid-template-columns: minmax(64px, max-content) minmax(0, 1fr);
+  }
+  .ac-403.rg-reborn-mileage .rg-signature-chart-axis {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-size: 10px;
+  }
+}

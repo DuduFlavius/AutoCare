@@ -7,6 +7,7 @@ on:
       - ".github/workflows/android-ui-preview.yml"
       - "src/components/application/signature33.css"
       - "src/components/application/signature28-finders.tsx"
+      - "src/components/signature-automotive.css"
       - "src/components/raster-road-map.tsx"
       - "src/lib/road-navigation.ts"
   workflow_dispatch:
