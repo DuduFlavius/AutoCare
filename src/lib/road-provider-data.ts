@@ -13,7 +13,7 @@ const step = z.object({
 });
 const result = z.object({
   code: z.literal('Ok'),
-  routes: z.array(z.object({ distance: z.number().positive(), duration: z.number().positive(), geometry, legs: z.array(z.object({ steps: z.array(step).min(1).max(2500) })).length(1) })).min(1).max(4),
+  routes: z.array(z.object({ distance: z.number().positive(), duration: z.number().positive(), geometry, legs: z.array(z.object({ steps: z.array(step).min(1).max(2500) })).min(1).max(2) })).min(1).max(4),
 });
 
 export function parseDrivingRoutes(value:unknown):DrivingRoute[]{return result.parse(value).routes;}

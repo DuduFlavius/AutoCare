@@ -5,18 +5,20 @@ import { AppError } from './service';
 
 export const roadCoordinate = z.object({ latitude: z.number().min(-85).max(85), longitude: z.number().min(-180).max(180) });
 
-export async function loadDrivingRoutes(origin: Coordinate, destination: Coordinate, startAccuracy = 0, signal?:AbortSignal): Promise<DrivingRoute[]> {
+export async function loadDrivingRoutes(origin: Coordinate, destination: Coordinate, startAccuracy = 0, signal?:AbortSignal, stop?:Coordinate): Promise<DrivingRoute[]> {
   const endpoint = (process.env.AUTOCARE_ROUTING_URL || 'https://routing.openstreetmap.de/routed-car').replace(/\/$/, '');
-  const pair = [origin, destination].map(point => [point.longitude.toFixed(5), point.latitude.toFixed(5)].join(',')).join(';');
+  const pair = (stop ? [origin, stop, destination] : [origin, destination]).map(point => [point.longitude.toFixed(5), point.latitude.toFixed(5)].join(',')).join(';');
   const url = new URL(endpoint + '/route/v1/driving/' + pair);
-  url.search = new URLSearchParams({ steps: 'true', alternatives: 'true', overview: 'full', geometries: 'geojson', radiuses: `${Math.max(250, Math.ceil(startAccuracy))};250` }).toString();
+  url.search = new URLSearchParams({ steps: 'true', alternatives: 'true', overview: 'full', geometries: 'geojson', radiuses: `${Math.max(250, Math.ceil(startAccuracy))};${stop ? "250;" : ""}250` }).toString();
   try {
     const response = await fetch(url, { cache: 'no-store', headers: { Accept: 'application/json', 'User-Agent': 'AutoCare/9.0 (+https://www.autocareapp.ro)' }, redirect: 'error', signal: signal ? AbortSignal.any([signal,AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000) });
     const payload = await response.json();
     if (payload?.code === 'NoRoute' || payload?.code === 'NoSegment')
       throw new AppError(422, 'Nu există un traseu auto între punctele selectate.');
     if (!response.ok) throw new Error('Routing request failed');
-    return parseDrivingRoutes(payload);
+    const routes = parseDrivingRoutes(payload).filter(route => route.legs.length === (stop ? 2 : 1));
+    if (!routes.length) throw new Error("Unexpected route leg count");
+    return routes;
   } catch (error) {
     if (error instanceof AppError) throw error;
     throw new AppError(503, 'Planificarea traseelor este indisponibilă momentan.');

@@ -27,7 +27,7 @@ export type NativeTrip = {
   lastPosition?: GPSFix;
 };
 export type NavigationAudioMode = 'off' | 'alerts' | 'full';
-type NavigationVoiceEvent = 'arrival' | 'reroute';
+type NavigationVoiceEvent = 'arrival' | 'reroute' | 'repeat';
 type NativeNavigationStep = { coordinates: [number, number][]; meters: number; instruction: string };
 export type NativeDocumentFile = { name: string; mime: string; data: string };
 type AndroidUpdateProgress = {phase:"downloading"|"verifying"|"preparing"; bytes?:number; total?:number};

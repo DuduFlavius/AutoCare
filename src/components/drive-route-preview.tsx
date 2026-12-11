@@ -1,7 +1,7 @@
 import { Clock3, MapPin, Navigation, Route, X } from 'lucide-react';
 import type { DrivingRoute } from '@/lib/road-navigation';
 
-export default function DriveRoutePreview({ destination, routes, selected, english, pending, error, disabled, onSelect, onStart, onClose }: {
+export default function DriveRoutePreview({ destination, routes, selected, english, pending, error, disabled, onSelect, onStart, onClose, waypoint, selectingStop, onWaypoint }: {
   destination: {name?: string; details?: string};
   routes: DrivingRoute[];
   selected: number;
@@ -12,6 +12,9 @@ export default function DriveRoutePreview({ destination, routes, selected, engli
   onSelect: (index: number) => void;
   onStart: () => void;
   onClose: () => void;
+  waypoint?:string;
+  selectingStop?:boolean;
+  onWaypoint?:()=>void;
 }) {
   const t = (ro: string, en: string) => english ? en : ro;
   const locale = english ? 'en-GB' : 'ro-RO';
@@ -26,6 +29,12 @@ export default function DriveRoutePreview({ destination, routes, selected, engli
         {destination.details && <small>{destination.details}</small>}</div>
       <button type="button" onClick={onClose} aria-label={t('Închide traseul', 'Close route')}><X size={18} aria-hidden="true"/></button>
     </header>
+    {onWaypoint && <div className="sd-preview-stop">
+      {waypoint && <span data-user-content>{t('Prin','Via')} {waypoint}</span>}
+      <button type="button" disabled={pending||disabled} onClick={onWaypoint}>
+        {waypoint?t('Elimină oprirea','Remove stop'):selectingStop?t('Anulează oprirea','Cancel stop'):t('Adaugă o oprire','Add a stop')}
+      </button>
+    </div>}
     {route && <>
       <dl className="sd-preview-stats">
         <div><dt>{t('Sosire estimată', 'Estimated arrival')}</dt><dd>{eta}</dd></div>
@@ -36,7 +45,7 @@ export default function DriveRoutePreview({ destination, routes, selected, engli
         {routes.map((option, index) => <button type="button" aria-pressed={index === selected} onClick={() => onSelect(index)} key={index}>
           <span>{t('Traseul', 'Route')} {index + 1}</span><strong>{minutes(option.duration)} min · {kilometers(option.distance)}</strong></button>)}
       </div>}
-      <button className="sd-preview-start primary" type="button" disabled={disabled || pending} onClick={onStart}><Navigation size={20} aria-hidden="true"/>{t('Pornește navigația','Start navigation')}</button>
+      <button className="sd-preview-start primary" type="button" disabled={disabled || pending || selectingStop} onClick={onStart}><Navigation size={20} aria-hidden="true"/>{t('Pornește navigația','Start navigation')}</button>
     </>}
     {pending && <p role="status">{t('Se calculează traseul…', 'Calculating route…')}</p>}
     {error && <p role="alert">{error}</p>}

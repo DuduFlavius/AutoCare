@@ -1246,6 +1246,40 @@ test('SmartDrive persists five consecutive sessions and safely retries a lost re
   assert.equal((await db().select().from(s.mileageReadings).where(eq(s.mileageReadings.vehicleId, id))).length, 5);
 });
 
+test('SmartDrive 40 records 20 consecutive trips and retries each receipt without doubling mileage', async () => {
+  await db().delete(s.requestLimits).where(eq(s.requestLimits.key, `api:${uid}:${Math.floor(Date.now() / 60000)}`));
+  const vehicleId=crypto.randomUUID();
+  await db().insert(s.vehicles).values({id:vehicleId,userId:uid,brand:'Dacia',model:'SmartDrive QA',year:2022,fuel:'Benzină',plate:'GPS 40 QA',odometer:25000});
+  const route='smartdrive/vehicles/'+vehicleId+'/trips';
+  const ids:string[]=[];
+  let odometer=25000;
+  let meters=0;
+  let readings=0;
+  for(let i=0;i<20;i++){
+    const id=crypto.randomUUID();
+    ids.push(id);
+    const start=Date.UTC(2020,4,1+i,10);
+    const pausedSeconds=i%3===0?90:0;
+    const distanceMeters=600+73*i;
+    const syncMileage=i%5!==4;
+    const input={id,syncMileage,expectedOdometer:odometer,distanceMeters,durationSeconds:240,pausedSeconds,
+      startedAt:new Date(start).toISOString(),endedAt:new Date(start+(240+pausedSeconds)*1000).toISOString()};
+    const saved=await call(route,'POST',input);
+    assert.equal(saved.status,201);
+    assert.equal((await saved.json()).id,id);
+    const retry=await call(route,'POST',input);
+    assert.equal(retry.status,201);
+    assert.equal((await retry.json()).id,id);
+    if(syncMileage){meters+=distanceMeters;readings++;}
+    odometer=25000+Math.floor(meters/1000);
+  }
+  const history=await (await call(route)).json();
+  assert.deepEqual(history.map((trip:{id:string})=>trip.id).sort(),ids.sort());
+  const [vehicle]=await db().select().from(s.vehicles).where(eq(s.vehicles.id,vehicleId));
+  assert.equal(vehicle.odometer,odometer);
+  assert.equal((await db().select().from(s.mileageReadings).where(eq(s.mileageReadings.vehicleId,vehicleId))).length,readings);
+});
+
 test('SmartDrive: expired authenticated session cannot read or write readings', async () => {
   const sessions = await db().select().from(s.session).where(eq(s.session.userId, uid));
   assert.ok(sessions.length > 0);

@@ -152,6 +152,7 @@ export default function SmartDriveTrip({ preview, vehicles, onSaved, ownerId, bl
       const restored=draft.timing;timing.current=restored&&Number.isFinite(restored.elapsedMs)&&Number.isFinite(restored.startedAt)&&(restored.runningSince===null||Number.isFinite(restored.runningSince))&&restored.elapsedMs>=0?pauseDriveClock(restored,draft.updatedAt):{startedAt:draft.startedAt,elapsedMs:Math.max(0,draft.updatedAt-draft.startedAt),runningSince:null,endedAt:null};endedAt.current=timing.current.endedAt;setPaused(!endedAt.current);
       maxSpeedRef.current=Number.isFinite(draft.maxSpeed)&&draft.maxSpeed>=0&&draft.maxSpeed<=198?draft.maxSpeed:null;setMaxSpeed(maxSpeedRef.current);
       distanceRef.current=draft.distance;setDistance(draft.distance);setStartedAt(draft.startedAt);setVehicleId(draft.vehicleId);
+      setSyncMileage(draft.syncMileage!==false);
       const points=draft.points.filter((p:Sample)=>[p.latitude,p.longitude,p.accuracy,p.timestamp].every(Number.isFinite)).slice(-1500);
       setRoutePoints(points);
       setTrackingSeconds(Math.floor(driveElapsedMs(timing.current,Date.now())/1000));
@@ -159,10 +160,28 @@ export default function SmartDriveTrip({ preview, vehicles, onSaved, ownerId, bl
     }catch{/* Storage can be disabled. */}
   // Restore once for this signed-in account, never when the odometer refreshes.
   },[draftKey,preview]);
+  const checkpointDraft=useEffectEvent((pauseForRecovery=false)=>{
+    if(preview || nativeMode.current || !started.current || startedAt!==started.current || !timing.current)return;
+    try {
+      if(saved){draftSnapshot.current='';localStorage.removeItem(draftKey);return;}
+      const updatedAt=endedAt.current??Date.now();
+      draftSnapshot.current=JSON.stringify({
+        id:tripId.current,vehicleId:vehicleId||vehicles[0]?.id,baseline:baseline.current,
+        startedAt:started.current,updatedAt,distance:distanceRef.current,points:routePoints,
+        timing:pauseForRecovery?pauseDriveClock(timing.current,updatedAt):timing.current,
+        maxSpeed:maxSpeedRef.current,syncMileage,
+      });
+      localStorage.setItem(draftKey,draftSnapshot.current);
+    } catch { /* Preserve the live trip if storage is unavailable. */ }
+  });
+  useEffect(()=>checkpointDraft(),[routePoints,saved,draftKey,preview,vehicleId,vehicles,active,paused,startedAt,syncMileage]);
   useEffect(()=>{
-    if(preview || nativeMode.current || !started.current || !timing.current)return;
-    try{if(saved){localStorage.removeItem(draftKey);return;}draftSnapshot.current=JSON.stringify({id:tripId.current,vehicleId:vehicleId||vehicles[0]?.id,baseline:baseline.current,startedAt:started.current,updatedAt:endedAt.current??Date.now(),distance,points:routePoints,timing:timing.current,maxSpeed:maxSpeedRef.current});localStorage.setItem(draftKey,draftSnapshot.current);}catch{/* Preserve the live trip if storage is full. */}
-  },[distance,routePoints,saved,draftKey,preview,vehicleId,vehicles,active,paused,startedAt]);
+    if(!active||native||preview)return;
+    const checkpoint=window.setInterval(()=>checkpointDraft(),10000);
+    const onPageHide=()=>checkpointDraft(true);
+    window.addEventListener('pagehide',onPageHide);
+    return ()=>{window.clearInterval(checkpoint);window.removeEventListener('pagehide',onPageHide);};
+  },[active,native,preview]);
   const changeNativePause = async (nextPaused: boolean) => {
     if(changingPause.current)return;
     changingPause.current=true;
@@ -261,13 +280,30 @@ export default function SmartDriveTrip({ preview, vehicles, onSaved, ownerId, bl
       }catch(e){setError(e instanceof Error?e.message:t("Nu s-a putut porni urmărirea GPS.", "GPS tracking could not start."));}finally{nativeStarting.current=false;setControlBusy(false);}})();return;
     }
 
-    if(endedAt.current&&!saved){setError(t('Salvează sau elimină sesiunea finalizată înainte de una nouă.','Save or discard the finished session before starting a new one.'));return;}
-    const resume=started.current!==null && !saved;
+    const resume=started.current!==null && !saved && !endedAt.current;
     if (preview) { setError(t("GPS-ul nu este activ în modul demonstrativ.", "GPS is disabled in the design preview.")); return; }
     if (!window.isSecureContext || !('geolocation' in navigator)) { setError(t("GPS-ul necesită HTTPS și un browser cu localizare.", "GPS requires HTTPS and a browser with location support.")); return; }
     if (watcher.current !== null) return;
     const car=vehicles.find(v=>v.id===vehicleId)||vehicles[0];
     if(!car){setError(t("Selectează o mașină înainte de pornire.", "Select a vehicle before starting."));return;}
+    if(endedAt.current&&!saved&&started.current&&distanceRef.current>0){
+      const ended=endedAt.current;
+      const duration=Math.max(1,Math.floor(timing.current?driveElapsedMs(timing.current,ended)/1000:trackingSeconds));
+      try {
+        setPendingDrives(queuePendingDrive(ownerId,{
+          id:tripId.current,vehicleId:vehicleId||car.id,expectedOdometer:baseline.current,
+          startedAt:new Date(started.current).toISOString(),endedAt:new Date(ended).toISOString(),
+          distanceMeters:Math.round(distanceRef.current),durationSeconds:duration,
+          pausedSeconds:Math.max(0,Math.floor((ended-started.current)/1000)-duration),points:routePoints,syncMileage,
+        }));
+        setRetryOnReconnect(false);
+        autoSave.current=false;
+      } catch {
+        setError(t('Sesiunea precedentă nu a putut fi păstrată local. Salveaz-o înainte de o nouă deplasare.',
+          'The preceding session could not be stored locally. Save it before starting a new trip.'));
+        return;
+      }
+    }
     if(!resume){lastPreciseBrowserFix.current=null;setVehicleId(car.id);baseline.current=startMileage(car);tripId.current=crypto.randomUUID();} endedAt.current=null; setSaved(false);
     if(!resume){const now=Date.now();timing.current=startDriveClock(now);started.current=now;setStartedAt(now);setDistance(0);distanceRef.current=0;setRoutePoints([]);setTrackingSeconds(0);maxSpeedRef.current=null;setMaxSpeed(null);lastLiveFix.current=null;}else if(timing.current){timing.current=resumeDriveClock(timing.current,Date.now());}setPaused(false);
     setSaveAttempted(false);
@@ -418,7 +454,7 @@ export default function SmartDriveTrip({ preview, vehicles, onSaved, ownerId, bl
     failed: signal === 'lost' && active || !!idleLocation.error,
     denied: !!error && !active && !telemetry.fresh,
   });
-  const speed = active&&!paused&&telemetry.fresh&&telemetry.accuracy!==null&&telemetry.accuracy<=50
+  const speed = active&&!paused&&telemetry.fresh&&telemetry.accuracy!==null&&telemetry.accuracy<=50 && currentPosition && clock-currentPosition.timestamp<=8000
     ? telemetry.speed??(measuredKmh===null?null:Math.round(measuredKmh)) : null;
   const [dial,setDial]=useState<number|null>(null);
   useEffect(()=>{
@@ -463,7 +499,7 @@ export default function SmartDriveTrip({ preview, vehicles, onSaved, ownerId, bl
         </button>
         <button type="button" className="sd-finish" disabled={controlBusy||saving||preview} onClick={()=>void finish()}><Square size={16}/> STOP</button>
       </>
-    : <button type="button" className="sd-start primary" disabled={saving||controlBusy||preview||!currentCar||queueBusy||(!native&&!!endedAt.current&&!saved)} onClick={start}><Play size={16}/> START</button>;
+    : <button type="button" className="sd-start primary" disabled={saving||controlBusy||preview||!currentCar||queueBusy} onClick={start}><Play size={16}/> START</button>;
   const discardOption=!active && !paused && !!endedAt.current && !automatic && (distance>0 || (native&&startedAt!==null)) && !saved && <button type="button" disabled={saving||preview||controlBusy} onClick={async ()=>{if(!await requestConfirmation(t("Renunți la sesiune? Traseul local și kilometrii nesalvați se vor pierde.", "Discard this session? The local route and unsaved mileage will be lost.")))return;if(nativeMode.current){const discardedId=tripId.current;void nativeTracking.clear(ownerId).then(()=>{
       if(pendingDrives.some(trip=>trip.id===discardedId))setPendingDrives(removePendingDrive(ownerId,discardedId));
       distanceRef.current=0;started.current=null;timing.current=null;nativeElapsed.current=null;endedAt.current=null;draftSnapshot.current='';setPaused(false);maxSpeedRef.current=null;setMaxSpeed(null);setDistance(0);setRoutePoints([]);setStartedAt(null);setTrackingSeconds(0);setNotice('');setError('');}).catch(e=>setError(e instanceof Error?e.message:'GPS indisponibil.'));return;}distanceRef.current=0;started.current=null;previous.current=null;timing.current=null;nativeElapsed.current=null;endedAt.current=null;draftSnapshot.current='';setPaused(false);maxSpeedRef.current=null;setMaxSpeed(null);setDistance(0);setRoutePoints([]);setStartedAt(null);setTrackingSeconds(0);setNotice('');setError('');try{localStorage.removeItem(draftKey);}catch{/* Storage unavailable. */}}}>{t('Renunță la traseu', 'Discard trip')}</button>;

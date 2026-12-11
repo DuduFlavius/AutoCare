@@ -27,6 +27,9 @@ async function request<T>(path:string,input:unknown,native:()=>Promise<T>,signal
 export const driveRouting={
  search:(query:string,latitude:number,longitude:number,signal?:AbortSignal)=>request<DriveDestination[]>(
   'destinations',{query,latitude,longitude},()=>nativeNavigation.search(query,latitude,longitude),signal),
- directions:(start:Coordinate,end:Coordinate,accuracy:number,signal?:AbortSignal)=>request<DrivingRoute[]>(
-  'directions',{start,end,accuracy},()=>nativeNavigation.directions(start,end,accuracy),signal),
+ directions:(start:Coordinate,end:Coordinate,accuracy:number,signal?:AbortSignal,stop?:Coordinate)=>request<DrivingRoute[]>(
+  'directions',{start,end,accuracy,...(stop&&{stop:{latitude:stop.latitude,longitude:stop.longitude}})},()=>{
+   if(stop)throw new Error('An internet connection is required to route through a stop.');
+   return nativeNavigation.directions(start,end,accuracy);
+  },signal),
 };

@@ -398,9 +398,9 @@ export function TravelTool({data,accountId,t,money,navigate,smartDriveAvailable=
         </div>
         <div><button type="button" onClick={save}><Bookmark size={17}/> {t('Salvează călătoria','Save journey')}</button></div>
         {saveMessage&&<small role="status">{saveMessage}</small>}
-        {smartDriveAvailable&&!waypoint&&<div><button type="button" className="primary" onClick={async()=>{
+        {smartDriveAvailable&&<div><button type="button" className="primary" onClick={async()=>{
           if(await navigate('Plan întreținere')===false)return;
-          if(offerRoute('smartdrive',accountId,end))window.dispatchEvent(new Event(routeHandoffEvent));
+          if(offerRoute('smartdrive',accountId,{...end,plan:{route,...(waypoint&&{stop:{...waypoint,details:waypoint.details??''}})}}))window.dispatchEvent(new Event(routeHandoffEvent));
         }}><Navigation size={17}/> {t('Deschide în SmartDrive','Open in SmartDrive')}</button></div>}
         {smartDriveAvailable&&waypoint&&<small>{t('Ruta cu oprire rămâne disponibilă în Travel. Trimiterea opririlor către SmartDrive necesită suport suplimentar.','The route with a stop remains available in Travel. SmartDrive transfer does not yet support waypoints.')}</small>}
         <details><summary><Gauge size={17}/> {t('Consum și cost','Consumption and cost')}</summary>

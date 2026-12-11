@@ -1,13 +1,12 @@
 'use client';
-import {signature27Qa} from '@/lib/premium-release-flags';
 import { Capacitor } from '@capacitor/core';
 import {DriveSessionPanel,type DrivePanelData} from './drive-session-panel';
 
 import dynamic from 'next/dynamic';
-import { MapPin,Volume2,VolumeX,ChevronDown,X,SlidersHorizontal,ArrowLeft,LocateFixed,Radio,MoreHorizontal,History,Bluetooth } from 'lucide-react';
+import { MapPin,Volume2,VolumeX,ChevronDown,X,SlidersHorizontal,ArrowLeft,Radio,MoreHorizontal,History,Bluetooth, RotateCcw } from 'lucide-react';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState,type ReactNode } from 'react';
 import { autoPointCategories, defaultAutoPointsArea, type AutoPoint, type MapArea } from '@/lib/auto-points';
-import {routeHandoffEvent,takeRoute} from '@/lib/route-handoff';
+import {canReuseRoute,routeHandoffEvent,takeRoute,type RouteDestination,type RoutePlan} from '@/lib/route-handoff';
 import { browserGPSFix, latestGPSFix, segmentMeters, type GPSFix } from '@/lib/gps-tracking';
 import { guidanceFix, initialGuidanceObservation, maneuverVoiceStage, navigationProgress, observeGuidance, rerouteDue, routeDisplayFix, routePlanningFix, type Coordinate, type DrivingRoute, type RouteCameraMatch } from '@/lib/road-navigation';
 import {drivePlacesKey,parseSavedDestinations,rememberDestination,destinationIdentity,type SavedDestination} from '@/lib/drive-destinations';
@@ -83,6 +82,11 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
   const [locationError, setLocationError] = useState('');
   const [findingLocation, setFindingLocation] = useState(false);
   const [destination, setDestination] = useState<(Coordinate & { name?: string; details?: string }) | null>(null);
+  const [waypoint, setWaypoint] = useState<RouteDestination | null>(null);
+  const [selectingStop, setSelectingStop] = useState(false);
+  const [volume, setVolume] = useState(1);
+  const replayable = useRef('');
+  const [canRepeat, setCanRepeat] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [routes, setRoutes] = useState<DrivingRoute[]>(preview&&previewRoute?[previewRoute]:[]);
   const [alternative, setAlternative] = useState(0);
@@ -157,7 +161,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
     });
   }
 
-  async function plan(start: GPSFix, end: Coordinate, startGuidance = false) {
+  async function plan(start: GPSFix, end: Coordinate, startGuidance = false, stop: RouteDestination | null = waypoint) {
     if (!routePlanningFix(start,Date.now())) {
       setRouteError(t('Așteaptă o poziție GPS recentă și mai precisă.', 'Wait for a recent, more accurate GPS position.'));
       return;
@@ -168,7 +172,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
     setRouting(true);
     setRouteError('');
     try {
-      const value=await driveRouting.directions(start,end,Math.round(start.accuracy),controller.signal);
+      const value=await driveRouting.directions(start,end,Math.round(start.accuracy),controller.signal,stop??undefined);
       if (controller.signal.aborted) return;
       setRoutes(value);
       setAlternative(0);
@@ -201,6 +205,8 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
     setStepIndex(0);
     setNavigating(false);
     setDestination(null);
+    setWaypoint(null);
+    setSelectingStop(false);
     setRoutes([]);
     setRouting(false);
     setFindingLocation(false);
@@ -212,7 +218,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
     if('speechSynthesis' in window)window.speechSynthesis.cancel();
   }
 
-  function choose(point: Coordinate & { name?: string; details?: string }, startGuidance = false) {
+  function choose(point: Coordinate & { name?: string; details?: string }, startGuidance = false, incomingPlan?: RoutePlan) {
     const revision = ++destinationRevision.current;
     routingRequest.current?.abort();
     setRouting(false);
@@ -224,6 +230,9 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
     setOffRoute(false);
     observations.current = initialGuidanceObservation;
     setDestination(point);
+    const stop=incomingPlan?.stop??null;
+    setWaypoint(stop);
+    setSelectingStop(false);
     const entry={...point,name:point.name||t('Punct ales pe hartă','Point selected on map')};
     replaceRecent(rememberDestination(recent, entry));
     setRoutes([]);
@@ -231,15 +240,22 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
     setLocationError('');
     setFindingLocation(false);
     ++locationRevision.current;
-    if (routePlanningFix(position,Date.now(),10000)) void plan(position, point, startGuidance);
-    else locate(fix => { if (revision === destinationRevision.current) void plan(fix, point, startGuidance); });
+    const prepare = (fix:GPSFix) => {
+      if (revision !== destinationRevision.current) return;
+      if (incomingPlan && guidanceFix(fix,Date.now()) && canReuseRoute(fix,incomingPlan.route)) {
+        setRoutes([incomingPlan.route]);setAlternative(0);setStepIndex(0);
+        if(startGuidance){setNavigating(true);lastReroute.current=0;requestLocate();}
+      } else void plan(fix, point, startGuidance, stop);
+    };
+    if (routePlanningFix(position,Date.now(),10000)) prepare(position);
+    else locate(prepare);
 
   }
 
   const receiveRoute = useEffectEvent(() => {
     if (navigating) return;
     const incoming = takeRoute('smartdrive',ownerId);
-    if (incoming) choose(incoming);
+    if (incoming) { const {plan,...point}=incoming; choose(point,false,plan); }
   });
   useEffect(() => {
     if (!visible || preview || navigating) return;
@@ -268,6 +284,8 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
     setRouting(false);
     setRoutes([]);
     setDestination(null);
+    setWaypoint(null);
+    setSelectingStop(false);
     setRouteError('');
     setLocationError('');
   }
@@ -333,6 +351,9 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
     if (observed !== previous) {
       observations.current = observed;
       setOffRoute(observed.offRouteFixes >= 2);
+      if (waypoint && route?.legs.length===2 && observed.offRouteFixes===0 &&
+          match.index>=route.legs[0].steps.length-1 && segmentMeters(precisePosition,waypoint)<=35)
+        setWaypoint(null);
       if (observed.arrivalFixes >= 2) { setArrived(true); return; }
       if (match.gap <= Math.min(22, precisePosition.accuracy + 6) && match.index > stepIndex && match.index <= stepIndex + 2)
         setStepIndex(match.index);
@@ -342,7 +363,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
       lastReroute.current = now;
       void plan(precisePosition, destination);
     }
-  }, [match, precisePosition, destination, stepIndex, online, routing, preview]);
+  }, [match, precisePosition, destination, stepIndex, online, routing, preview, waypoint, route]);
 
   const progress = match && !offRoute && match.gap <= Math.max(35, (precisePosition?.accuracy ?? 0) * 2) ? match : null;
   const displayPosition = useMemo(() => {
@@ -361,23 +382,28 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
     details: point.address,
   });
   const telemetry=gpsTelemetry(position,now);
-  const nativeTelemetry=gpsTelemetry(latestGPSFix(nativePosition,session?.position??null),now);
-  const speed=nativeTelemetry.speed??telemetry.speed??(telemetry.fresh&&telemetry.accuracy!==null&&telemetry.accuracy<=50?session?.speed??null:null);
+  const trustedSpeed = guidanceFix(position,now);
+  const speed=trustedSpeed ? telemetry.speed??(position.timestamp===session?.position?.timestamp?session.speed:null) : null;
   const guidanceSignal=gpsSignal({position,now,requested:navigating,failed:!!(locationError||location.error)});
   const guidanceSignalLabel=guidanceSignal==='connected'?t('GPS stabil','GPS ready')
     : guidanceSignal==='weak'?t('GPS slab','Weak GPS')
     : guidanceSignal==='stale'?t('Semnal GPS pierdut','GPS signal lost')
     : guidanceSignal==='error'?t('GPS indisponibil','GPS unavailable')
     : t('În căutarea semnalului GPS','Acquiring GPS');
-  const speedPanel=androidApk||signature27Qa();
+  const speedPanel=!!session||navigating;
   const roadSpeed=useRoadSpeed(telemetry.fresh && position && now-position.timestamp<8000 ? position : null,speed,speedPanel&&visible&&!preview&&(navigating||session?.state==='active'));
   const speak = (message: string) => {
     if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(message);
     utterance.lang = english ? 'en-GB' : 'ro-RO';
+    utterance.volume = volume;
     window.speechSynthesis.speak(utterance);
   };
+  useEffect(()=>{
+    replayable.current='';setCanRepeat(false);
+    if('speechSynthesis' in window)window.speechSynthesis.cancel();
+  },[route,stepIndex]);
   const voiceText=progress?.next?[turnText(progress.next.maneuver,english),progress.next.name].filter(Boolean).join(' · '):'';
   const voiceStage = progress ? maneuverVoiceStage(progress.untilTurn, progress.gap, precisePosition?.speed ?? null) : null;
   const lastWebPrompt = useRef<{route: DrivingRoute; step: number; stage: string; language: string} | null>(null);
@@ -390,16 +416,19 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
         (previous.stage === voiceStage || previous.stage === 'immediate')) return;
     lastWebPrompt.current = {route, step: progress.index, stage: voiceStage, language};
     const distance = Math.ceil(progress.untilTurn / 10) * 10;
+    replayable.current=voiceText;
+    setCanRepeat(true);
     speak(voiceStage === 'advance'
       ? (english ? 'In ' + distance + ' metres, ' : 'Peste ' + distance + ' de metri, ') + voiceText
       : voiceText);
-  }, [androidApk, preview, audioMode, navigating, route, progress, voiceStage, voiceText, english]);
+  }, [androidApk, preview, audioMode, navigating, route, progress, voiceStage, voiceText, english, volume]);
   useEffect(() => {
-    if (audioMode !== 'full' || !navigating) {
-      lastWebPrompt.current = null;
+    if (audioMode !== 'full' || !navigating || offRoute || arrived || !precisePosition) {
+      if (audioMode !== 'full' || !navigating) lastWebPrompt.current = null;
+      replayable.current='';setCanRepeat(false);
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     }
-  }, [audioMode, navigating]);
+  }, [audioMode, navigating, offRoute, arrived, !!precisePosition]);
   useEffect(() => {
     if (!navigating || preview) return;
     const event = arrived ? 'arrival' : routing && offRoute ? 'reroute' : undefined;
@@ -443,7 +472,13 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
         {!navigating&&nativeScreen&&<div className="sd-android-title"><MapPin size={17}/>SmartDrive GPS</div>}
         {!navigating&&<div className="sd-destination-toolbar"><DriveDestinationSearch area={searchPosition??area} nearPosition={!!searchPosition} disabled={preview} english={english} recent={recent} favorites={favorites}
           onRemoveRecent={p=>replaceRecent(recent.filter(entry=>destinationIdentity(entry)!==destinationIdentity(p)))}
-          onClearRecent={()=>replaceRecent([])} onFocusChange={focused=>{setSearchFocused(focused);if(focused)setSearchOpen(false);}} onChoose={point=>choose(point)}/><button type="button" className="sd-destination-settings" hidden={searchFocused} aria-label={t('Destinații și vehicul','Destinations and vehicle')} aria-expanded={searchOpen} onClick={()=>setSearchOpen(v=>!v)}><SlidersHorizontal size={23}/></button></div>}
+          onClearRecent={()=>replaceRecent([])} onFocusChange={focused=>{setSearchFocused(focused);if(focused)setSearchOpen(false);}} onChoose={point=>{
+            if(!selectingStop||!destination){choose(point);return;}
+            const stop={...point,details:point.details??''};
+            setWaypoint(stop);setSelectingStop(false);setRoutes([]);
+            locate(fix=>void plan(fix,destination,false,stop));
+          }}/><button type="button" className="sd-destination-settings" hidden={searchFocused} aria-label={t('Destinații și vehicul','Destinations and vehicle')} aria-expanded={searchOpen} onClick={()=>setSearchOpen(v=>!v)}><SlidersHorizontal size={23}/></button></div>}
+        {selectingStop&&!navigating&&<span className="sd-stop-notice" role="status">{t('Caută o oprire pentru traseu','Search for an intermediate stop')}</span>}
         {navigating && <div className="rg-guidance-turn" aria-label={t('Următoarea manevră','Next maneuver')}>
           <span className="sd-maneuver-symbol" aria-hidden="true">
             <DriveManeuverIcon turn={arrived ? {type:'arrive'} : nextTurn?.maneuver} size={42}/>
@@ -475,8 +510,8 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
               <small className="sd-maneuver-following"><DriveManeuverIcon turn={progress.following.maneuver} size={17}/>{t('Apoi', 'Then')} · {turnText(progress.following.maneuver, english)}</small>}
           </div>
         </div>}
-        {speedPanel && <div className="rg-navigation-speed" data-over-limit={roadSpeed.over} aria-label={t('Viteza GPS','GPS speed')}>
-          <span className="ac-drive-speed-number">{speed==null?<LocateFixed size={21} aria-hidden="true"/>:<strong>{speed}</strong>}</span><span>km/h</span>
+        {speedPanel && <div className="rg-navigation-speed" data-over-limit={roadSpeed.over} aria-label={speed==null?t('Viteză GPS indisponibilă','GPS speed unavailable'):t('Viteza GPS','GPS speed')}>
+          <span className="ac-drive-speed-number">{speed==null?<strong aria-hidden="true">—</strong>:<strong>{speed}</strong>}</span><span>km/h</span>
           {roadSpeed.limit!==null&&<div className="sd-speed-sign" aria-label={t(`Limită informativă: ${roadSpeed.limit} km/h. Respectă indicatoarele rutiere.`,`Advisory limit: ${roadSpeed.limit} km/h. Follow road signs.`)}>{roadSpeed.limit}</div>}
         </div>}
         <button className="rg-navigation-audio" type="button" aria-label={audioMode === 'off' ? t('Mod audio: silențios', 'Audio mode: muted') : audioMode === 'alerts' ? t('Mod audio: doar alerte', 'Audio mode: alerts only') : t('Mod audio: ghidare vocală', 'Audio mode: voice guidance')}
@@ -494,6 +529,9 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
         {!navigating && destination && <DriveRoutePreview destination={destination} routes={routes} selected={alternative} english={english}
           pending={routing||findingLocation} error={routeError||locationError}
           disabled={preview} onSelect={selectRoute} onClose={clearDestination}
+          waypoint={waypoint?.name} selectingStop={selectingStop}
+          onWaypoint={()=>{if(!waypoint){setSelectingStop(!selectingStop);return;}
+            setWaypoint(null);setRoutes([]);locate(fix=>void plan(fix,destination,false,null));}}
           onStart={()=>{setNavigating(true);requestLocate();lastReroute.current=0}}/>}
         {navigating && <div className="sd-route-strip">
           <div className="sd-route-arrival">
@@ -511,6 +549,13 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
       <aside className="rg-navigation-sidebar" data-open={searchOpen||details} ref={routeCard}>
         <header><span>SMARTDRIVE</span><h2>{navigating ? t('Detalii traseu', 'Route details') : t('Unde mergem?','Where to?')}</h2><button type="button" aria-label={t('Închide panoul','Close panel')} onClick={()=>{setSearchOpen(false);setDetails(false);}}><X size={20}/></button></header>
         {navigating&&audioMode!=='off'&&background==='active'&&<button type="button" onClick={()=>void nativeNavigation.audio(ownerId,audioMode,true).then(()=>setVoiceError('')).catch(()=>setVoiceError(t('Vocea nu este disponibilă. Verifică motorul vocal și limba din setările Android.','Voice is unavailable. Check the speech engine and language in Android settings.')))}>{t('Testează vocea','Test voice')}</button>}
+        {navigating&&audioMode==='full'&&<div className="sd-voice-controls">
+          <button type="button" disabled={!precisePosition||offRoute||(androidApk?background!=='active':!canRepeat)} onClick={()=>{
+            if(androidApk)void nativeNavigation.audio(ownerId,audioMode,false,'repeat').then(()=>setVoiceError('')).catch(()=>setVoiceError(t('Nu există o indicație de repetat.','There is no instruction to repeat.')));
+            else if(replayable.current)speak(replayable.current);
+          }}><RotateCcw size={17}/>{t('Repetă indicația','Repeat instruction')}</button>
+          {androidApk?<small>{t('Volumul se reglează din comenzile media Android.','Use Android media controls to adjust volume.')}</small>:<label>{t('Volum voce','Voice volume')} <input type="range" min="0" max="1" step=".1" value={volume} onChange={event=>setVolume(Number(event.target.value))}/></label>}
+        </div>}
         {navigating&&voiceError&&<p role="status">{voiceError}</p>}
         {navigating && speed != null && speed < 5 &&<button type="button" onClick={()=>stopGuidance(true)}>{t('Schimbă destinația','Change destination')}</button>}
         {!navigating&&!destination&&lastDestination.current&&<button type="button" onClick={()=>{const point=lastDestination.current;if(point)choose(point,true);}}>{t('Reia navigația','Resume navigation')}</button>}

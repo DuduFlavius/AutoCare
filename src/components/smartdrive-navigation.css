@@ -56,3 +56,25 @@ html[data-autocare-smartdrive-screen=true] :is(.rg-app-header,.rg-mobile-dock,.a
 /* Labelled location control, sized for its actual contents. */
 .rg-smartdrive-map .ac-road-map-center{display:flex;align-items:center;justify-content:center;gap:8px;width:auto!important;max-width:180px;min-width:44px;min-height:44px;height:auto!important;padding:11px 13px!important;white-space:nowrap;font-size:12px;background:var(--color-primary)!important;color:var(--color-on-primary)!important;border:0;border-radius:14px;z-index:5}
 .rg-smartdrive-map .ac-road-map-center svg{flex:none}.rg-smartdrive-map .ac-road-map-center span{overflow:hidden;text-overflow:ellipsis}
+
+.sd-preview-stop, .sd-voice-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.sd-preview-stop { margin-block: .35rem; font-size: .82rem; }
+.sd-preview-stop button { min-height: 36px; }
+.sd-voice-controls label { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.sd-voice-controls input { max-width: 9rem; accent-color: #52bfd0; }
+.sd-stop-notice {
+  position: absolute;
+  z-index: 4;
+  inset-block-start: 4.5rem;
+  inset-inline-start: .85rem;
+  background: #102a3c;
+  color: #e5faff;
+  border-radius: .65rem;
+  padding: .4rem .65rem;
+  font-size: .82rem;
+}

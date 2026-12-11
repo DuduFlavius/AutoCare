@@ -306,7 +306,8 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
     const destination={latitude:station.latitude,longitude:station.longitude,name:name(station),details:station.address??''};
     const legacy=target==='travel'?document.getElementById('signature27-travel'):null;
     if(!legacy&&await navigate(target==='travel'?'AutoCare Travel':'Plan întreținere')===false)return;
-    if(!offerRoute(target,accountId,destination))return;
+    const plan=target==='smartdrive'&&previewRoute&&selectedId===station.id?{route:previewRoute}:undefined;
+    if(!offerRoute(target,accountId,{...destination,...(plan&&{plan})}))return;
     window.dispatchEvent(new Event(routeHandoffEvent));
     legacy?.scrollIntoView({block:'start'});
   }

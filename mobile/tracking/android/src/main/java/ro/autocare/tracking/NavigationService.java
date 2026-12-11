@@ -38,6 +38,7 @@ public final class NavigationService extends Service implements LocationListener
     private LocationManager locations;
     private Notification.Builder notification;
     private String lastMessage = "";
+    private String repeatableInstruction = "";
     private Session shown;
 
     static void stop(Context context, String owner) {
@@ -84,6 +85,7 @@ public final class NavigationService extends Service implements LocationListener
             if (shown != current) announcements.reset();
             shown = current;
             lastMessage = "";
+            repeatableInstruction = "";
             locations = getSystemService(LocationManager.class);
             locations.removeUpdates(this);
             locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this, Looper.getMainLooper());
@@ -101,6 +103,7 @@ public final class NavigationService extends Service implements LocationListener
         long age = SystemClock.elapsedRealtimeNanos() - location.getElapsedRealtimeNanos();
         if (!location.hasAccuracy() || location.getAccuracy() > 50 || age < 0 || age > 8_000_000_000L) {
             current.arrivalFixes = 0;
+            repeatableInstruction = "";
             if (voice != null) voice.stop();
             update(current.english ? "Waiting for accurate GPS" : "Se așteaptă un semnal GPS precis");
             return;
@@ -110,6 +113,7 @@ public final class NavigationService extends Service implements LocationListener
             location.getLongitude(), bearing, current.remainingByStep);
         if (progress.gap() > Math.max(65, location.getAccuracy() * 2) || progress.step() > current.step + 2) {
             current.arrivalFixes = 0;
+            repeatableInstruction = "";
             if (voice != null) voice.stop();
             update(current.english ? "Off route. Open AutoCare to reroute." : "Ai ieșit de pe traseu. Deschide AutoCare pentru recalculare.");
             return;
@@ -132,18 +136,25 @@ public final class NavigationService extends Service implements LocationListener
             if (++current.arrivalFixes >= 2) { arrive(current); return; }
         }
         String instruction = progress.next().isEmpty() ? (current.english ? "Continue to destination" : "Continuă spre destinație") : progress.next();
-        if (announcements.moveToStep(current.step) && voice != null) voice.stop();
+        if (announcements.moveToStep(current.step)) {
+            repeatableInstruction = "";
+            if (voice != null) voice.stop();
+        }
         NavigationAnnouncements.Turn turn = announcements.advance(progress.untilTurn(), location.hasSpeed() ? location.getSpeed() : 0);
         if (current.mode == NavigationAnnouncements.Mode.FULL && turn != null && !progress.next().isEmpty()) {
             int meters = turn.meters();
             String sentence = meters == 0 ? instruction : (current.english ? "In " : "Peste ") + meters
                 + (current.english ? " meters, " : " de metri, ") + instruction;
-            if (voice != null && voice.speak(sentence)) announcements.markTurn(turn);
+            if (voice != null && voice.speak(sentence)) {
+                repeatableInstruction = instruction;
+                announcements.markTurn(turn);
+            }
         }
         update(instruction + " · " + (Math.round(progress.untilTurn() / 10) * 10) + " m");
     }
 
     private void arrive(Session current) {
+        repeatableInstruction = "";
         if (announcements.reachDestination() && voice != null) voice.stop();
         update(current.english ? "You arrived" : "Ai ajuns");
         if (announcements.canAnnounceArrival(current.mode) && voice != null &&
@@ -154,6 +165,12 @@ public final class NavigationService extends Service implements LocationListener
         if (shown != current || voice == null) return false;
         if (mode != current.mode && mode != NavigationAnnouncements.Mode.FULL) voice.stop();
         current.mode = mode;
+        if ("repeat".equals(event)) {
+            Location fix = current.lastPosition;
+            long age = fix == null ? Long.MAX_VALUE : SystemClock.elapsedRealtimeNanos() - fix.getElapsedRealtimeNanos();
+            return mode == NavigationAnnouncements.Mode.FULL && age >= 0 && age < 8_000_000_000L &&
+                !repeatableInstruction.isEmpty() && voice.speak(repeatableInstruction);
+        }
         if (test) return voice.speak(current.english ? "AutoCare voice guidance is ready." : "Ghidarea vocală AutoCare este pregătită.");
         if ("arrival".equals(event)) arrive(current);
         if ("reroute".equals(event) && mode != NavigationAnnouncements.Mode.OFF && !announcements.arrived())

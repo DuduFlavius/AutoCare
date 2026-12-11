@@ -523,8 +523,8 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
     }
     if(route==='smartdrive/directions'&&method==='POST'){
       await rate(uid,'drive-route',8);
-      const input=z.object({start:roadCoordinate,end:roadCoordinate,accuracy:z.number().min(0).max(500).default(0)}).parse(await body(req));
-      return json(await loadDrivingRoutes(input.start,input.end,input.accuracy,req.signal));
+      const input=z.object({start:roadCoordinate,end:roadCoordinate,stop:roadCoordinate.optional(),accuracy:z.number().min(0).max(500).default(0)}).parse(await body(req));
+      return json(await loadDrivingRoutes(input.start,input.end,input.accuracy,req.signal,input.stop));
     }
     if (route === 'finder/locations' && method === 'POST') {
       const { latitude, longitude, category, radius, speciality } = roadCoordinate.extend({

@@ -35,5 +35,8 @@ export default async function Account({searchParams}:{searchParams:Promise<{tab?
     redirect(params.tab ? '/autentificare?' + new URLSearchParams({ next: '/cont?' + new URLSearchParams({ tab, ...(record?{record}:{}), ...(thread?{thread}:{}), ...(params.drive ? { drive: params.drive } : {}), ...(params.plan && ['monthly', 'quarterly', 'annual'].includes(params.plan) ? { plan: params.plan } : {}), ...(params.currency && ['RON','EUR'].includes(params.currency.toUpperCase()) ? {currency:params.currency.toUpperCase()} : {}), ...(params.vehicle && workspaceVehicleTab(tab) ? { vehicle: params.vehicle } : {}) }) }).toString() : '/autentificare');
   const localDriveVisualQa=process.env.AUTOCARE_LOCAL_SMARTDRIVE_QA==='1'&&!!process.env.LOCAL_DATABASE_PATH&&
     !process.env.VERCEL&&!process.env.DATABASE_URL;
-  return <Dashboard key={sess.user.id} accountId={sess.user.id} smartDriveEnabled localDriveVisualQa={localDriveVisualQa} name={sess.user.name} initialTab={tab} initialRecord={record} initialThread={thread} initialDrive={params.drive} initialVehicle={workspaceVehicleTab(tab) ? params.vehicle : undefined} />;
+  const hostedDriveQa=process.env.VERCEL_ENV==='preview'&&
+    process.env.VERCEL_GIT_COMMIT_REF==='feature/signature-26-qa-followup'&&
+    process.env.AUTOCARE_SMARTDRIVE_WEB_QA==='1';
+  return <Dashboard key={sess.user.id} accountId={sess.user.id} smartDriveEnabled localDriveVisualQa={localDriveVisualQa||hostedDriveQa} name={sess.user.name} initialTab={tab} initialRecord={record} initialThread={thread} initialDrive={params.drive} initialVehicle={workspaceVehicleTab(tab) ? params.vehicle : undefined} />;
 }
