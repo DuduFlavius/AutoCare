@@ -8,6 +8,7 @@ on:
       - "src/components/application/signature33.css"
       - "src/components/application/signature28-finders.tsx"
       - "src/components/raster-road-map.tsx"
+      - "src/lib/road-navigation.ts"
   workflow_dispatch:
 permissions:
   contents: read

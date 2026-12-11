@@ -38,7 +38,20 @@ function indexRoute(route: DrivingRoute) {
       latitudeMetres: (entry.end[1] - entry.start[1]) * METRES_PER_DEGREE,
       key: entry.start.join(',') + ':' + entry.end.join(','), fraction: entry.before / length, share: entry.length / length,
     }));
-    const indexed = { step, segments, distanceAfter, durationAfter };
+    const blocks = [];
+    for (let first = 0; first < segments.length; first += 32) {
+      const end = Math.min(segments.length, first + 32);
+      let west = Infinity, east = -Infinity, south = Infinity, north = -Infinity;
+      for (let index = first; index < end; index++) {
+        const {start, end: finish} = segments[index];
+        west = Math.min(west, start[0], finish[0]);
+        east = Math.max(east, start[0], finish[0]);
+        south = Math.min(south, start[1], finish[1]);
+        north = Math.max(north, start[1], finish[1]);
+      }
+      blocks.push({first, end, west, east, south, north});
+    }
+    const indexed = { step, segments, blocks, distanceAfter, durationAfter };
     distanceAfter += step.distance;
     durationAfter += step.duration;
     return indexed;
@@ -60,33 +73,41 @@ export function navigationProgress(route: DrivingRoute, position: Coordinate, fr
   const closest = { gap: Infinity, index: fromStep, segment: -1, segmentKey: undefined as string | undefined, fraction: 0, coordinate: position, bearing: 0 };
   const limit = course ? Math.min(steps.length, fromStep + 6) : steps.length;
   for (let index = fromStep; index < limit; index++) {
-    const segments = steps[index].segments;
+    const {segments, blocks} = steps[index];
     const stepPenalty = course ? (index - fromStep) * 2 : 0;
-    for (let segment = 0; segment < segments.length; segment++) {
-      const { start, longitudeDelta, latitudeMetres: dy, key, fraction, share } = segments[segment];
-      const x = (start[0] - position.longitude) * longitudeScale;
-      const y = (start[1] - position.latitude) * METRES_PER_DEGREE;
-      const dx = longitudeDelta * longitudeScale;
-      const denominator = dx * dx + dy * dy;
-      if (!denominator) continue;
-      const ratio = clamp(-(x * dx + y * dy) / denominator);
-      const east = x + ratio * dx;
-      const north = y + ratio * dy;
-      const gapSquared = east * east + north * north;
-      nearestSquared = Math.min(nearestSquared, gapSquared);
-      // Direction penalty can only increase the score. Most road segments cannot win.
-      const threshold = bestScore - stepPenalty - 3;
-      if (threshold <= 0 || gapSquared >= threshold * threshold) continue;
-      const gap = Math.sqrt(gapSquared);
-      const bearing = (Math.atan2(dx, dy) / radians + 360) % 360;
-      const directionPenalty = heading === null ? 0 : Math.min(24, angularDistance(bearing, heading) * .18);
-      const score = gap + directionPenalty + stepPenalty;
-      if (score + 3 >= bestScore) continue;
-      bestScore = score;
-      Object.assign(closest, {
-        gap, index, segment, bearing, segmentKey: key, fraction: fraction + ratio * share,
-        coordinate: { latitude: start[1] + ratio * dy / METRES_PER_DEGREE, longitude: start[0] + ratio * longitudeDelta },
-      });
+    for (const block of blocks) {
+      const eastward = Math.max(block.west - position.longitude, position.longitude - block.east, 0) * longitudeScale;
+      const northward = Math.max(block.south - position.latitude, position.latitude - block.north, 0) * METRES_PER_DEGREE;
+      const lowerBound = eastward * eastward + northward * northward;
+      const threshold = Math.max(0, bestScore - stepPenalty - 3);
+      // A block can be skipped only if it cannot improve either distance or the heading-aware match.
+      if (lowerBound > nearestSquared && lowerBound > threshold * threshold) continue;
+      for (let segment = block.first; segment < block.end; segment++) {
+        const { start, longitudeDelta, latitudeMetres: dy, key, fraction, share } = segments[segment];
+        const x = (start[0] - position.longitude) * longitudeScale;
+        const y = (start[1] - position.latitude) * METRES_PER_DEGREE;
+        const dx = longitudeDelta * longitudeScale;
+        const denominator = dx * dx + dy * dy;
+        if (!denominator) continue;
+        const ratio = clamp(-(x * dx + y * dy) / denominator);
+        const east = x + ratio * dx;
+        const north = y + ratio * dy;
+        const gapSquared = east * east + north * north;
+        nearestSquared = Math.min(nearestSquared, gapSquared);
+        // Direction penalty can only increase the score. Most road segments cannot win.
+        const threshold = bestScore - stepPenalty - 3;
+        if (threshold <= 0 || gapSquared >= threshold * threshold) continue;
+        const gap = Math.sqrt(gapSquared);
+        const bearing = (Math.atan2(dx, dy) / radians + 360) % 360;
+        const directionPenalty = heading === null ? 0 : Math.min(24, angularDistance(bearing, heading) * .18);
+        const score = gap + directionPenalty + stepPenalty;
+        if (score + 3 >= bestScore) continue;
+        bestScore = score;
+        Object.assign(closest, {
+          gap, index, segment, bearing, segmentKey: key, fraction: fraction + ratio * share,
+          coordinate: { latitude: start[1] + ratio * dy / METRES_PER_DEGREE, longitude: start[0] + ratio * longitudeDelta },
+        });
+      }
     }
   }
   const current = steps[closest.index];

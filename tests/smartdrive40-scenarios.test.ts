@@ -121,3 +121,19 @@ test('40 Travel handoff keeps the selected route and waypoint isolated by owner'
   assert.ok(canReuseRoute(origin,path));
   assert.equal(canReuseRoute(target,path),false);
 });
+
+test('long steps retain the geometrically nearest distance even when heading selects another segment',()=>{
+ const forward:[number,number][]=Array.from({length:97},(_,i)=>[21.2+i*.0001,45.75]);
+ const back:[number,number][]=forward.slice().reverse().map(([lon,lat])=>[lon,lat+.00012]);
+ const coordinates=forward.concat(back);
+ const longStep={...depart,distance:1500,geometry:{coordinates}};
+ const route={...path,legs:[{steps:[longStep]}]};
+ for(const index of [1,31,32,63,64,94]){
+  const [longitude]=forward[index];
+  const pos={latitude:45.75010,longitude};
+  const match=navigationProgress(route,pos,0,{speed:12,heading:90});
+  assert.ok(match.segment<96,'eastbound match must stay on the forward section');
+  assert.ok(match.nearestGap<3,'nearest physical segment is the westbound carriageway');
+  assert.ok(match.gap>10,'display selection still respects travel direction');
+ }
+});
