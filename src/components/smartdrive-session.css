@@ -102,14 +102,7 @@
 @layer autocare-workspace {
  html body .app-shell.ac-workspace.ac-studio main#workspace-main .sd-live-cockpit .rg-guidance-turn strong {color:#fff!important}
 }
-.sd-live-cockpit.rg-smartdrive-map[data-guiding=true] .maplibregl-ctrl-top-right {
- top:238px;
- right:16px;
- z-index:5;
-}
-@media(max-height:640px) and (max-width:900px){
- .sd-live-cockpit.rg-smartdrive-map[data-guiding=true] .maplibregl-ctrl-top-right {top:175px}
-}
+
 
 
 .sd-live-cockpit[data-android-apk=true] .ac-map-location-state {left:98px}
@@ -479,7 +472,7 @@
 @media (max-height:450px) {
   .sd-live-cockpit.rg-smartdrive-map[data-guiding=true] .rg-map-modes { flex-direction:row }
 }
-.sd-live-cockpit.rg-smartdrive-map[data-guiding=true][data-android-apk=true] .rg-navigation-canvas :is(.leaflet-top.leaflet-right,.maplibregl-ctrl-top-right) {
+.sd-live-cockpit.rg-smartdrive-map[data-guiding=true] .rg-navigation-canvas :is(.leaflet-top.leaflet-right,.maplibregl-ctrl-top-right) {
   top:max(12px,env(safe-area-inset-top));inset-inline-end:max(12px,env(safe-area-inset-right));
 }
 .sd-live-cockpit .rg-map-fallback .leaflet-container { isolation:isolate;z-index:0 }
