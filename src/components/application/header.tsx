@@ -21,12 +21,12 @@ export default function ApplicationHeader({
   onLanguage,
   onMenu,
   menuOpen,
-  onHome,
+  onBack,
   onHelp,
 }: {
   onMenu: () => void;
   menuOpen: boolean;
-  onHome?: () => void;
+  onBack?: () => void;
   onHelp: () => void;
   title: string;
   studio?: boolean;
@@ -51,7 +51,7 @@ export default function ApplicationHeader({
     <header className="rg-app-header app-header app-topbar" data-workspace-ui>
       <div className="rg-m-header">
         {isHome && !android && <button type="button" className="ac-native-menu-trigger" onClick={onMenu} aria-haspopup="dialog" aria-expanded={menuOpen} aria-label={en?'Open menu':'Deschide meniul'}><Ellipsis size={22} aria-hidden="true"/></button>}
-        {!isHome && onHome && <button className="rg-mobile-back" type="button" onClick={onHome} aria-label={en ? 'Back to Home' : 'Înapoi la Acasă'}><ArrowLeft size={20}/></button>}
+        {!isHome && onBack && <button className="rg-mobile-back" type="button" onClick={onBack} aria-label={en ? 'Back' : 'Înapoi'}><ArrowLeft size={20}/></button>}
         <div className="rg-mobile-title">
           {isHome||studio&&title!==finderHome?<span className="rg-m-brand">{android?<img src="/brand/autocare-pearl-mark.svg" width={32} height={32} alt=""/>:<CarFront size={25} aria-hidden="true"/>}<span>AutoCare{android&&premium&&<small>Premium</small>}</span></span>:title===finderHome?<span className="rg-mobile-finder-title">{title}</span>:<h1 title={title}>{title}</h1>}
         </div>

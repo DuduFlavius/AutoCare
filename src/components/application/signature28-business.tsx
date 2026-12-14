@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useState, type FormEvent} from 'react';
-import {Building2,CarFront,Download,Pencil,Plus,Users} from 'lucide-react';
+import {Activity,Building2,CarFront,Download,FileCheck,MapPin,Pencil,Plus,RadioTower,Truck,Users} from 'lucide-react';
 import {SignatureActions,SignatureDialog} from '../signature-form';
 import {SignaturePlot} from './signature-plot';
 import type {fleetReport,FleetInput} from '@/lib/signature28-business';
@@ -20,6 +20,15 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
   const [draft,setDraft] = useState<FleetInput>(blank);
   const [report,setReport] = useState<Awaited<ReturnType<typeof fleetReport>>|null>(null);
   const [status,setStatus] = useState('');
+  const [fleetSection,setFleetSection]=useState('vehicles');
+  const sections=[
+    {id:'live',icon:MapPin,label:t('Fleet Live — Monitorizare GPS','Fleet Live — GPS tracking')},
+    {id:'vehicles',icon:Truck,label:t('Vehicule și remorci','Vehicles and trailers')},
+    {id:'drivers',icon:Users,label:t('Șoferi și alocări','Drivers and assignments')},
+    {id:'devices',icon:RadioTower,label:t('Dispozitive și telematică','Devices and telematics')},
+    {id:'reports',icon:Activity,label:t('Rapoarte și performanță','Reports and performance')},
+    {id:'documents',icon:FileCheck,label:t('Documente și conformitate','Documents and compliance')},
+  ];
   const [busy,setBusy] = useState(false);
   const [version,setVersion] = useState(0);
   const cars = data.vehicles.filter(car=>!car.archived);
@@ -83,7 +92,7 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
         </div>
         <ul className="rg-fleet-list">{list.map(row=><li key={row.id}><button type="button" aria-pressed={selected===row.id} disabled={busy} onClick={()=>{
           if(selected===row.id)return;
-          setReport(null);setDraft(blank());setStatus('');setSelected(row.id);
+          setReport(null);setDraft(blank());setStatus('');setFleetSection('vehicles');setSelected(row.id);
         }}><Building2 size={18} aria-hidden="true"/><span><strong data-user-content>{row.name}</strong>
           <small>{row.role==='owner'?t('Administrator','Owner'):t('Șofer','Driver')}</small></span></button></li>)}</ul>
         {!list.length&&<p role="status">{loading?t('Se încarcă flotele…','Loading fleets…'):t('Nu ai flote disponibile.','No fleets available.')}</p>}
@@ -101,15 +110,34 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
           {report.configuration&&<div><dt><Users size={15}/> {t('Șoferi','Drivers')}</dt><dd>{report.configuration.drivers.length}</dd></div>}
           {report.role==='owner'&&<div><dt>{t('Cheltuieli flotă','Fleet costs')}</dt><dd>{money(costs.reduce((sum,car)=>sum+car.value,0))}</dd></div>}
         </dl>
-        {report.role==='owner'&&costs.length>1&&<SignaturePlot title={t('Costuri pe vehicul','Costs by vehicle')} format={money} mode="bar"
-          accent="cost" points={costs} empty={t('Nu sunt costuri înregistrate.','No recorded costs.')} selectLabel={t('Alege vehiculul din grafic','Choose a vehicle in the chart')}/>}
-        <ul className="ac-driver-list">{report.cars.map(car=><li key={car.id}>
-          <div><strong>{car.brand} {car.model}</strong> · {car.plate}
-            {car.documents.length>0&&<details><summary>{t('Documente','Documents')} · {car.documents.length}</summary>
-              <ul>{car.documents.map((doc,index)=><li key={doc.title+doc.expiresAt+index}>{doc.title} · <time dateTime={doc.expiresAt}>{doc.expiresAt}</time></li>)}</ul>
-            </details>}
-          </div>{car.totalBani!==null&&<strong>{money(car.totalBani)}</strong>}
-        </li>)}</ul>
+        <div className="ac-fleet-sections" role="group" aria-label={t('Zonele flotei','Fleet sections')}>
+          {sections.filter(item=>item.id!=='drivers'||report.configuration).map(({id,icon:Icon,label})=>
+            <button type="button" key={id} aria-pressed={fleetSection===id} onClick={()=>setFleetSection(id)}><Icon size={18}/>{label}</button>)}
+        </div>
+        {fleetSection==='reports'&&<section aria-label={t('Costuri pe vehicul','Costs by vehicle')}>
+          {report.role==='owner'&&costs.length>0?<SignaturePlot title={t('Costuri pe vehicul','Costs by vehicle')} format={money} mode="bar"
+            accent="cost" points={costs} empty={t('Nu sunt costuri înregistrate.','No recorded costs.')} selectLabel={t('Alege vehiculul din grafic','Choose a vehicle in the chart')}/>:
+            <p>{t('Nu sunt costuri disponibile pentru accesul curent.','No costs are available for this access level.')}</p>}
+        </section>}
+        {fleetSection==='drivers'&&report.configuration&&<ul className="ac-driver-list">
+          {report.configuration.drivers.map(driver=><li key={driver.email}><strong>{driver.email}</strong>
+            <span>{report.cars.filter(car=>driver.vehicleIds.includes(car.id)).map(car=>car.brand+' '+car.model).join(', ')||t('Fără alocări','No assignments')}</span></li>)}
+          {!report.configuration.drivers.length&&<li>{t('Flota nu are șoferi alocați.','There are no drivers assigned to this fleet.')}</li>}
+        </ul>}
+        {(fleetSection==='live'||fleetSection==='devices')&&<div className="ac-fleet-unconfigured">
+          <RadioTower size={20} aria-hidden="true"/>
+          <p>{t('Telematica externă nu este configurată pentru această flotă. Datele live vor fi disponibile după conectarea și validarea unui furnizor.','External telematics is not configured for this fleet. Live data requires a connected, validated provider.')}</p>
+        </div>}
+        {(fleetSection==='vehicles'||fleetSection==='documents')&&<ul className="ac-driver-list">
+          {report.cars.filter(car=>fleetSection==='vehicles'||car.documents.length>0).map(car=><li key={car.id}>
+            <div><strong>{car.brand} {car.model}</strong> · {car.plate}
+              {car.documents.length>0&&<details open={fleetSection==='documents'?true:undefined}><summary>{t('Documente','Documents')} · {car.documents.length}</summary>
+                <ul>{car.documents.map((doc,index)=><li key={doc.title+doc.expiresAt+index}>{doc.title} · <time dateTime={doc.expiresAt}>{doc.expiresAt}</time></li>)}</ul>
+              </details>}
+            </div>{car.totalBani!==null&&fleetSection==='vehicles'&&<strong>{money(car.totalBani)}</strong>}
+          </li>)}
+          {(fleetSection==='vehicles'?!report.cars.length:!documentCount)&&<li>{fleetSection==='vehicles'?t('Nu sunt vehicule vizibile.','No visible vehicles.'):t('Nu sunt termene disponibile.','No document deadlines.')}</li>}
+        </ul>}
       </section>:<section className="ac-signature-panel rg-fleet-overview">
         <h4>{selected?t('Rezumatul flotei','Fleet overview'):t('Flote și permisiuni','Fleets and permissions')}</h4>
         <p role="status">{selected&&status!=='unavailable'?t('Se încarcă flota…','Loading fleet…'):t('Șoferii văd numai vehiculele atribuite și termenele documentelor.','Drivers see only assigned vehicles and document deadlines.')}</p>

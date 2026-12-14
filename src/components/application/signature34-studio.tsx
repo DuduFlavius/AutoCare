@@ -14,8 +14,8 @@ const signature35Modules: Record<string, string> = {
   "AutoCare OBD Connect":"obd", "AutoCare Scan":"scan",
 };
 
-export function SignatureStudio({tab,language,preview,premium,navigate,children}:{
-  tab:string;language:'ro'|'en';preview:boolean;premium:boolean;navigate:(tab:string)=>unknown;children:ReactNode;
+export function SignatureStudio({tab,language,preview,premium,navigate,onBack,children}:{
+  tab:string;language:'ro'|'en';preview:boolean;premium:boolean;navigate:(tab:string)=>unknown;onBack:()=>void;children:ReactNode;
 }) {
   const [directory,setDirectory]=useState(false);
   const en=language==='en';
@@ -28,8 +28,8 @@ export function SignatureStudio({tab,language,preview,premium,navigate,children}
       <div className="rg-s35-mark" aria-hidden="true"><Icon size={22}/></div>
       <h1 id="workspace-page-title" tabIndex={-1}>{tab}</h1>
       <div className="ac-v34-studio-actions">
-        <button type="button" className="ac-v34-back" onClick={()=>navigate('Premium')}>
-          <ArrowLeft size={17} aria-hidden="true"/><span>{en?'Premium directory':'Directorul Premium'}</span>
+        <button type="button" className="ac-v34-back" onClick={onBack}>
+          <ArrowLeft size={17} aria-hidden="true"/><span>{en?'Back':'Înapoi'}</span>
         </button>
         {(item||tab==='AutoCare Finder')&&<button type="button" className="ac-v34-directory" onClick={()=>setDirectory(true)} aria-label={en?'Switch Premium module':'Schimbă modulul Premium'}>
           <LayoutGrid size={18} aria-hidden="true"/>

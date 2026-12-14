@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { LoaderCircle, X, type LucideIcon } from 'lucide-react';
 import { useApplicationLanguage } from './application-locale';
 
-export function SignatureDialog({ title, icon: Icon, children, onClose, busy, compact, wide }: {
+export function SignatureDialog({ title, icon: Icon, children, onClose, busy, compact, wide, sheet }: {
   title: string;
   icon: LucideIcon;
   children: ReactNode;
@@ -12,6 +13,7 @@ export function SignatureDialog({ title, icon: Icon, children, onClose, busy, co
   busy: boolean;
   compact?: boolean;
   wide?: boolean;
+  sheet?: boolean;
 }) {
   const en = useApplicationLanguage() === 'en';
   const titleId = useId();
@@ -54,8 +56,8 @@ export function SignatureDialog({ title, icon: Icon, children, onClose, busy, co
     };
   }, []);
 
-  return <div className="sf-backdrop">
-    <div className="sf-window" ref={root} role="dialog" aria-modal="true" aria-labelledby={titleId}
+  const dialog = <div className="sf-backdrop" data-sheet={sheet || undefined}>
+    <div className="sf-window" ref={root} data-workspace-back role="dialog" aria-modal="true" aria-labelledby={titleId}
       data-compact={compact || undefined} data-wide={wide || undefined} onKeyDown={event => {
         if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
         if (event.key === 'Escape') {
@@ -80,11 +82,12 @@ export function SignatureDialog({ title, icon: Icon, children, onClose, busy, co
       <header className="sf-header">
         <span className="sf-header-icon"><Icon size={22} aria-hidden="true" /></span>
         <div className="sig-form-heading"><h2 id={titleId} ref={heading} tabIndex={-1}>{title}</h2></div>
-        <button className="sf-close" type="button" aria-label={en ? 'Close' : 'Închide'} disabled={busy} onClick={onClose}><X size={20} /></button>
+        <button className="sf-close" data-workspace-back-close type="button" aria-label={en ? 'Close' : 'Închide'} disabled={busy} onClick={onClose}><X size={20} /></button>
       </header>
       {children}
     </div>
   </div>;
+  return sheet && typeof document !== 'undefined' ? createPortal(dialog, document.body) : dialog;
 }
 
 export function SignatureActions({ children, onCancel, busy, label, status, cancelLabel, disabled }: {

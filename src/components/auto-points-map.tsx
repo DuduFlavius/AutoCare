@@ -14,6 +14,7 @@ import {useRoadSpeed} from './use-road-speed';
 import {gpsSignal,gpsTelemetry} from '@/lib/gps-status';
 import './smartdrive-navigation.css';
 import './smartdrive-session.css';
+import {SignatureDialog} from './signature-form';
 import './smartdrive-maps.css';
 import { describeDriveManeuver as turnText, driveManeuver } from '@/lib/drive-maneuvers';
 import type { RouteVariant } from '@/lib/road-map';
@@ -108,6 +109,7 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
   const routeCard = useRef<HTMLElement>(null);
   const bottomPanel=useRef<HTMLElement>(null);
   const root=useRef<HTMLElement>(null);
+  const [driveMenuOpen,setDriveMenuOpen]=useState(false);
   useLayoutEffect(()=>{
     if(!visible)return;
     const viewport=window.visualViewport;
@@ -499,10 +501,9 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
           locating={findingLocation||location.waiting} locationError={locationError||location.error}
           autoPoints={navigating || !searchOpen ? undefined : nearby} onAutoPoint={id => { const point = nearby.find(result => result.id === id); if (point) chooseNearby(point); }}
           positionSegment={positionSegment} cameraMatch={cameraMatch} mappedRoads={roadSpeed.roads} untilTurn={progress?.untilTurn} plannedRoute={route?.geometry.coordinates} alternateRoutes={alternatives} onSelectRoute={selectRoute} destination={destination} routeStart={routeStart} onDestination={selecting?choose:undefined}/>
-        {nativeScreen&&<>{!navigating&&<button type="button" className="rg-navigation-back" aria-label={t('Înapoi în AutoCare','Back to AutoCare')} onClick={onExit}><ArrowLeft size={20}/></button>}<details className="rg-navigation-tools"><summary aria-label={t('Meniu SmartDrive','SmartDrive menu')}><MoreHorizontal size={20}/></summary><div><button type="button" onClick={()=>onView?.('history')}><History size={17}/>{t('Istoric trasee','Trip history')}</button><button type="button" onClick={()=>onView?.('bluetooth')}><Bluetooth size={17}/>Bluetooth</button><label className="sd-speed-preference">{t('Avertizare limită de viteză','Speed limit warning')}
-          <select value={roadSpeed.mode} onChange={event=>void roadSpeed.changeMode(event.target.value as typeof roadSpeed.mode)}>
-            <option value="off">{t('Dezactivată','Off')}</option><option value="visual">{t('Vizuală','Visual')}</option><option value="sound">{t('Vizuală și sonoră','Visual and sound')}</option>
-          </select></label></div></details></>}
+        {nativeScreen&&!navigating&&<button type="button" className="rg-navigation-back" aria-label={t('Înapoi în AutoCare','Back to AutoCare')} onClick={onExit}><ArrowLeft size={20}/></button>}<button type="button" className="rg-navigation-tools sd-drive-menu"
+            aria-label={t('Setări SmartDrive','SmartDrive settings')} aria-haspopup="dialog"
+            onClick={()=>setDriveMenuOpen(true)}><MoreHorizontal size={20}/></button>
         {!navigating&&nativeScreen&&<div className="sd-android-title"><MapPin size={17}/>SmartDrive GPS</div>}
         {!navigating&&<div className="sd-destination-toolbar"><DriveDestinationSearch area={searchPosition??area} nearPosition={!!searchPosition} disabled={preview} english={english} recent={recent} favorites={favorites}
           onRemoveRecent={p=>replaceRecent(recent.filter(entry=>destinationIdentity(entry)!==destinationIdentity(p)))}
@@ -585,9 +586,9 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
         </button>}
         {(!destination||navigating)&&(routeError||locationError)&&<p role="alert">{routeError||locationError}</p>}
       </section>
-      {session && !onOpenTracker && <section id="sd-tracker-sheet" className="sd-tracker-sheet" hidden={!trackerOpen||searchFocused} aria-label="AutoCare Trip Tracker">
+      {session && !onOpenTracker && <section id="sd-tracker-sheet" className="sd-tracker-sheet" data-workspace-back hidden={!trackerOpen||searchFocused} aria-label="AutoCare Trip Tracker">
         <header><div><h2>Trip Tracker</h2><p>{t('Înregistrare deplasări','Trip recording')}</p></div>
-          <button type="button" aria-label={t('Închide Trip Tracker','Close Trip Tracker')} onClick={()=>setTrackerOpen(false)}><X size={20}/></button>
+          <button type="button" data-workspace-back-close aria-label={t('Închide Trip Tracker','Close Trip Tracker')} onClick={()=>setTrackerOpen(false)}><X size={20}/></button>
         </header>
         {session.vehicle}
         <DriveSessionPanel session={session} english={english}/>
@@ -596,8 +597,21 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
           try { localStorage.setItem(trackerKey,enabled?'1':'0'); } catch { /* The preference remains active for the current screen. */ }
         }}/>{t('Pornește înregistrarea când aleg Pornește navigația','Start recording when I choose Start navigation')}</label>
       </section>}
-      <aside className="rg-navigation-sidebar" data-open={!trackerOpen&&(searchOpen||details)} ref={routeCard}>
-        <header><span>SMARTDRIVE</span><h2>{navigating ? t('Detalii traseu', 'Route details') : t('Unde mergem?','Where to?')}</h2><button type="button" aria-label={t('Închide panoul','Close panel')} onClick={()=>{setSearchOpen(false);setDetails(false);}}><X size={20}/></button></header>
+      {driveMenuOpen&&<SignatureDialog title={t('Setări SmartDrive','SmartDrive settings')} icon={SlidersHorizontal} compact sheet busy={false} onClose={()=>setDriveMenuOpen(false)}>
+        <div className="sf-body sd-settings-body">
+          <button type="button" onClick={()=>{setDriveMenuOpen(false);onView?.('history');}}><History size={17}/>{t('Istoric trasee','Trip history')}</button>
+          <button type="button" onClick={()=>{setDriveMenuOpen(false);onView?.('bluetooth');}}><Bluetooth size={17}/>Bluetooth</button>
+          <label className="sd-speed-preference">{t('Avertizare limită de viteză','Speed limit warning')}
+            <select value={roadSpeed.mode} onChange={event=>void roadSpeed.changeMode(event.target.value as typeof roadSpeed.mode)}>
+              <option value="off">{t('Dezactivată','Off')}</option>
+              <option value="visual">{t('Vizuală','Visual')}</option>
+              <option value="sound">{t('Vizuală și sonoră','Visual and sound')}</option>
+            </select>
+          </label>
+        </div>
+      </SignatureDialog>}
+      <aside className="rg-navigation-sidebar" data-open={!trackerOpen&&(searchOpen||details)} data-workspace-back={!trackerOpen&&(searchOpen||details)?true:undefined} ref={routeCard}>
+        <header><span>SMARTDRIVE</span><h2>{navigating ? t('Detalii traseu', 'Route details') : t('Unde mergem?','Where to?')}</h2><button type="button" data-workspace-back-close aria-label={t('Închide panoul','Close panel')} onClick={()=>{setSearchOpen(false);setDetails(false);}}><X size={20}/></button></header>
         {navigating&&audioMode!=='off'&&background==='active'&&<button type="button" onClick={()=>void nativeNavigation.audio(ownerId,audioMode,true).then(()=>setVoiceError('')).catch(()=>setVoiceError(t('Vocea nu este disponibilă. Verifică motorul vocal și limba din setările Android.','Voice is unavailable. Check the speech engine and language in Android settings.')))}>{t('Testează vocea','Test voice')}</button>}
         {navigating&&audioMode==='full'&&<div className="sd-voice-controls">
           <button type="button" disabled={!precisePosition||offRoute||(androidApk?background!=='active':!canRepeat)} onClick={()=>{

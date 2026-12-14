@@ -36,24 +36,39 @@ const priceAge = 48*60*60*1000;
 const initialFinderArea={...defaultAutoPointsArea,zoom:8};
 const mapZoom:Record<FinderRadius,number> = {5:12,10:11,25:10,50:9,100:8};
 
+export type FinderView = {
+  area: typeof initialFinderArea;
+  zone: ChosenLocation|null;
+  exploring: boolean;
+  category: Speciality;
+  fuel: FuelKind;
+  radius: FinderRadius;
+  feature: FinderPlaceFeature|'';
+  sort: 'distance'|'price'|'name';
+  sheet: 0|1|2;
+  query: string;
+  savedOnly: boolean;
+};
+
 function freshPrice(point:PricedStation) {
   const stamp=Date.parse(point.providerQuote?.updated??'');
   return stamp<=Date.now()+60_000&&Date.now()-stamp<priceAge ? point.providerQuote?.price??Infinity : Infinity;
 }
 
 export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDriveAvailable,unified}:{mode:FinderMode;accountId:string;
-  unified?:{modes:FinderMode[];onMode:(mode:FinderMode)=>void;language:'ro'|'en';vehicleOptions:ReactNode;canSavePrice:boolean};
+  unified?:{modes:FinderMode[];onMode:(mode:FinderMode)=>void;onBack:()=>void;language:'ro'|'en';vehicleOptions:ReactNode;canSavePrice:boolean;view?:FinderView;onView:(view:FinderView)=>void};
   ledger:Ledger;t:Translate;money:(bani:number)=>string;navigate:(tab:string)=>void|boolean|Promise<void|boolean>;smartDriveAvailable?:boolean}) {
   const unifiedMap=!!unified;
-  const [category,setCategory]=useState<Speciality>('general');
-  const [fuel,setFuel]=useState<FuelKind>('diesel');
-  const [mapArea,setMapArea]=useState(initialFinderArea);
+  const [category,setCategory]=useState<Speciality>(unified?.view?.category??'general');
+  const [fuel,setFuel]=useState<FuelKind>(unified?.view?.fuel??'diesel');
+  const startingArea=useRef(unified?.view?.area??initialFinderArea);
+  const [mapArea,setMapArea]=useState(startingArea.current);
   const zoom=Math.floor(mapArea.zoom);
   const [cameraTarget,setCameraTarget]=useState<MapCameraTarget>();
   const fitNextZone=useRef<ChosenLocation|null>(null);
-  const [exploringMap,setExploringMap] = useState(false);
+  const [exploringMap,setExploringMap] = useState(unified?.view?.exploring??false);
   const {fix,state:gpsState,requestLocation}=useFinderPosition(!!unified);
-  const [manualZone,setManualZone]=useState<ChosenLocation|null>(null);
+  const [manualZone,setManualZone]=useState<ChosenLocation|null>(unified?.view?.zone??null);
   const [gpsZone,setGpsZone]=useState<GPSFix|null>(null);
   const [gpsLabel,setGpsLabel]=useState<{zone:ChosenLocation;name:string;details:string}|null>(null);
   const gpsName=t('În apropierea ta','Near you');
@@ -70,7 +85,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
   },[mode]);
   const [resultMode,setResultMode]=useState<FinderMode>(mode);
   const [refreshVersion,setRefreshVersion]=useState(0);
-  const [radius,setRadius]=useState<FinderRadius>(10);
+  const [radius,setRadius]=useState<FinderRadius>(unified?.view?.radius??10);
   const autoZone=useMemo<ChosenLocation|null>(()=>gpsZone&&({
     latitude:gpsZone.latitude,longitude:gpsZone.longitude,accuracy:gpsZone.accuracy,name:gpsName,details:'',
   }),[gpsZone,gpsName]);
@@ -105,10 +120,10 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
   const previewRequest=useRef<AbortController|null>(null);
   const previewStartGps=useRef(false);
   useEffect(()=>()=>previewRequest.current?.abort(),[]);
-  const [feature,setFeature]=useState<FinderPlaceFeature|''>('');
-  const [sort,setSort]=useState<'distance'|'price'|'name'>('distance');
-  const sheetOpenedForMode=useRef<FinderMode|null>(null);
-  const [sheetLevel,setSheetLevel]=useState<0|1|2>(0);
+  const [feature,setFeature]=useState<FinderPlaceFeature|''>(unified?.view?.feature??'');
+  const [sort,setSort]=useState<'distance'|'price'|'name'>(unified?.view?.sort??'distance');
+  const sheetOpenedForMode=useRef<FinderMode|null>(unified?.view?mode:null);
+  const [sheetLevel,setSheetLevel]=useState<0|1|2>(unified?.view?.sheet??0);
   const expanded=sheetLevel>0;
   const [categoriesOpen,setCategoriesOpen]=useState(false);
   const dragStart=useRef<number|null>(null);
@@ -121,8 +136,14 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
   const listRef=useRef<HTMLUListElement>(null);
   const selectedRef=useRef<HTMLLIElement>(null);
   const [filterOpen,setFilterOpen]=useState(false);
-  const [nameFilter,setNameFilter]=useState('');
-  const [savedOnly,setSavedOnly]=useState(false);
+  const [nameFilter,setNameFilter]=useState(unified?.view?.query??'');
+  const [savedOnly,setSavedOnly]=useState(unified?.view?.savedOnly??false);
+
+  const saveFinderView=unified?.onView;
+  useEffect(()=>{
+    saveFinderView?.({area:mapArea,zone:manualZone,exploring:exploringMap,category,fuel,radius,
+      feature,sort,sheet:sheetLevel,query:nameFilter,savedOnly});
+  },[saveFinderView,mapArea,manualZone,exploringMap,category,fuel,radius,feature,sort,sheetLevel,nameFilter,savedOnly]);
   const [favoriteIds,setFavoriteIds]=useState<string[]>([]);
   const favoriteKey='autocare-finder-favorites:'+accountId+':'+mode;
   useEffect(()=>{
@@ -410,7 +431,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
       </div>;
   const map=<div className="ac-discovery-map ac-finder-map" id="finder-map">
           <RoadMapView finder={unifiedMap} points={emptyTrack} active={false} english={locale==='en-GB'}
-            initialArea={initialFinderArea} cameraTarget={cameraTarget} onAreaChange={setMapArea} onUserExplore={unified ? exploreMap : undefined}
+            initialArea={startingArea.current} cameraTarget={cameraTarget} onAreaChange={setMapArea} onUserExplore={unified ? exploreMap : undefined}
             onDestination={picking&&!inspection?zone=>void pickZone(zone):undefined}
             autoPoints={clustered} plannedRoute={point?previewRoute?.geometry.coordinates:undefined}
             onAutoPoint={id=>{
@@ -467,10 +488,10 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
       </p>}
       {status==='done'&&!visible.length&&<p role="status">{t('Nu există rezultate confirmate pentru acest filtru și această zonă.','There are no confirmed results for this filter and area.')}</p>}
           </div>
-          {point&&<section className="ac-finder-place" aria-label={name(point)}>
+          {point&&<section className="ac-finder-place" data-workspace-back aria-label={name(point)}>
         <header><span className="rg-finder-category-icon" data-category={mode}><ResultIcon size={20} aria-hidden="true"/></span>
           <div><h4>{name(point)}</h4><small>{point.address??t('Adresă nepublicată','Address unavailable')} · {formattedDistance(point)}</small></div>
-          <button type="button" className="rg-atlas-close" aria-label={t('Închide detaliile','Close details')} onClick={()=>selectPoint('')}><X size={17}/></button>
+          <button type="button" className="rg-atlas-close" data-workspace-back-close aria-label={t('Închide detaliile','Close details')} onClick={()=>selectPoint('')}><X size={17}/></button>
         </header>
         {service&&!!point.services?.length&&<p className="rg-finder-specialties">
           {point.services.map(key=><span key={key}>{serviceLabels[key]}</span>)}
@@ -553,7 +574,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
       <div className="rg-s35-atlas-layout">
         <header className="rg-s35-atlas-controls">
           {unified&&<div className="rg-finder-masthead">
-            <button type="button" ref={cockpitBack} onClick={()=>void navigate('Dashboard')} aria-label={t('Înapoi în AutoCare','Back to AutoCare')}><ArrowLeft size={20}/></button>
+            <button type="button" ref={cockpitBack} onClick={unified.onBack} aria-label={t('Înapoi în AutoCare','Back to AutoCare')}><ArrowLeft size={20}/></button>
             <h1>AutoCare Finder</h1>
             <span className="rg-finder-gps-state" data-ready={!!fix}><span aria-hidden="true"/>{fix?t('GPS ±','GPS ±')+Math.round(fix.accuracy)+' m':t('GPS indisponibil','GPS unavailable')}</span>
           </div>}

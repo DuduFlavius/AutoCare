@@ -83,6 +83,7 @@ export function FamilyTool({data, accountId, t}: {data: SignatureData; accountId
   const [busy, setBusy] = useState(false);
   const [inviteOpen,setInviteOpen]=useState(false);
   const [loaded,setLoaded]=useState(false);
+  const [accessFilter,setAccessFilter]=useState<'all'|'active'|'pending'>('all');
   const [refresh, setRefresh] = useState(0);
   const [status, setStatus] = useState('');
   const endpoint = 'signature27/family';
@@ -131,7 +132,12 @@ export function FamilyTool({data, accountId, t}: {data: SignatureData; accountId
     </form></SignatureDialog>}
     {!loaded&&status!=='unavailable'&&<p role="status">{t('Se încarcă invitațiile…','Loading invitations…')}</p>}
     {loaded&&grants.length===0&&<p className={styles.empty}>{t('Momentan nu ai invitații sau vehicule partajate.','There are no invitations or shared vehicles yet.')}</p>}
-    <ul className="ac-driver-list">{grants.map(grant => <li key={grant.id}>
+    {grants.length>0&&<div className="ac-family-access-filters" role="group" aria-label={t('Filtrează accesul','Filter access')}>
+      {([
+        ['all',t('Toate','All')],['active',t('Acces activ','Active access')],['pending',t('Invitații','Invitations')],
+      ] as const).map(([id,label])=><button type="button" key={id} aria-pressed={accessFilter===id} onClick={()=>setAccessFilter(id)}>{label}</button>)}
+    </div>}
+    <ul className="ac-driver-list">{grants.filter(grant=>accessFilter==='all'||grant.state===accessFilter).map(grant => <li key={grant.id}>
       <span>{grant.role === 'guest' && grant.state === 'pending' ? t('Invitație pentru un vehicul', 'Vehicle invitation') : grant.brand + ' ' + grant.model}
         {grant.guestEmail && <> · {grant.guestEmail}</>}
         {grant.state === 'pending' && <> · {t('În așteptare', 'Pending')}</>}</span>
@@ -144,6 +150,7 @@ export function FamilyTool({data, accountId, t}: {data: SignatureData; accountId
         </ActionMenu>
       </div>
     </li>)}</ul>
+    {loaded&&accessFilter!=='all'&&!grants.some(grant=>grant.state===accessFilter)&&<p role="status">{t('Nu există accesuri pentru filtrul ales.','No entries match this filter.')}</p>}
     <button className="button" type="button" disabled={busy} onClick={() => {setStatus(''); setRefresh(value => value + 1);}}>{t('Reîncarcă invitațiile', 'Refresh invitations')}</button>
     {status && <p role="status">{status === 'saved' ? t('Modificare salvată.', 'Change saved.') :
       status === 'error' ? t('Acțiunea nu a reușit. Verifică vehiculul și contul destinatar.', 'The action failed. Check the vehicle and recipient account.') :

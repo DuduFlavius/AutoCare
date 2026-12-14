@@ -1,4 +1,5 @@
 'use client';
+import {SignatureDialog} from './signature-form';
 import { observeMapMarkerFocus } from '@/lib/map-marker-focus';
 import { finderCameraPadding } from '@/lib/finder-map';
 import type { SpeedRoad } from '@/lib/road-speed-limit';
@@ -598,7 +599,8 @@ export default function RoadMapView({
       <Icon size={16} aria-hidden="true"/>{label}
     </button>)}</div>
   </section>;
-  const appearance = !finder && !history && lightSettings && <section className="sd-map-light" aria-label={english?'Map appearance':'Aspectul hărții'}>
+  const appearance = !finder && !history && lightSettings && <SignatureDialog title={english?'Map appearance':'Aspectul hărții'} icon={Layers} compact sheet busy={false} onClose={()=>setLightSettings(false)}>
+      <div className="sf-body sd-settings-body">
         <label>{english?'Map appearance':'Aspectul hărții'}<select value={light.mode} onChange={event=>updateLight({...light,mode:event.target.value as MapLightSettings['mode']})}>
           <option value="auto">{english?'AutoCare Automatic':'AutoCare Automat'}</option><option value="day">{english?'AutoCare Premium Day':'AutoCare Premium Zi'}</option><option value="night">{english?'AutoCare Premium Night':'AutoCare Premium Noapte'}</option><option value="schedule">{english?'Custom schedule':'Program personalizat'}</option>
         </select></label>
@@ -609,7 +611,7 @@ export default function RoadMapView({
         {light.mode==='auto'&&<label>{english?'Night starts before sunset':'Noaptea începe înainte de apus'}<select value={light.lead} onChange={event=>updateLight({...light,lead:Number(event.target.value)})}>{[0,10,20,30].map(minutes=><option key={minutes} value={minutes}>{minutes?minutes+' min':english?'At sunset':'La apus'}</option>)}</select></label>}
         {light.mode==='schedule'&&<><label>{english?'Day starts':'Început zi'}<input type="time" required value={light.day} onChange={event=>{if(event.target.value)updateLight({...light,day:event.target.value});}}/></label><label>{english?'Night starts':'Început noapte'}<input type="time" required value={light.night} onChange={event=>{if(event.target.value)updateLight({...light,night:event.target.value});}}/></label></>}
         <button type="button" onClick={()=>setLightSettings(false)}>{english?'Done':'Gata'}</button>
-      </section>;
+      </div></SignatureDialog>;
   if (failed) return <div className="rg-map-fallback" data-map-theme={daylight ? 'day' : 'night'}>
     <RasterRoadMap finder={finder} points={points} mappedRoads={traceRoads} position={position} active={active} visible={visible} english={english} history={history} initialArea={initialArea} cameraTarget={cameraTarget} onAreaChange={onAreaChange} onUserExplore={onUserExplore} autoPoints={autoPoints} onAutoPoint={onAutoPoint} onLocate={onLocate} locating={locating} locationError={locationError} onDestination={onDestination} plannedRoute={plannedRoute} alternateRoutes={alternateRoutes} onSelectRoute={onSelectRoute} destination={destination} routeStart={routeStart}/>
     {!history && <div className="rg-map-modes">{themeToggle}</div>}

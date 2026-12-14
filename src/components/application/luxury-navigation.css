@@ -255,3 +255,7 @@ html body .ac-reference-theme .rg-luxury-odometer strong {color:#eefaff}
     inset:214px auto auto 10px;
   }
 }
+
+.rg-luxury-menu-entry > button:first-child > span { min-width: 0; overflow-wrap: anywhere; }
+.rg-luxury-menu-entry .rg-menu-premium { font-size: .68rem; color: var(--color-primary-ink, var(--color-muted)); }
+.rg-luxury-menu-entry .rg-menu-star { min-width: 44px; min-height: 44px; }

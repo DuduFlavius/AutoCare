@@ -1,5 +1,5 @@
 import {workspaceEntryId} from '@/lib/app-links';
-import { normalizeWorkspaceTab, workspaceVehicleTab } from '@/lib/workspace';
+import { workspaceRouteTab, workspaceVehicleTab } from '@/lib/workspace';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
@@ -7,9 +7,9 @@ import Dashboard from '@/components/dashboard';
 import { PublicShell } from '@/components/public-shell';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Garajul meu', robots: { index: false, follow: false } };
-export default async function Account({searchParams}:{searchParams:Promise<{tab?:string;drive?:string;vehicle?:string;plan?:string;currency?:string;record?:string;thread?:string}>}) {
+export default async function Account({searchParams}:{searchParams:Promise<{tab?:string;category?:string;drive?:string;vehicle?:string;plan?:string;currency?:string;record?:string;thread?:string}>}) {
   const params=await searchParams;
-  const tab=normalizeWorkspaceTab(params.tab);
+  const tab=workspaceRouteTab(params.tab, params.category);
   const record=['Documente','Întreținere','Cheltuieli'].includes(tab)?workspaceEntryId(params.record):undefined;
   const thread=tab==='Centru de suport'?workspaceEntryId(params.thread):undefined;
   let sess;

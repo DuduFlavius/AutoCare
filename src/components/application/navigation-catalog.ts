@@ -63,7 +63,7 @@ const definitions: Definition[] = [
   {id:'Feedback',group:'account',icon:MessageSquare},
 ];
 export interface NavigationModule {
-  id:string; group:string; icon:typeof Database; label:string; description:string; premium:boolean; keywords:string;
+  id:string; group:string; icon:typeof Database; label:string; description:string; premium:boolean; keywords:string; searchOnly?:boolean;
 }
 
 export function navigationModules(language:Language, premium:boolean, preview:boolean):NavigationModule[] {
@@ -77,7 +77,7 @@ export function navigationModules(language:Language, premium:boolean, preview:bo
       (!mode&&route.group==='premium'&&(!premium||!entry?.enabled))) return [];
     return [{id,group,icon,label:(language==='ro'?ro:en)??route[language],
       description:copy?.[language==='ro'?0:1]??entry?.copy??'',
-      premium:!!(entry||mode||id===finderHome)&&id!=='Premium',keywords:[route.ro,route.en,id,keywords].filter(Boolean).join(' ')}];
+      searchOnly:mode==='fuel'||mode==='service',premium:!!(entry||mode||id===finderHome)&&id!=='Premium',keywords:[route.ro,route.en,id,keywords].filter(Boolean).join(' ')}];
   });
 }
 export function findNavigationModules(modules:NavigationModule[],query:string) {

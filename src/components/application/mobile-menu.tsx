@@ -19,7 +19,8 @@ export default function MobileMenu({active, onClose, name, premium, navigate, on
   const [selectedGroup,setSelectedGroup]=useState('');
   const prefs=useNavigationPreferences(preview?'':accountId);
   const items=navigationModules(language,premium,preview);
-  const byId=new Map(items.map(item=>[item.id,item]));
+  const menuItems=items.filter(item=>!item.searchOnly);
+  const byId=new Map(menuItems.map(item=>[item.id,item]));
   const resolve=(ids:string[])=>ids.flatMap(id=>{const item=byId.get(id);return item?[item]:[];});
   const searchResults=query.trim()?findNavigationModules(items,query):null;
   const showTracker=!!onOpenTracker&&(!query.trim()?(!selectedGroup):/trip|track|gps|kilomet|deplas/i.test(query));
@@ -61,7 +62,7 @@ export default function MobileMenu({active, onClose, name, premium, navigate, on
         const starred=prefs.favorites.includes(id);
         return <div key={id} className="rg-luxury-menu-entry">
           <button type="button" aria-current={active===id?'page':undefined} onClick={()=>void select(id)}>
-            <Icon size={19} aria-hidden="true"/><span><strong>{label}{paid&&<small> Premium</small>}</strong>
+            <Icon size={19} aria-hidden="true"/><span><strong>{label}</strong>{paid&&<small className="rg-menu-premium">Premium</small>}
               {description&&<span>{description}</span>}</span><ChevronRight size={15} aria-hidden="true"/>
           </button>
           {!preview&&accountId&&<button type="button" className="rg-menu-star" aria-pressed={starred}
@@ -106,7 +107,7 @@ export default function MobileMenu({active, onClose, name, premium, navigate, on
           </button>
         </div></section>}
         {searchResults?<>{renderGroup(en?'Search results':'Rezultate',searchResults)}{!searchResults.length&&!showTracker&&<p role="status">{en?'No matching modules.':'Niciun modul găsit.'}</p>}</>
-          :selectedGroup?renderGroup(navigationGroups.find(group=>group.id===selectedGroup)?.[language]??'',items.filter(item=>item.group===selectedGroup))
+          :selectedGroup?renderGroup(navigationGroups.find(group=>group.id===selectedGroup)?.[language]??'',menuItems.filter(item=>item.group===selectedGroup))
           :<>
             {renderGroup(en?'Favourites':'Favorite',resolve(prefs.favorites),Star)}
             {renderGroup(en?'Recent':'Recente',resolve(prefs.recents).slice(0,4),Clock3)}

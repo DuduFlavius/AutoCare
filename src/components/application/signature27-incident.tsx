@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useState} from 'react';
-import {Camera, ClipboardList, Cloud, LockKeyhole, ShieldCheck} from 'lucide-react';
+import {Camera, ClipboardList, Cloud, LockKeyhole, Phone, ShieldCheck} from 'lucide-react';
 import {SignatureDialog} from '../signature-form';
 import {ActionMenu} from '../action-menu';
 import {requestConfirmation} from '../premium-dialogs';
@@ -133,6 +133,10 @@ export function IncidentTools({data, accountId, t, cloudEnabled = true, onPasspo
           <button type="button" key={label} aria-current={step===index?'step':undefined} onClick={()=>setStep(index)}><span aria-hidden="true">{index+1}</span>{label}</button>)}
       </nav>
       <div className="ac-v34-incident-editor">
+      <div className="ac-incident-emergency">
+        <p>{t('Persoane rănite sau pericol imediat?','Anyone injured or in immediate danger?')}</p>
+        <a className="button" href="tel:112"><Phone size={17} aria-hidden="true"/>{t('Sună la 112','Call 112')}</a>
+      </div>
       {step===0&&<div className={styles.empty}>
         <strong>{t('Siguranța are prioritate','Safety comes first')}</strong>
         <p>{t('În caz de pericol sau persoane rănite, sună la 112. Completează dosarul doar când ești în siguranță. Acesta nu înlocuiește constatarea amiabilă oficială.', 'If anyone is hurt or in danger, call 112. Complete this file when you are safe. It does not replace an official accident statement.')}</p>

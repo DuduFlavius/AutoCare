@@ -315,3 +315,17 @@ html body .sf-window .sf-actions .sf-primary:not(:disabled) {
 .sf-window .sf2-group > header {display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .sf-window .sf2-group > header h3 {margin:0;padding:0}
 .sig-form-section-icon {display:grid;place-items:center;inline-size:31px;block-size:31px;flex:none;border-radius:9px;background:var(--color-primary-soft);color:var(--color-primary-ink)}
+
+.sf-backdrop[data-sheet] {
+  align-items: end;
+  padding-block-end: max(10px, env(safe-area-inset-bottom));
+}
+.sf-backdrop[data-sheet] .sf-window {
+  max-height: min(78%, 680px);
+}
+.sf-backdrop[data-sheet] .sf-close,
+.sf-backdrop[data-sheet] .sf-body :is(button, input, select) { min-height: 44px; }
+.sd-settings-body { display: grid; gap: 12px; }
+.sd-settings-body label { display: grid; gap: 6px; padding: 0; }
+.sd-settings-body select { width: 100%; }
+.sd-settings-body button { display: flex; align-items: center; gap: 8px; }

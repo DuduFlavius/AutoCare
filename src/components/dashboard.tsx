@@ -45,6 +45,7 @@ import { DocumentVault } from './application/document-vault';
 import './application/mobile-reference.css';
 import './application/workspace-frame.css';
 import './application/maintenance-timeline.css';
+import type {FinderView} from './application/signature28-finders';
 import { UnifiedFinder } from './application/unified-finder';
 import { premiumModuleEntries } from './application/premium-intelligence-hub';
 import {SignatureStudio} from './application/signature34-studio';
@@ -60,7 +61,7 @@ import { ManualSuggestions } from './search-suggestions';
 import { WorkspaceNavigation, WorkspaceLauncher, WorkspaceContext, WorkspacePreferences, WorkspaceModuleHeader } from './app-workspace';
 import { relevantResults } from '@/lib/relevant-search';
 import { canonicalVehicleMake, vehicleMakeAliases } from '@/lib/vehicle-catalog-local';
-import { finderHome, finderMode, finderTabs, normalizeWorkspaceTab, premiumWorkspaceNames, workspaceHref, workspaceSections, workspaceVehicleTab } from '@/lib/workspace';
+import { finderHome, finderMode, finderTabs, normalizeWorkspaceTab, premiumWorkspaceNames, workspaceHref, workspaceRouteTab, workspaceSections, workspaceVehicleTab } from '@/lib/workspace';
 import SiteLanguage from './site-language';
 import ApplicationHome from './application/home';
 import {RacingMaintenance,RacingCalendar} from './application/racing-screens';
@@ -267,13 +268,14 @@ function Dialog({
       <div
         className={className.startsWith('rg-')?className+' dialog':'dialog '+className}
         role="dialog"
+        data-workspace-back
         aria-modal="true"
         aria-labelledby="dialog-title"
         ref={ref}
       >
         <div className="between">
           <h2 id="dialog-title">{title}</h2>
-          <button aria-label="Închide" className="close" onClick={onClose}>
+          <button aria-label="Închide" className="close" data-workspace-back-close onClick={onClose}>
             <X />
           </button>
         </div>
@@ -393,6 +395,20 @@ function MileagePlanner({ data, preview, onUpdated, onError, mileageOnly = false
       </div>
     </section>
   );
+}
+
+function workspaceLayer() {
+  return Array.from(document.querySelectorAll<HTMLElement>('[data-workspace-back]:not([inert]), dialog[open]'))
+    .filter(node=>node.getClientRects().length && !node.closest('[hidden],[inert]')).at(-1);
+}
+
+function closeWorkspaceLayer() {
+  const layer=workspaceLayer();
+  if (!layer) return false;
+  if (layer instanceof HTMLDialogElement) {
+    if (layer.dispatchEvent(new Event('cancel',{cancelable:true}))) layer.close();
+  } else layer.querySelector<HTMLButtonElement>('[data-workspace-back-close]')?.click();
+  return true;
 }
 
 export default function Dashboard({ name: initialName, accountId, previewData, initialTab='Dashboard', initialVehicle, initialDrive, initialRecord, initialThread, smartDriveEnabled=true, localDriveVisualQa=false }: { smartDriveEnabled?:boolean; localDriveVisualQa?:boolean; name: string; accountId?: string; previewData?: Data; initialTab?:string; initialDrive?: string; initialVehicle?: string; initialRecord?:string; initialThread?:string }) {
@@ -547,8 +563,8 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
   useEffect(() => {
     try { const language=window.localStorage.getItem('autocare-language')==='en'?'en':'ro';setLanguage(language);
       if (previewData) setPreferredCurrency(currencyPreference(localStorage.getItem('autocare-display-currency:preview'))); } catch { /* Storage may be unavailable. */ }
-    const t = new URLSearchParams(window.location.search).get('tab');
-    if (t) setTab(normalizeWorkspaceTab(t));
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('tab')) setTab(workspaceRouteTab(params.get('tab'), params.get('category')));
     refresh();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   }, []);
@@ -728,23 +744,35 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     }
   }
   const [drill,setDrill]=useState<{ids:string[];label:string}|null>(null);
-  const workspaceViews = useRef(new Map<string,{filter:string;query:string;recordState:string;categoryFilter:string;period:string;showArchived:boolean;scroll:number}>());
-  async function navigate(t: string, historyMode: 'push' | 'none' = 'push', vehicle: string | null = null, discardConfirmed=false) {
+  const finderView=useRef<FinderView|undefined>(undefined);
+  const saveFinderView=useCallback((view:FinderView)=>{finderView.current=view;},[]);
+  const viewKey = JSON.stringify([tab, vehicleDetail, tab==='Setări' ? settingsPanel : null]);
+  const workspaceDepth = useRef(0);
+  const workspaceViews = useRef(new Map<string,{filter:string;query:string;recordState:string;categoryFilter:string;period:string;showArchived:boolean;drill:typeof drill;scroll:number}>());
+  async function navigate(t: string, historyMode: 'push' | 'none' = 'push', vehicle: string | null = null, discardConfirmed=false, settings?: string | null) {
     t=normalizeWorkspaceTab(t);
 
     if (recordSaving || busy) return false;
     if (recordDirty && !discardConfirmed && !await requestConfirmation(translateApplicationCopy('Ai modificări nesalvate. Vrei să le abandonezi?',locale==='ro-RO'?'ro':'en')))
       return false;
-    workspaceViews.current.set(tab,{filter,query,recordState,categoryFilter,period,showArchived,scroll:window.scrollY});
-    const view=workspaceViews.current.get(t);
+    const currentPanel = androidApk ? 'overview' : 'account';
+    const panel = settings && ['account','device','alerts','help','overview'].includes(settings) ? settings : currentPanel;
+    const targetVehicle = workspaceVehicleTab(t) ? vehicle : null;
+    const targetKey = JSON.stringify([t,targetVehicle,t==='Setări' ? panel : null]);
+    if (targetKey===viewKey) {
+      setLauncherOpen(false);
+      return true;
+    }
+    workspaceViews.current.set(viewKey,{filter,query,recordState,categoryFilter,period,showArchived,drill,scroll:window.scrollY});
+    const view=workspaceViews.current.get(targetKey);
     setLauncherOpen(false);
     setModal(null);
     setRecordDirty(false);
-    setDrill(null);
+    setDrill(view?.drill??null);
     setTab(t);
     if (!previewData && accountId && t!==tab) recordModuleVisit(accountId,t);
-    if(androidApk&&t==='Setări'&&tab!==t)setSettingsPanel('overview');
-    setVehicleDetail(workspaceVehicleTab(t) ? vehicle : null);
+    if(t==='Setări')setSettingsPanel(panel);
+    setVehicleDetail(targetVehicle);
     setFilter(view?.filter||'');
     setQuery(view?.query||'');
     setRecordState(view?.recordState||'');
@@ -753,13 +781,13 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     setShowArchived(view?.showArchived||false);
     setError('');
     setNotice('');
-    const current = new URLSearchParams(window.location.search);
-    if (historyMode === 'push' && (current.get('tab') !== t || current.get('vehicle') !== vehicle))
-      window.history.pushState(
-        null,
-        '',
-        workspaceHref(window.location.pathname+window.location.search,t,vehicle),
-      );
+    if (historyMode === 'push') {
+      workspaceDepth.current++;
+      const href=workspaceHref(window.location.href,t,targetVehicle,t==='Setări' ? panel : null);
+      const state={...window.history.state, autocareDepth:workspaceDepth.current, autocareLayer:false};
+      if (window.history.state?.autocareLayer) window.history.replaceState(state,'',href);
+      else window.history.pushState(state,'',href);
+    }
     return true;
   }
   async function openTripTracker() {
@@ -775,21 +803,67 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
 
   }
   useEffect(()=>{if(!data?.profile.userId)return;try{setActiveVehicleId(sessionStorage.getItem('autocare-active-vehicle:'+data.profile.userId)||'');}catch { /* Selection stays active for this session when storage is blocked. */ }},[data?.profile.userId]);
-  const displayedViewRef = useRef({ tab, vehicleDetail });
-  displayedViewRef.current = { tab, vehicleDetail };
+  const displayedViewRef = useRef({ tab, vehicleDetail, settingsPanel });
+  displayedViewRef.current = { tab, vehicleDetail, settingsPanel };
   const navigationRef = useRef(navigate);
   navigationRef.current = navigate;
+  function goBack(fallback='Dashboard') {
+    if (window.history.state?.autocareLayer || workspaceDepth.current>0) {
+      window.history.back();
+      return;
+    }
+    if (closeWorkspaceLayer()) return;
+    void navigate(fallback);
+  }
+  const openSettingsPanel=(panel:string)=>navigate('Setări','push',null,false,panel);
   useEffect(() => {
-    const back = async () => {
-      const params = new URLSearchParams(window.location.search);
-      const next = params.get('tab') || 'Dashboard';
-      if (await navigationRef.current(next, 'none', params.get('vehicle')) === false) {
-        const { tab: current, vehicleDetail: vehicle } = displayedViewRef.current;
-        window.history.pushState(null, '', workspaceHref(window.location.pathname + window.location.search, current, vehicle));
+    workspaceDepth.current=Number(window.history.state?.autocareDepth)||0;
+    const initial=new URLSearchParams(window.location.search);
+    const initialPanel=initial.get('settings');
+    if(workspaceRouteTab(initial.get('tab'),initial.get('category'))==='Setări' && initialPanel &&
+      ['account','device','alerts','help','overview'].includes(initialPanel)) setSettingsPanel(initialPanel);
+    const previousRestoration=window.history.scrollRestoration;
+    window.history.scrollRestoration='manual';
+    const observer = new MutationObserver(() => {
+      const current=window.history.state;
+      const overlay=workspaceLayer();
+      if (overlay && !current?.autocareLayer) {
+        window.history.pushState({...current,autocareDepth:workspaceDepth.current,autocareLayer:true},'');
+      } else if (!overlay && current?.autocareLayer) {
+        window.history.back();
       }
+    });
+    observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-workspace-back','open','hidden']});
+    const back = async (event:PopStateEvent) => {
+      const {tab:current,vehicleDetail:vehicle,settingsPanel:panel}=displayedViewRef.current;
+      const params = new URLSearchParams(window.location.search);
+      const next = workspaceRouteTab(params.get('tab'),params.get('category'));
+      const nextVehicle=params.get('vehicle');
+      const nextPanel=params.get('settings');
+      const nextDepth=Number(event.state?.autocareDepth)||0;
+      if (next===current && nextVehicle===vehicle && (next!=='Setări'||nextPanel===panel||(!nextPanel&&['overview','account'].includes(panel)))) {
+        workspaceDepth.current=nextDepth;
+        if(!event.state?.autocareLayer && workspaceLayer()) {
+          closeWorkspaceLayer();
+          if(workspaceLayer()?.querySelector('[data-workspace-back-close]:disabled')) {
+            window.history.pushState({...event.state,autocareDepth:nextDepth,autocareLayer:true},'');
+          }
+        }
+        if(event.state?.autocareLayer&&!workspaceLayer()) window.history.replaceState({...event.state,autocareLayer:false},'');
+        return;
+      }
+      const oldDepth=workspaceDepth.current;
+      if (await navigationRef.current(next,'none',nextVehicle,false,nextPanel) === false) {
+        window.history.pushState({...event.state,autocareDepth:oldDepth,autocareLayer:false},'',
+          workspaceHref(window.location.href,current,vehicle,current==='Setări'?panel:null));
+      } else workspaceDepth.current=nextDepth;
     };
     window.addEventListener('popstate', back);
-    return () => window.removeEventListener('popstate', back);
+    return () => {
+      observer.disconnect();
+      window.history.scrollRestoration=previousRestoration;
+      window.removeEventListener('popstate', back);
+    };
   }, []);
   useEffect(()=>{
     setOffline(!navigator.onLine);
@@ -803,10 +877,10 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
     document.title=label+' | AutoCare';
     const frame=requestAnimationFrame(()=>{
       document.getElementById('workspace-page-title')?.focus({preventScroll:true});
-      window.scrollTo({top:workspaceViews.current.get(tab)?.scroll||0,behavior:'instant'});
+      window.scrollTo({top:workspaceViews.current.get(viewKey)?.scroll||0,behavior:'instant'});
     });
     return()=>cancelAnimationFrame(frame);
-  },[tab,language,vehicleDetail]);
+  },[tab,language,viewKey]);
   useEffect(()=>{
     const shortcut=(event:KeyboardEvent)=>{
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'&&!modal&&!recordDirty&&!recordSaving){event.preventDefault();setLauncherOpen(v=>!v);}
@@ -1109,7 +1183,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
       </aside>
       {data&&!previewData&&<NativeTripSync ownerId={data.profile.userId} vehicles={data.vehicles.filter(v=>!v.archived)} onUpdated={refresh} onReview={()=>navigate('Plan întreținere')} english={language==='en'}/>}
       <SiteLanguage language={language} />
-      <ApplicationHeader studio={standalonePremium} android={androidApk} menuOpen={racingMenu} onMenu={()=>setRacingMenu(true)} onHelp={()=>void navigate('Centru de ajutor')} onHome={()=>void navigate('Dashboard')} reference onLanguage={changeLanguage} title={finderPage?finderHome:tab === 'Dashboard' ? (language==='en'?'Home':'Acasă') : (tab==='Feedback utilizatori'?(language==='en'?'User feedback':'Feedback utilizatori'):(workspaceSections.find(s=>s.id===tab)?.[language] ?? tab))} name={name} unread={data?.notifications.filter(n=>!n.readAt).length ?? 0} premium={!!data?.premium} onSearch={()=>setLauncherOpen(true)} onNotifications={()=>navigate('Notificări')} onAccount={()=>navigate('Cont')} onPremium={()=>navigate('Premium')} onSignOut={()=>void signOut()} signingOut={signingOut} preview={!!previewData}/>
+      <ApplicationHeader studio={standalonePremium} android={androidApk} menuOpen={racingMenu} onMenu={()=>setRacingMenu(true)} onHelp={()=>void navigate('Centru de ajutor')} onBack={()=>goBack()} reference onLanguage={changeLanguage} title={finderPage?finderHome:tab === 'Dashboard' ? (language==='en'?'Home':'Acasă') : (tab==='Feedback utilizatori'?(language==='en'?'User feedback':'Feedback utilizatori'):(workspaceSections.find(s=>s.id===tab)?.[language] ?? tab))} name={name} unread={data?.notifications.filter(n=>!n.readAt).length ?? 0} premium={!!data?.premium} onSearch={()=>setLauncherOpen(true)} onNotifications={()=>navigate('Notificări')} onAccount={()=>navigate('Cont')} onPremium={()=>navigate('Premium')} onSignOut={()=>void signOut()} signingOut={signingOut} preview={!!previewData}/>
       <MobileNavigation menuOpen={racingMenu} onMenu={()=>setRacingMenu(true)} tab={tab} navigate={navigate} path={previewData?'/previzualizare':'/cont'} onAdd={()=>setLauncherOpen(true)}/>
       <main id="workspace-main" tabIndex={-1} aria-busy={busy||!data}
         className={
@@ -1186,17 +1260,20 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
             {tab==='Întreținere'&&(emptyModule?<EmptyState module="maintenance" needsVehicle={needsVehicle} onAction={()=>needsVehicle?openVehicleForm():setModal({kind:'service'})}/>:<RacingMaintenance money={moneyDisplay} data={data} vehicleId={filter||primaryVehicleId||''} onVehicle={setFilter} today={nowDate} onOpen={record=>setModal({kind:'service',record})} onCreate={()=>setModal({kind:'service'})}/>)}
             {tab === 'Dashboard' && <ApplicationHome onOpenTracker={(androidApk||webSmartDriveQa)&&smartDriveEnabled?()=>void openTripTracker():undefined} android={androidApk} androidSmartDrive={androidApk&&smartDriveEnabled} onDrill={async (next,vehicleId,ids,label)=>{if(!await navigate(next))return;setFilter(vehicleId);setQuery('');setRecordState('');setCategoryFilter('');setPeriod('all');setShowArchived(false);setDrill({ids,label});setCalendarView('list');}} data={data} name={name} selectedVehicle={primaryVehicleId} onSelectVehicle={selectVehicle} navigate={navigate} onVehicle={id=>navigate('Garaj', 'push', id)} onCreate={(kind,vehicleId)=>{if(vehicleId)setFilter(vehicleId);setModal({kind});}} onRecord={record=>setModal({kind:record.kind as 'document'|'service'|'expense',record})} onRefresh={refresh} money={moneyDisplay} exchangeNote={exchangeNote} preview={!!previewData}/>}
             {tab === 'RCA & Rovinietă' && <RenewalCenter key={data.profile.offsets.join(',')+String(data.profile.emailEnabled)+String(data.profile.pushEnabled)} data={data} vehicleId={filter||primaryVehicleId||''} onVehicle={setFilter} onDocument={(category,record)=>{setRenewalCategory(category);setModal({kind:'document',record});}} onNavigate={async next=>{if(await navigate(next)&&next==='Setări')setSettingsPanel('alerts');}} onPreferences={async profile=>{await act(()=>api('profile','PUT',{timezone:profile.timezone,emailEnabled:profile.emailEnabled,pushEnabled:profile.pushEnabled,afterExpiry:profile.afterExpiry,offsets:profile.offsets,hour:profile.hour}));}} busy={busy} preview={!!previewData}/>}
-            {tab === 'AutoCare AI' && <AutoAiWorkspace onAddVehicle={openVehicleForm} records={data.records} timezone={data.profile.timezone} onNavigate={tab=>void navigate(tab)} onExit={()=>navigate('Dashboard')}
+            {tab === 'AutoCare AI' && <AutoAiWorkspace onAddVehicle={openVehicleForm} records={data.records} timezone={data.profile.timezone} onNavigate={tab=>void navigate(tab)} onExit={()=>goBack()}
               vehicles={activeCars}
               vehicleId={selectActiveVehicle(activeCars, vehicleDetail ?? primaryVehicleId)?.id ?? ''}
               onVehicle={id => navigate('AutoCare AI', 'push', id)}
               pricing={data.pricing} premium={data.premium} available={data.autoAssistantAvailable} preview={!!previewData} onSaved={refresh}
             />}
-            {tab === 'Cont' && <AccountHub data={data} name={name} navigate={navigate} onLanguage={changeLanguage} onSettings={async panel=>{if(await navigate('Setări'))setSettingsPanel(panel);}} onSignOut={()=>void signOut()} signingOut={signingOut} preview={!!previewData}/>}
+            {tab === 'Cont' && <AccountHub data={data} name={name} navigate={navigate} onLanguage={changeLanguage} onSettings={openSettingsPanel} onSignOut={()=>void signOut()} signingOut={signingOut} preview={!!previewData}/>}
             {tab === 'Istoric auto' && <VehicleJournal money={moneyDisplay} data={data} open={record=>setModal({kind:record.kind as 'document'|'service'|'expense',record})}/>}
         {tab === 'Garaj' && vehicleDetail && (
           <section className="ac-vehicle-profile" aria-label={language === 'en' ? 'Vehicle profile' : 'Profilul vehiculului'}>
-            <button className="studio-text-button" type="button" onClick={() => navigate('Garaj')}>{language === 'en' ? '← Back to garage' : '← Înapoi în garaj'}</button>
+            <button className="studio-text-button" type="button" onClick={() => goBack('Garaj')}>{language === 'en' ? '← Back to garage' : '← Înapoi în garaj'}</button>
+            {data.vehicles.some(car=>car.id===vehicleDetail)&&<button type="button" className="ac-garage-passport" onClick={async()=>{
+              if(await navigate('Documente'))setFilter(vehicleDetail);
+            }}><Files size={17}/> {language==='en'?'Vehicle documents':'Documentele vehiculului'} <ChevronRight size={16}/></button>}
             {data.premium&&passportEnabled()&&activeCars.some(car=>car.id===vehicleDetail)&&<button type="button" className="ac-garage-passport" onClick={()=>navigate('Digital Passport','push',vehicleDetail)}><Files size={17}/> Digital Passport <ChevronRight size={16}/></button>}
             {data.vehicles.some(car => car.id === vehicleDetail) ? (
             <VehicleSheet
@@ -1254,11 +1331,11 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
             )}
             {finderPage && (accountId&&activeFinderMode&&finderModes.includes(activeFinderMode)
                 ?<UnifiedFinder key={accountId} mode={activeFinderMode} modes={finderModes} data={data} language={language}
-                  accountId={accountId} money={moneyDisplay} navigate={navigate} onMode={mode=>void navigate(finderTabs[mode])}
+                  accountId={accountId} money={moneyDisplay} navigate={navigate} onBack={()=>goBack()} view={finderView.current} onView={saveFinderView} onMode={mode=>void navigate(finderTabs[mode])}
                   smartDriveAvailable={(androidApk||webSmartDriveQa)&&smartDriveEnabled}/>
                 :<section className="ac-empty-premium"><h2>{language==='en'?'Finder unavailable':'Finder indisponibil'}</h2>
                   <button type="button" onClick={()=>navigate('Premium')}>AutoCare Premium</button></section>)}
-            {standalonePremium && !finderPage && <SignatureStudio tab={tab} language={language} preview={!!previewData} premium={data.premium} navigate={navigate}>
+            {standalonePremium && !finderPage && <SignatureStudio tab={tab} language={language} preview={!!previewData} premium={data.premium} navigate={navigate} onBack={()=>goBack('Premium')}>
               {data.premium && premiumModuleEntries(language,!!previewData).some(entry=>entry.enabled&&entry.name===tab) ? <>
                 {tab==='Digital Passport'&&<DigitalPassport key={data.profile.userId+':'+(vehicleDetail||'primary')} data={data} today={nowDate}
                   currency={currency} preview={!!previewData} money={moneyDisplay} initialVehicleId={vehicleDetail}
@@ -1283,7 +1360,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                 {tab==='Mechanic AI'&&<>
                   <AutoAiWorkspace mechanic vehicles={activeCars} premium={data.premium} available={data.autoAssistantAvailable}
                     vehicleId={selectActiveVehicle(activeCars,vehicleDetail??primaryVehicleId)?.id??''} onVehicle={id=>navigate('Mechanic AI','push',id)}
-                    onAddVehicle={openVehicleForm} preview={!!previewData} onSaved={refresh} onExit={()=>navigate('Premium')}
+                    onAddVehicle={openVehicleForm} preview={!!previewData} onSaved={refresh} onExit={()=>goBack('Premium')}
                     records={data.records} timezone={data.profile.timezone} onNavigate={next=>void navigate(next)}/>
                 </>}
                 {tab!=='Mechanic AI'&&!previewData&&accountId&&<PremiumModule tab={tab} data={data} accountId={accountId} language={language} money={moneyDisplay}
@@ -1768,7 +1845,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
             {tab==='Plan întreținere'&&!androidApk&&!webSmartDriveQa&&(!data.recentTrips.length?<EmptyState module="smartdrive"
               note={['Navigația și înregistrarea traseelor sunt disponibile în aplicația AutoCare pentru Android.','Navigation and trip recording are available in the AutoCare Android app.']}
               action={['Descoperă aplicația Android','Explore the Android app']} onAction={()=>window.location.assign(language==='en'?'/en/download':'/descarca')}/>:<section className="ac-home-smartdrive"><h2>SmartDrive GPS</h2><p>{language==='en'?'Navigation and trip recording are available in the AutoCare Android app.':'Navigația și înregistrarea traseelor sunt disponibile în aplicația AutoCare pentru Android.'}</p><a className="primary" href="/aplicatie-auto">{language==='en'?'Install AutoCare for Android':'Instalează AutoCare pentru Android'}</a><button type="button" onClick={()=>navigate('Kilometraj')}>{language==='en'?'Mileage and trip history':'Kilometraj și istoric trasee'}</button></section>)}
-            {(androidApk||webSmartDriveQa)&&(smartDriveEnabled?(smartDriveOpened||tab==='Plan întreținere')&&<div hidden={tab!=='Plan întreținere'}><MileagePlanner onExit={()=>{void navigate('Dashboard');}} data={data} preview={!!previewData} onUpdated={refresh} onError={setError} driveVisible={tab==='Plan întreținere'} initialDrive={initialDrive} trackerRequest={trackerRequest}/></div>:tab==='Plan întreținere'&&<SmartDriveMaintenance english={language==='en'} onBack={()=>navigate('Acasă')}/>)}
+            {(androidApk||webSmartDriveQa)&&(smartDriveEnabled?(smartDriveOpened||tab==='Plan întreținere')&&<div hidden={tab!=='Plan întreținere'}><MileagePlanner onExit={()=>goBack()} data={data} preview={!!previewData} onUpdated={refresh} onError={setError} driveVisible={tab==='Plan întreținere'} initialDrive={initialDrive} trackerRequest={trackerRequest}/></div>:tab==='Plan întreținere'&&<SmartDriveMaintenance english={language==='en'} onBack={()=>goBack()}/>)}
             {tab === 'Notificări' && (
               <div className="sig-alert-layout">
                 <aside className="sig-alert-index"><section className="ac-notification-toolbar" data-workspace-ui><span><BellRing size={24} strokeWidth={1.6}/><b>{data.notifications.filter(row=>!row.readAt).length}</b></span><h2>{data.notifications.some(row=>!row.readAt)?(language==='en'?'Your new notifications':'Notificările tale noi'):(language==='en'?'You are up to date':'Ești la zi')}</h2><p>{language==='en'?'Your vehicle deadlines and important alerts, in one place.':'Termenele mașinii și alertele importante, într-un singur loc.'}</p><button className="ac-m-primary" type="button" disabled={busy||!!previewData} onClick={()=>void act(registerPush,language==='en'?'Notifications activated on this device.':'Notificările au fost activate pe acest dispozitiv.') }><BellRing size={18}/>{language==='en'?'Activate notifications':'Activează notificările'}</button></section>
@@ -1794,7 +1871,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                 <section className="card autocare-notifications">
                   <div className="autocare-notifications-header">
                     <div><h3>{language === 'en' ? 'Your alerts' : 'Alertele tale'}</h3><p>{language === 'en' ? 'Review, mark as read or dismiss.' : 'Consultă, marchează ca citite sau elimină alertele.'}</p></div>
-                    <button type="button" className="autocare-notifications-settings" onClick={async () => { if (await navigate('Setări')) setSettingsPanel('alerts'); }}>
+                    <button type="button" className="autocare-notifications-settings" onClick={()=>openSettingsPanel('alerts')}>
                       {language === 'en' ? 'Preferences' : 'Preferințe'}
                     </button>
                   </div>
@@ -1828,12 +1905,13 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
               </div>
             )}
             {tab === 'Centru de suport' && (
-              <RacingSupport initialThread={initialThread} accountId={accountId} role={data.profile.role} preview={!!previewData} onHelp={()=>void navigate('Centru de ajutor')} onFeedback={()=>navigate('Feedback')} onBack={()=>void navigate('Dashboard')} />
+              <RacingSupport initialThread={initialThread} accountId={accountId} role={data.profile.role} preview={!!previewData} onHelp={()=>void navigate('Centru de ajutor')} onFeedback={()=>navigate('Feedback')} onBack={()=>goBack()} />
             )}
             {tab==='Abonament'&&<><PlayBillingPanel onUpdated={()=>refresh(true)}/><SubscriptionPage data={data} language={language} busy={busy} invoices={invoices} portal={()=>void act(async()=>{if(hasPlayBilling())throw new Error('Gestionează abonamentul din Google Play.');if(previewData)throw new Error('Disponibil în contul autentificat.');const out=await api('billing/portal','POST');window.location.assign(out.url);},'')} checkout={startCheckout}/></>}
             {tab==='Rapoarte'&&(data.premium?<PremiumDownloads android={androidApk} data={data} language={language} currency={currency} rate={currentRate} preview={!!previewData} navigate={navigate}/>:<section className="card studio-report-intro"><Download size={32}/><h2>{language==='en'?'Reports, ready when you need them.':'Rapoartele tale, gata când ai nevoie.'}</h2><p>{language==='en'?'PDF and CSV reports are included with Premium. Your personal data export remains free in account settings.':'Rapoartele PDF și CSV sunt incluse cu Premium. Exportul datelor personale rămâne gratuit în setările contului.'}</p><button className="primary" onClick={()=>navigate('Premium')}>{language==='en'?'Compare plans':'Compară planurile'}</button></section>)}
             {tab === 'Premium' && (
               <Membership
+                onOpenTracker={()=>void openTripTracker()}
                 smartDriveAvailable={(androidApk || webSmartDriveQa) && smartDriveEnabled}
                 language={language}
                 currency={currency}
@@ -1877,7 +1955,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                 ] as const).map(([group,enGroup,items])=><section key={group}>
                   <h3>{language==='en'?enGroup:group}</h3>
                   <div>{items.map(([id,ro,en,description,enDescription,Icon])=><button type="button" key={id}
-                    aria-expanded={settingsPanel===id} aria-controls="a21-settings-panel" onClick={()=>setSettingsPanel(value=>value===id?'overview':id)}>
+                    aria-expanded={settingsPanel===id} aria-controls="a21-settings-panel" onClick={()=>void openSettingsPanel(settingsPanel===id?'overview':id)}>
                     <span className="a21-tile-icon"><Icon size={20} aria-hidden="true"/></span>
                     <span><strong>{language==='en'?en:ro}</strong><small>{language==='en'?enDescription:description}</small></span><ChevronRight size={17} aria-hidden="true"/>
                   </button>)}</div>
@@ -1886,7 +1964,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                 {([
                   ['account','Setări cont','Account Settings',Shield],['alerts','Notificări și email','Notifications & email',BellRing],
                   ['device','Aplicație și afișare','App & display',SlidersHorizontal],['help','Ajutor','Help',MessageSquare],
-                ] as const).map(([id,ro,en,Icon])=><button type="button" key={id} aria-current={settingsPanel===id?'page':undefined} onClick={()=>setSettingsPanel(id)}>
+                ] as const).map(([id,ro,en,Icon])=><button type="button" key={id} aria-current={settingsPanel===id?'page':undefined} onClick={()=>void openSettingsPanel(id)}>
                   <Icon size={18} aria-hidden="true"/><span>{language==='en'?en:ro}</span><ChevronRight size={15} aria-hidden="true"/>
                 </button>)}
               </nav>}

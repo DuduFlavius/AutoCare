@@ -167,3 +167,79 @@
 .rg-s35-atlas-results :is(.ac-finder-inline a,.ac-discovery-list-tools input):focus-visible {
   outline:2px solid #4693af;outline-offset:2px;
 }
+
+.ac-directory-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border: 1px solid var(--s35-line);
+  border-radius: 14px;
+  background: var(--s35-paper);
+}
+.ac-directory-row .rg-s35-directory-item {
+  height: auto;
+  min-height: 60px;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.ac-directory-row .rg-s35-directory-item strong { overflow-wrap: anywhere; }
+.ac-directory-row .rg-s35-directory-icon {
+  background: color-mix(in srgb, var(--color-primary) 12%, var(--s35-paper));
+  color: var(--color-primary-ink, var(--color-primary));
+}
+.ac-directory-star {
+  margin-inline-end: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--s35-ink);
+}
+.ac-directory-star[aria-pressed=true] svg { fill: currentColor; }
+.ac-directory-tracker {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  width: fit-content;
+}
+
+.ac-incident-emergency {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+.ac-incident-emergency p { margin: 0; }
+.ac-incident-emergency a { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; }
+.ac-fleet-sections,.ac-family-access-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 12px; }
+.ac-fleet-sections button,.ac-family-access-filters button { display: flex; gap: 8px; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
+.ac-fleet-sections button[aria-pressed=true],.ac-family-access-filters button[aria-pressed=true] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-ink);
+}
+.ac-fleet-unconfigured { display: flex; gap: 10px; align-items: flex-start; padding: 12px; }
+.ac-fleet-unconfigured svg { flex: none; }
+.ac-fleet-unconfigured p { margin: 0; }
+
+@media (max-width: 430px) {
+  .ac-v34-incident-flow .ac-v34-incident-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ac-v34-incident-flow .ac-v34-incident-steps button {
+    display: flex;
+    min-height: 44px;
+    padding-inline: 8px !important;
+    gap: 7px;
+    text-align: start;
+    font-size: .83rem;
+  }
+}

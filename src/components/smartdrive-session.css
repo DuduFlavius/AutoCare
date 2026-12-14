@@ -468,7 +468,6 @@
 .sd-live-cockpit.rg-smartdrive-map[data-guiding=true] .rg-map-modes {
   top:calc(var(--sd-guidance-controls-top) + 58px);inset-inline-end:max(12px,env(safe-area-inset-right));flex-direction:column;
 }
-.sd-live-cockpit.rg-smartdrive-map[data-guiding=true] .rg-navigation-tools { display:none }
 @media (max-height:450px) {
   .sd-live-cockpit.rg-smartdrive-map[data-guiding=true] .rg-map-modes { flex-direction:row }
 }
@@ -510,4 +509,108 @@
 .sd-live-cockpit.rg-smartdrive-map .sd-tracker-entry[data-standalone=true] {
   margin:4px auto; width:fit-content; min-height:44px; padding:4px 12px;
   border-radius:999px; background:transparent; color:inherit;
+}
+
+/* The corner rail reserves separate space for zoom, audio and recenter. */
+.sd-live-cockpit.rg-smartdrive-map {
+  --sd-edge: max(10px, env(safe-area-inset-right));
+  --sd-zoom-top: calc(max(10px, env(safe-area-inset-top)) + 53px);
+}
+.sd-live-cockpit.rg-smartdrive-map[data-guiding=true] {
+  --sd-zoom-top: calc(env(safe-area-inset-top) + 10px);
+}
+.sd-live-cockpit.rg-smartdrive-map .rg-navigation-canvas :is(.leaflet-top.leaflet-right, .maplibregl-ctrl-top-right) {
+  top: var(--sd-zoom-top);
+  right: var(--sd-edge);
+}
+.sd-live-cockpit.rg-smartdrive-map .rg-navigation-canvas :is(.leaflet-control-zoom, .maplibregl-ctrl-group) {
+  margin: 0;
+  display: grid;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid #718a97;
+  box-shadow: 0 3px 12px #132a3940;
+}
+.sd-live-cockpit.rg-smartdrive-map .rg-navigation-canvas :is(.leaflet-control-zoom a, .maplibregl-ctrl-zoom-in, .maplibregl-ctrl-zoom-out) {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  display: grid;
+  place-items: center;
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1;
+  background: #142e3c !important;
+  color: #f2f7ff !important;
+}
+.sd-live-cockpit .maplibregl-ctrl-group :is(.maplibregl-ctrl-zoom-in, .maplibregl-ctrl-zoom-out) .maplibregl-ctrl-icon {
+  display: none;
+}
+.sd-live-cockpit .maplibregl-ctrl-zoom-in::before { content: '+'; }
+.sd-live-cockpit .maplibregl-ctrl-zoom-out::before { content: '−'; }
+.sd-live-cockpit .maplibregl-ctrl-group :is(.maplibregl-ctrl-zoom-out, .leaflet-control-zoom-out) { border-top: 1px solid #577485; }
+.sd-live-cockpit.rg-smartdrive-map .rg-navigation-canvas .rg-navigation-audio {
+  top: calc(var(--sd-zoom-top) + 98px);
+  right: var(--sd-edge);
+  width: 44px;
+  height: 44px;
+}
+.sd-live-cockpit.rg-smartdrive-map .rg-navigation-canvas .rg-map-modes {
+  top: auto;
+  bottom: 14px;
+  right: calc(var(--sd-edge) + 57px);
+  flex-direction: row;
+}
+.sd-live-cockpit.rg-smartdrive-map .rg-navigation-canvas .ac-road-map-center {
+  right: var(--sd-edge);
+  bottom: 14px;
+}
+.sd-live-cockpit.rg-smartdrive-map .sd-drive-menu {
+  display: grid;
+  place-items: center;
+  background: #142e3c;
+  color: #f2f7ff;
+  padding: 0;
+  border: 1px solid #718a97;
+  min-width: 44px;
+  min-height: 44px;
+}
+.sd-live-cockpit.rg-smartdrive-map[data-guiding=true] .sd-drive-menu {
+  top: calc(var(--sd-zoom-top) + 148px);
+  right: var(--sd-edge);
+}
+.sd-live-cockpit.rg-smartdrive-map[data-guiding=true] .rg-guidance-turn {
+  inset-inline-end: calc(var(--sd-edge) + 54px);
+}
+.sd-live-cockpit.rg-smartdrive-map .rg-navigation-sidebar[data-open=true] {
+  inset: auto max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) auto;
+  width: min(24rem, calc(100% - 16px));
+  max-height: min(60%, 30rem);
+  overflow: auto;
+}
+.sd-live-cockpit.rg-smartdrive-map .sd-session-notices {
+  position: static;
+  inset: auto;
+  overflow-wrap: anywhere;
+}
+@media (max-height: 420px) {
+  .sd-live-cockpit.rg-smartdrive-map .rg-navigation-canvas .rg-map-modes { left: 10px; right: auto; }
+}
+.sd-live-cockpit.rg-smartdrive-map .rg-navigation-canvas :is(.leaflet-control-zoom a, .maplibregl-ctrl-zoom-in, .maplibregl-ctrl-zoom-out) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.sd-live-cockpit.rg-smartdrive-map[data-android-apk=true][data-guiding=true] .rg-navigation-canvas :is(.ac-road-map-center, .rg-map-modes) {
+  bottom: calc(var(--nav-bottom-height, 105px) + max(16px, env(safe-area-inset-bottom)));
+}
+.sd-live-cockpit.rg-smartdrive-map[data-typing=true] .sd-drive-menu { visibility: hidden; }
+
+.ac-reference-theme .sd-live-cockpit[data-native-fullscreen=true][data-guiding=true] .rg-navigation-canvas::before {
+  content: none;
+}
+html:is([data-autocare-navigation-active=true], [data-autocare-smartdrive-screen=true]) .sf-backdrop[data-sheet] {
+  z-index: 11010;
 }

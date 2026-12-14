@@ -10,6 +10,7 @@ import {
   workspaceGroups,
   normalizeWorkspaceTab,
   workspaceHref,
+  workspaceRouteTab,
   normalizeWorkspaceSearch,
 } from '../src/lib/workspace';
 test('Application navigation preserves every existing functional section, including mileage', () => {
@@ -88,10 +89,16 @@ test('AutoCare AI URLs preserve the selected vehicle', () => {
 
 test('Finder and existing Premium bookmarks remain independently addressable',()=>{
   assert.equal(normalizeWorkspaceTab(finderHome),finderHome);
-  for(const mode of ['fuel','service','parking'] as const){
-    const href=workspaceHref('/cont',finderTabs[mode]);
-    const entry=new URL(href,'https://autocare.invalid').searchParams.get('tab');
-    assert.equal(finderMode(normalizeWorkspaceTab(entry)),mode);
+  for(const [mode,tab] of Object.entries(finderTabs)){
+    const href=workspaceHref('/cont',tab);
+    const entry=new URL(href,'https://autocare.invalid').searchParams;
+    assert.equal(entry.get('tab'),finderHome);
+    assert.equal(entry.get('category'),mode);
+    assert.equal(workspaceRouteTab(entry.get('tab'),entry.get('category')),tab);
+    assert.equal(workspaceRouteTab(tab),tab);
+    assert.equal(workspaceHref(href,'Garaj'),'/cont?tab=Garaj');
   }
+  assert.equal(workspaceRouteTab(finderHome,'__proto__'),finderHome);
+  assert.equal(workspaceRouteTab('Garaj','fuel'),'Garaj');
   assert.equal(finderMode('AutoCare Money'),undefined);
 });

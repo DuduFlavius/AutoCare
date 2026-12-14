@@ -88,11 +88,22 @@ export function normalizeWorkspaceTab(value: string | null | undefined) {
   return workspaceSections.some((s) => s.id === tab) || tab === 'Administrare' || tab === 'Feedback utilizatori' ? tab : 'Dashboard';
 }
 export const workspaceVehicleTab=(tab:string)=>['Garaj','AutoCare AI','Digital Passport','AutoCare Scan','Mechanic AI'].includes(tab);
-export function workspaceHref(path: string, tab: string, vehicle?: string | null) {
+export function workspaceRouteTab(tab: string | null | undefined, category?: string | null) {
+  if (tab === finderHome && category && Object.hasOwn(finderTabs, category)) {
+    return finderTabs[category as FinderMode];
+  }
+  return normalizeWorkspaceTab(tab);
+}
+export function workspaceHref(path: string, tab: string, vehicle?: string | null, settings?: string | null) {
   const url = new URL(path, 'https://autocare.invalid');
   const section = normalizeWorkspaceTab(tab);
-  if(url.searchParams.get('tab')!==section)url.hash='';
-  url.searchParams.set('tab', section);
+  const mode = finderMode(section);
+  if(workspaceRouteTab(url.searchParams.get('tab'), url.searchParams.get('category'))!==section)url.hash='';
+  url.searchParams.set('tab', mode ? finderHome : section);
+  if (mode) url.searchParams.set('category', mode);
+  else url.searchParams.delete('category');
+  if (section === 'Setări' && settings) url.searchParams.set('settings', settings);
+  else url.searchParams.delete('settings');
   if (workspaceVehicleTab(section) && vehicle) url.searchParams.set('vehicle', vehicle);
   else url.searchParams.delete('vehicle');
   return url.pathname + url.search + url.hash;

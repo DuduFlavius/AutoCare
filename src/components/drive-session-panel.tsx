@@ -35,13 +35,13 @@ export function DriveSessionPanel({session,english=false,children,compact=false,
    <dl className="sd-session-metrics sd-session-summary">{metrics(rows.filter(row=>compact?(review?['distance','time','average']:['distance','time']).includes(row.key):['speed','distance','time','signal'].includes(row.key)))}</dl>
    <div className="sd-session-actions">{session.controls}{session.finishControl}</div>
   </div>
-  <section id={detailsId} className="sd-session-sheet" hidden={!expanded||suspendDetails} aria-label={t('Detalii sesiune','Session details')}>
+  <section id={detailsId} className="sd-session-sheet" data-workspace-back hidden={!expanded||suspendDetails} aria-label={t('Detalii sesiune','Session details')}>
    <header onPointerDown={event=>{touchStart.current=event.clientY;event.currentTarget.setPointerCapture(event.pointerId);}}
     onPointerCancel={()=>{touchStart.current=null;}}
     onPointerUp={event=>{if(touchStart.current!=null&&event.clientY-touchStart.current>36)setExpanded(false);touchStart.current=null;}}>
     <span className="sd-sheet-grip" aria-hidden="true"/>
     <strong>{t('Detalii sesiune','Session details')}</strong>
-    <button type="button" className="sd-sheet-close" aria-label={t('Închide detaliile','Close details')} onPointerDown={event=>event.stopPropagation()} onClick={()=>setExpanded(false)}><X size={20}/></button>
+    <button type="button" className="sd-sheet-close" data-workspace-back-close aria-label={t('Închide detaliile','Close details')} onPointerDown={event=>event.stopPropagation()} onClick={()=>setExpanded(false)}><X size={20}/></button>
    </header>
    <dl className="sd-session-metrics sd-session-detail">
     {metrics(rows.filter(row=>compact||['average','maximum'].includes(row.key)))}
