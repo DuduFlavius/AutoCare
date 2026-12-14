@@ -295,3 +295,88 @@ html body #workspace-main .rg-s35-atlas[data-unified=true] #finder-map .sd-map-l
   padding:4px 8px;border:1px solid var(--color-border);border-radius:8px;
   background:var(--color-primary-soft);color:var(--color-primary-ink);font-size:.77rem;
 }
+
+/* Finder is a dedicated cockpit. Theme and spacing changes stay inside this view. */
+html:has(.rg-finder-cockpit) {overflow:hidden;overscroll-behavior:none}
+.app-shell:has(.rg-finder-cockpit) > :is(.rg-sidebar,.rg-app-header,.rg-mobile-dock,.ws-skip) {display:none}
+html body .app-shell #workspace-main .rg-s35-atlas.rg-finder-cockpit[data-unified=true] {
+  position:absolute;inset:0;z-index:2;height:100%;max-height:none;min-height:0;box-sizing:border-box;
+  width:100%;margin:0;padding:0;border:0;border-radius:0;
+  background:var(--color-bg);
+}
+html body #workspace-main .rg-finder-cockpit[data-unified=true] .rg-s35-atlas-layout {
+  gap:0;grid-template-columns:minmax(310px,.29fr) minmax(0,.71fr);
+  grid-template-areas:"controls controls" "results map";
+}
+#workspace-main .rg-finder-cockpit :is(.rg-s35-atlas-controls,.rg-s35-atlas-map,.rg-s35-atlas-results) {
+  border-radius:0;margin:0;
+}
+#workspace-main .rg-finder-cockpit .rg-s35-atlas-controls {
+  position:relative;z-index:10;
+  padding:max(8px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left));
+  box-shadow:0 6px 20px #061b2b30;
+}
+.rg-finder-masthead {display:flex;align-items:center;gap:12px;color:#f4fcff}
+.rg-finder-masthead h1 {margin:0;font-size:clamp(1.05rem,2vw,1.35rem);font-weight:730}
+.rg-finder-masthead > button {
+  display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;
+  border:1px solid #5b8092;border-radius:13px;background:#183c50;color:#effbff;
+}
+.rg-finder-gps-state {margin-inline-start:auto;display:inline-flex;align-items:center;gap:6px;color:#d9e8ef;font-size:.73rem}
+.rg-finder-gps-state > span {width:7px;height:7px;border-radius:50%;background:#c9a469}
+.rg-finder-gps-state[data-ready=true] > span {background:#91f0e2}
+.rg-finder-cockpit .ac-finder-suggestions {max-height:min(320px,35dvh);overscroll-behavior:contain}
+.rg-finder-cockpit .ac-finder-suggestions li {display:flex;align-items:center}
+.rg-finder-cockpit .ac-finder-suggestions li > button:first-child {flex:1;min-width:0}
+.rg-finder-cockpit button.rg-finder-area-star {display:grid;place-items:center;width:44px;flex:none}
+.rg-finder-area-star[aria-pressed=true] svg {fill:currentColor}
+.rg-finder-cockpit .ac-auto-point-pin[data-user-pin=true]::before {
+  content:"";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);
+  width:var(--finder-gps-diameter,0px);height:var(--finder-gps-diameter,0px);border-radius:50%;
+  border:1px solid #2889df80;background:#2889df28;pointer-events:none;
+}
+.rg-finder-cockpit .ac-auto-point-pin[data-user-pin=true]::after {content:none}
+#workspace-main .rg-finder-cockpit .rg-s35-atlas-results {
+  padding:12px 14px max(12px,env(safe-area-inset-bottom));background:var(--color-surface);
+}
+@media (max-width:900px) {
+  html body #workspace-main .rg-finder-cockpit[data-unified=true] .rg-s35-atlas-layout {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"controls" "map" "results";
+    grid-template-rows:auto minmax(0,1fr) calc(96px + env(safe-area-inset-bottom));
+  }
+  html body #workspace-main .rg-finder-cockpit[data-unified=true][data-finder=parking] .rg-s35-atlas-layout {grid-template-rows:auto minmax(0,1fr) calc(124px + env(safe-area-inset-bottom))}
+  html body #workspace-main .rg-finder-cockpit[data-unified=true][data-finder=inspection] .rg-s35-atlas-layout {grid-template-rows:auto minmax(0,1fr) min(190px,32dvh)}
+  #workspace-main .rg-finder-cockpit .rg-s35-atlas-results {border-radius:18px 18px 0 0;max-height:none;min-height:0}
+  #workspace-main .rg-finder-cockpit[data-sheet-level="1"] .rg-s35-atlas-results {height:min(38dvh,350px)}
+  #workspace-main .rg-finder-cockpit[data-sheet-level="2"] .rg-s35-atlas-results {height:62dvh}
+  #workspace-main .rg-finder-cockpit .ac-discovery-grip {touch-action:none}
+  #workspace-main .rg-finder-cockpit .rg-finder-search-here {inset-block-start:18px}
+  .rg-finder-cockpit .ac-finder-search input {font-size:16px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .rg-finder-cockpit {animation:finder-enter .18s ease-out}
+  @keyframes finder-enter {from{opacity:0}to{opacity:1}}
+}
+
+html body .app-shell.ac-workspace.ac-studio.ac-reference-theme main.main#workspace-main:has(.rg-finder-cockpit) {
+  position:fixed!important;inset:0!important;z-index:90;
+  width:100%!important;height:100dvh!important;max-width:none!important;
+  min-height:0!important;margin:0!important;margin-inline:0!important;padding:0!important;overflow:hidden!important;
+}
+html body .app-shell:has(.rg-finder-cockpit) > :is(.rg-sidebar,.rg-app-header,.rg-mobile-dock,.ws-skip) {display:none!important}
+#workspace-main .rg-finder-cockpit .rg-s35-atlas-controls {grid-area:controls}
+#workspace-main .rg-finder-cockpit .rg-s35-atlas-map {grid-area:map}
+#workspace-main .rg-finder-cockpit .rg-finder-masthead h1 {color:#f4fcff!important}
+html body #workspace-main .rg-finder-cockpit #finder-map .rg-map-modes {inset-block-start:10px}
+html body #workspace-main .rg-finder-cockpit #finder-map .sd-map-light {inset-block-start:64px;max-height:calc(100% - 78px)}
+html body #workspace-main .rg-finder-cockpit #finder-map .rg-finder-recenter {inset-block-start:114px}
+#workspace-main .rg-finder-cockpit #finder-map :is(.maplibregl-ctrl-top-right,.leaflet-top.leaflet-right) {top:8px}
+#workspace-main .rg-finder-cockpit #finder-map .rg-map-fallback-note {top:13px}
+#workspace-main .rg-finder-cockpit #finder-map .rg-finder-picking {top:65px}
+@media (max-width:900px) {
+  #workspace-main .rg-finder-cockpit .rg-s35-atlas-results {grid-area:results;height:100%}
+  #workspace-main .rg-finder-cockpit[data-sheet-level="0"] .rg-s35-atlas-results {position:relative;inset:auto}
+  #workspace-main .rg-finder-cockpit[data-sheet-level="1"] .rg-s35-atlas-results {height:min(38dvh,350px)}
+  #workspace-main .rg-finder-cockpit[data-sheet-level="2"] .rg-s35-atlas-results {height:62dvh}
+}

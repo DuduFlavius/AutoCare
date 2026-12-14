@@ -547,7 +547,10 @@ export default function RoadMapView({
         element.title = label;
         element.style.setProperty('--poi-color', category.color);
         if(point.mapOrigin)element.dataset.originPin='true';
-        if(point.mapUser)element.dataset.userPin='true';
+        if(point.mapUser){
+          element.dataset.userPin='true';
+          if(point.mapAccuracyPixels!==undefined)element.style.setProperty('--finder-gps-diameter',(point.mapAccuracyPixels*2)+'px');
+        }
         if(point.mapSelected)element.dataset.selectedPin='true';
         if(point.mapVehicle)element.dataset.vehiclePin='true';
         element.dataset.pointCategory=point.category;

@@ -342,7 +342,10 @@ export default function RasterRoadMap({
         dot.className = 'ac-auto-point-pin';
         dot.style.setProperty('--poi-color', category.color);
         if(point.mapOrigin)dot.dataset.originPin='true';
-        if(point.mapUser)dot.dataset.userPin='true';
+        if(point.mapUser){
+          dot.dataset.userPin='true';
+          if(point.mapAccuracyPixels!==undefined)dot.style.setProperty('--finder-gps-diameter',point.mapAccuracyPixels+'px');
+        }
         if(point.mapSelected)dot.dataset.selectedPin='true';
         if(point.mapVehicle)dot.dataset.vehiclePin='true';
         dot.dataset.pointCategory=point.category;

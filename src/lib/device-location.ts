@@ -26,6 +26,19 @@ async function ensurePreciseLocation(driver: GeolocationPlugin = Geolocation) {
   }
   if (permissions.location !== 'granted') throw { code: 'PRECISE_LOCATION_REQUIRED' };
 }
+/** Inspect permission without asking on behalf of a screen opened from navigation. */
+export async function deviceLocationPermission():Promise<PermissionState|'unknown'> {
+  if(nativeLocation()){
+    try{
+      const {location}=await Geolocation.checkPermissions();
+      return location==='granted'||location==='denied'?location:'prompt';
+    }catch(error){return locationFailure(error).code===1?'denied':'unknown';}
+  }
+  if(!navigator.geolocation)return 'denied';
+  try{return (await navigator.permissions?.query({name:'geolocation'}))?.state??'unknown';}
+  catch{return 'unknown';}
+}
+
 export function getDevicePosition(ok: PositionCallback, fail: PositionErrorCallback) {
   if (!nativeLocation()) {
     if (!navigator.geolocation) { fail(locationFailure(null)); return; }

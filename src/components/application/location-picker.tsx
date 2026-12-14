@@ -1,12 +1,12 @@
 'use client';
 
 import {useEffect,useId,useRef,useState} from 'react';
-import {LocateFixed, MapPin, Search} from 'lucide-react';
+import {Clock3, LocateFixed, MapPin, Search, Star} from 'lucide-react';
 import type {Coordinate} from '@/lib/road-navigation';
 import type {RouteDestination} from '@/lib/route-handoff';
 import type {GPSFix} from '@/lib/gps-tracking';
 import {getDevicePosition} from '@/lib/device-location';
-import {findSavedDrivePlaces} from '@/lib/drive-destinations';
+import {destinationIdentity,findSavedDrivePlaces,parseSavedDestinations,rememberDestination,type SavedDestination} from '@/lib/drive-destinations';
 import RoadMapView from '../road-map';
 import {signatureRequest} from './signature-request';
 import type {Translate} from './signature27-tools';
@@ -17,8 +17,8 @@ const emptyTrack: GPSFix[] = [];
 const countryView = {latitude:45.8,longitude:24.9,zoom:6.5};
 export const locationMapArea = (point: Coordinate, zoom:number) => ({...point,zoom});
 
-export async function resolvePickedPlace(accountId:string,point:Coordinate,t:Translate,signal:AbortSignal):Promise<ChosenLocation> {
-  const fallback={name:t('Punct pe hartă','Point on map'),details:''};
+export async function resolvePickedPlace(accountId:string,point:Coordinate,t:Translate,signal:AbortSignal,fallbackName=t('Punct pe hartă','Point on map')):Promise<ChosenLocation> {
+  const fallback={name:fallbackName,details:''};
   try {
     const label=await signatureRequest<Pick<ChosenLocation,'name'|'details'>|null>(accountId,'smartdrive/place-label',{
       method:'POST',body:point,signal,
@@ -29,12 +29,32 @@ export async function resolvePickedPlace(accountId:string,point:Coordinate,t:Tra
   }
 }
 
-export function LocationPicker({accountId,t,label,value,onChange,bias,usePosition=true,disabled=false,compact=false,mapPicker}: {
+export function LocationPicker({accountId,t,label,value,onChange,bias,usePosition=true,disabled=false,compact=false,mapPicker,saved=false,onLocate}: {
   accountId:string;t:Translate;label:string;value:ChosenLocation|null;onChange:(point:ChosenLocation)=>void;
-  bias?:Coordinate|null;usePosition?:boolean;disabled?:boolean;compact?:boolean;mapPicker?:{open:boolean;onToggle:()=>void};
+  bias?:Coordinate|null;usePosition?:boolean;saved?:boolean;onLocate?:()=>void;disabled?:boolean;compact?:boolean;mapPicker?:{open:boolean;onToggle:()=>void};
 }) {
   const id=useId();
   const [query,setQuery]=useState('');
+  const [recent,setRecent]=useState<SavedDestination[]>([]);
+  const [favorites,setFavorites]=useState<SavedDestination[]>([]);
+  const memoryKey='autocare-finder-areas:'+accountId;
+  useEffect(()=>{
+    if(!saved)return;
+    try{
+      const data=JSON.parse(localStorage.getItem(memoryKey)??'null');
+      setRecent(parseSavedDestinations(data?.recent));
+      setFavorites(parseSavedDestinations(data?.favorites));
+    }catch{setRecent([]);setFavorites([]);}
+  },[memoryKey,saved]);
+  function savePlaces(nextRecent:SavedDestination[],nextFavorites:SavedDestination[]){
+    setRecent(nextRecent);
+    setFavorites(nextFavorites);
+    try{localStorage.setItem(memoryKey,JSON.stringify({recent:nextRecent,favorites:nextFavorites}));}catch{/* Browser storage is optional. */}
+  }
+  function toggleSaved(point:SavedDestination){
+    const same=(item:SavedDestination)=>destinationIdentity(item)===destinationIdentity(point);
+    savePlaces(recent,favorites.some(same)?favorites.filter(item=>!same(item)):rememberDestination(favorites,point));
+  }
   const [editing,setEditing]=useState(false);
   const [mapOpen,setMapOpen]=useState(false);
   const [suggestions,setSuggestions]=useState<ChosenLocation[]>([]);
@@ -63,9 +83,9 @@ export function LocationPicker({accountId,t,label,value,onChange,bias,usePositio
         setStatus(results.length?'idle':'empty');
       } catch {
         if(controller.signal.aborted||latestQuery.current!==query)return;
-        const saved=findSavedDrivePlaces(accountId,term);
-        setSuggestions(saved.map(point=>({...point,details:point.details??''})));
-        setStatus(saved.length?'saved':'unavailable');
+        const fallback=findSavedDrivePlaces(accountId,term);
+        setSuggestions(fallback.map(point=>({...point,details:point.details??''})));
+        setStatus(fallback.length?'saved':'unavailable');
       }
     },450);
     return ()=>{window.clearTimeout(timer);controller.abort();};
@@ -73,6 +93,7 @@ export function LocationPicker({accountId,t,label,value,onChange,bias,usePositio
   useEffect(()=>()=>{geoRevision.current++;mapRequest.current?.abort();},[]);
 
   function choose(point:ChosenLocation) {
+    if(saved&&point.accuracy===undefined)savePlaces(rememberDestination(recent,point),favorites);
     geoRevision.current++;
     mapRequest.current?.abort();
     setResolving(false);
@@ -98,6 +119,7 @@ export function LocationPicker({accountId,t,label,value,onChange,bias,usePositio
 
   function locate() {
     setLocationError(0);
+    if(onLocate){setEditing(false);setSuggestions([]);setStatus('idle');onLocate();return;}
     const revision=++geoRevision.current;
     setLocating(true);
     getDevicePosition(({coords})=>{
@@ -127,6 +149,8 @@ export function LocationPicker({accountId,t,label,value,onChange,bias,usePositio
     status==='saved'?t('Căutarea online este indisponibilă. Sunt afișate locațiile salvate.','Online search is unavailable. Showing saved places.'):
     status==='unavailable'?t('Căutarea adreselor este indisponibilă. Poți alege un punct pe hartă.','Address search is unavailable. You can pick a point on the map.'):'';
 
+  const savedMatches=editing&&saved&&!query.trim()?[...favorites,...recent.filter(point=>!favorites.some(favorite=>destinationIdentity(favorite)===destinationIdentity(point)))]:[];
+  const items=suggestions.length?suggestions:savedMatches.map(point=>({...point,details:point.details??''}));
   const controls=<div className="ac-finder-inline ac-v34-location-actions">
       {usePosition&&<button type="button" disabled={disabled||locating} onClick={locate} aria-label={t('Folosește locația mea','Use my location')}><LocateFixed size={16}/><span>
         {locating?t('Se caută locația…','Finding your location…'):t('Folosește locația mea','Use my location')}</span></button>}
@@ -144,15 +168,18 @@ export function LocationPicker({accountId,t,label,value,onChange,bias,usePositio
         placeholder={value?.name??t('Oraș, stradă sau adresă','City, street or address')}
         value={editing?query:value?.name??''} onFocus={()=>{if(!editing){changeQuery('');}}}
         onChange={event=>changeQuery(event.target.value)} onKeyDown={event=>{
-          if(event.key==='Enter'&&suggestions.length){event.preventDefault();choose(suggestions[0]);}
+          if(event.key==='Enter'&&items.length){event.preventDefault();choose(items[0]);}
           if(event.key==='Escape'){setEditing(false);setSuggestions([]);setStatus('idle');}
         }}/>
       {compact&&controls}
     </div>
-    {!!suggestions.length&&<ul className="ac-finder-suggestions" aria-label={t('Adrese sugerate','Suggested addresses')}>
-      {suggestions.map((point,index)=><li key={point.name+':'+index}><button type="button" disabled={disabled} onClick={()=>choose(point)}>
-        <MapPin size={16} aria-hidden="true"/><span><strong>{point.name}</strong>{point.details&&<small>{point.details}</small>}</span>
-      </button></li>)}
+    {!!items.length&&<ul className="ac-finder-suggestions" aria-label={suggestions.length?t('Adrese sugerate','Suggested addresses'):t('Recente și favorite','Recent and favourite places')}>
+      {items.map((point,index)=><li key={point.name+':'+index}><button type="button" disabled={disabled} onClick={()=>choose(point)}>
+        {suggestions.length?<MapPin size={16} aria-hidden="true"/>:<Clock3 size={16} aria-hidden="true"/>}<span><strong>{point.name}</strong>{point.details&&<small>{point.details}</small>}</span>
+      </button>{saved&&<button type="button" className="rg-finder-area-star"
+        aria-label={t('Favorit','Favourite')+': '+point.name}
+        aria-pressed={favorites.some(item=>destinationIdentity(item)===destinationIdentity(point))}
+        onClick={()=>toggleSaved(point)}><Star size={17} aria-hidden="true"/></button>}</li>)}
     </ul>}
     {message&&<small role="status">{message}</small>}
     {!compact&&controls}

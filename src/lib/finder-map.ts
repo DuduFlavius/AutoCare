@@ -1,5 +1,5 @@
 import type {AutoPoint, MapArea, MapCameraTarget} from './auto-points';
-import {segmentMeters} from './gps-tracking';
+import {segmentMeters,type GPSFix} from './gps-tracking';
 import {plannedRouteBounds} from './road-map';
 
 export function finderResultCamera(points: readonly Pick<AutoPoint,'latitude'|'longitude'>[]): MapCameraTarget | undefined {
@@ -18,6 +18,20 @@ export function finderResultCamera(points: readonly Pick<AutoPoint,'latitude'|'l
 
 export function finderAreaMoved(view:MapArea, reference:Pick<MapArea,'latitude'|'longitude'>,radiusKm:number) {
   return segmentMeters(view,reference)>Math.max(240,radiusKm*180);
+}
+
+export function usableFinderFix(fix:GPSFix,now:number) {
+  return Math.abs(fix.latitude)<=85 && Math.abs(fix.longitude)<=180 &&
+    Number.isFinite(fix.accuracy) && fix.accuracy>=0 && fix.accuracy<=500 &&
+    fix.timestamp<=now+2000 && now-fix.timestamp<=30000;
+}
+
+export function finderGpsMoved(anchor:GPSFix,fix:GPSFix) {
+  return fix.timestamp>anchor.timestamp && segmentMeters(anchor,fix)>=Math.max(300,anchor.accuracy+fix.accuracy);
+}
+
+export function finderAccuracyPixels(latitude:number,zoom:number,meters:number) {
+  return 2*meters*256*2**zoom/(40075017*Math.cos(latitude*Math.PI/180));
 }
 
 export function groupFinderPins(pins:AutoPoint[],zoom:number,label:string):AutoPoint[] {

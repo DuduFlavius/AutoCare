@@ -1252,14 +1252,12 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
                 onArchive={vehicle => { setError(''); setArchiveVehicleTarget(vehicle); }} onSelect={selectVehicle} onRefresh={refresh}
               />
             )}
-            {finderPage && <SignatureStudio tab={finderHome} language={language} preview={!!previewData} premium={data.premium} navigate={navigate}>
-              {accountId&&activeFinderMode&&finderModes.includes(activeFinderMode)
+            {finderPage && (accountId&&activeFinderMode&&finderModes.includes(activeFinderMode)
                 ?<UnifiedFinder key={accountId} mode={activeFinderMode} modes={finderModes} data={data} language={language}
                   accountId={accountId} money={moneyDisplay} navigate={navigate} onMode={mode=>void navigate(finderTabs[mode])}
                   smartDriveAvailable={(androidApk||webSmartDriveQa)&&smartDriveEnabled}/>
                 :<section className="ac-empty-premium"><h2>{language==='en'?'Finder unavailable':'Finder indisponibil'}</h2>
-                  <button type="button" onClick={()=>navigate('Premium')}>AutoCare Premium</button></section>}
-            </SignatureStudio>}
+                  <button type="button" onClick={()=>navigate('Premium')}>AutoCare Premium</button></section>)}
             {standalonePremium && !finderPage && <SignatureStudio tab={tab} language={language} preview={!!previewData} premium={data.premium} navigate={navigate}>
               {data.premium && premiumModuleEntries(language,!!previewData).some(entry=>entry.enabled&&entry.name===tab) ? <>
                 {tab==='Digital Passport'&&<DigitalPassport key={data.profile.userId+':'+(vehicleDetail||'primary')} data={data} today={nowDate}

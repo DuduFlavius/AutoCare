@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {finderAreaMoved,finderResultCamera,groupFinderPins} from '../src/lib/finder-map';
+import {finderAccuracyPixels,finderGpsMoved,usableFinderFix,finderAreaMoved,finderResultCamera,groupFinderPins} from '../src/lib/finder-map';
 import {parseAutoPoints,type AutoPoint} from '../src/lib/auto-points';
 
 test('Finder groups nearby results and keeps the selected location, origin and price markers available',()=>{
@@ -54,4 +54,22 @@ test('Finder reports a partial Overpass response as provider failure, not zero r
   assert.throws(()=>parseAutoPoints({elements:[],remark:'runtime error: Query timed out'},'service'),
     /partial results/);
   assert.deepEqual(parseAutoPoints({elements:[]},'service'),[]);
+});
+
+test('Finder accepts only fresh GPS fixes within the search accuracy limit',()=>{
+  const now=100000;
+  const fix={latitude:45.75,longitude:21.23,accuracy:20,timestamp:now};
+  assert.ok(usableFinderFix(fix,now));
+  assert.equal(usableFinderFix({...fix,timestamp:now-30001},now),false);
+  assert.equal(usableFinderFix({...fix,timestamp:now+2001},now),false);
+  assert.equal(usableFinderFix({...fix,accuracy:501},now),false);
+});
+
+test('Finder follows meaningful movement and rejects noise and out-of-order positions',()=>{
+  const start={latitude:45.75,longitude:21.23,accuracy:25,timestamp:1000};
+  assert.equal(finderGpsMoved(start,{...start,longitude:21.231,timestamp:2000}),false);
+  assert.equal(finderGpsMoved(start,{...start,longitude:21.235,timestamp:1000}),false);
+  assert.equal(finderGpsMoved(start,{...start,longitude:21.235,timestamp:2000,accuracy:500}),false);
+  assert.ok(finderGpsMoved(start,{...start,longitude:21.235,timestamp:2000}));
+  assert.equal(finderAccuracyPixels(45.75,14,20),finderAccuracyPixels(45.75,13,40));
 });

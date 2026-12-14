@@ -67,6 +67,7 @@ export type AutoPoint = {
   mapSelected?: boolean;
   mapOrigin?: boolean;
   mapUser?: boolean;
+  mapAccuracyPixels?:number;
   mapCount?: number;
 };
 
