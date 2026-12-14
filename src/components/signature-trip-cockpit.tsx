@@ -28,6 +28,7 @@ export default function SignatureTripCockpit({locale,visible,position,points,met
    <div><h2>Trip Tracker</h2><p className="ac-403-trip-state" data-state={tripState} role="status">{paused?t('În pauză','Paused'):recording?t('Se înregistrează','Recording'):t('Pregătit de înregistrare','Ready to record')}</p></div>
    {onHistory&&<button type="button" className="ac-403-icon-button" onClick={onHistory} aria-label={t('Istoricul deplasărilor','Trip history')}><History size={22}/></button>}
   </header>
+  <div className="ac-trip-notices">{messages}</div>
   <div className="ac-403-cockpit">
    <section className="ac-403-instruments">
     <div className="ac-403-instrument-top"><div className="rg-trip-vehicle">{vehicle}</div><span data-signal={signal}><LocateFixed size={15}/>{signalLabel}</span></div>
@@ -43,7 +44,6 @@ export default function SignatureTripCockpit({locale,visible,position,points,met
      <div><dt><Timer size={15}/>{t('Durată','Elapsed time')}</dt><dd>{driveDuration(seconds)}</dd></div>
     </dl>
     <div className="ac-403-instrument-actions">{controls}</div>
-    <div className="ac-trip-notices">{messages}</div>
    </section>
    <div className="ac-403-trip-context">
     <dl className="ac-403-trip-readouts">

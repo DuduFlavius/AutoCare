@@ -205,15 +205,6 @@
 .sd-final-context {display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-size:12px;color:#375761}
 .sd-live-cockpit.rg-smartdrive-map[data-android-apk=true] .sd-route-actions:not(:empty) {padding:2px 14px 12px}
 
-.sd-live-cockpit.rg-smartdrive-map[data-android-apk=true] .rg-navigation-canvas .leaflet-top.leaflet-right,
-.sd-live-cockpit.rg-smartdrive-map[data-android-apk=true] .rg-navigation-canvas .maplibregl-ctrl-top-right {
- top:calc(max(10px,env(safe-area-inset-top)) + 228px);
-}
-@media(max-height:640px) and (max-width:900px){
- .sd-live-cockpit.rg-smartdrive-map[data-android-apk=true] .rg-navigation-canvas :is(.leaflet-top.leaflet-right,.maplibregl-ctrl-top-right) {
-  top:calc(max(10px,env(safe-area-inset-top)) + 165px);
- }
-}
 .sd-session-panel[data-compact=true] .sd-route-glance .sd-route-remaining {
  display:flex;align-items:center;gap:6px;margin:0 0 7px;color:#255a66;font-size:11px;text-align:start;
 }
@@ -557,7 +548,7 @@
   min-height: 44px;
 }
 .sd-live-cockpit.rg-smartdrive-map[data-guiding=true] .sd-drive-menu {
-  top: calc(var(--sd-zoom-top) + 148px);
+  top: calc(var(--sd-zoom-top) + 152px);
   right: var(--sd-edge);
 }
 .sd-live-cockpit.rg-smartdrive-map[data-guiding=true] .rg-guidance-turn {
@@ -600,8 +591,9 @@ html:is([data-autocare-navigation-active=true], [data-autocare-smartdrive-screen
   margin: 0;
   padding: 8px 10px;
   border-radius: 9px;
-  background: #234655;
-  color: #eef7fa;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
   font-size: .82rem;
 }
 .sd-live-cockpit.rg-smartdrive-map:has([data-map-theme=night]) .sd-session-notices > p {

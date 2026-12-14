@@ -245,12 +245,9 @@
 }
 
 
+.ac-directory-category-select { display: none; }
 @media (max-width: 650px) {
-  .rg-s35-directory .rg-s35-directory-filters {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: thin;
-    padding-block-end: 4px;
-  }
-  .rg-s35-directory .rg-s35-directory-filters button { flex: 0 0 auto; }
+  .rg-s35-directory .rg-s35-directory-filters { display: none; }
+  .ac-directory-category-select { display: grid; gap: 5px; font-size: .85rem; }
+  .ac-directory-category-select .ac-filter-select-trigger { width: 100%; min-height: 44px; }
 }

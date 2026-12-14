@@ -4,6 +4,7 @@ import {finderHome} from '@/lib/workspace';
 import { Activity, BatteryCharging, BellRing, CalendarClock, ChevronRight, FileScan, FolderLock, Fuel, Search, ShieldAlert, TrendingUp, WalletCards, Users, Route, MapPin, CircleDot, Building2, Camera, Cloud, Wrench, Star, History } from 'lucide-react';
 
 import { useEffect, useState } from 'react';
+import {FilterSelect} from '../filter-select';
 import {useNavigationPreferences} from './navigation-preferences';
 import { normalizeWorkspaceSearch, workspaceHref } from '@/lib/workspace';
 import {
@@ -79,6 +80,7 @@ export function PremiumModuleDirectory({language, navigate, preview, current, co
     return terms.every(term=>text.includes(term));
   });
   const groups=moduleGroups.filter(group=>terms.length||!groupId||group.id===groupId);
+  const categories=moduleGroups.filter(group=>available.some(item=>group.names.some(name=>name===item.name)));
   const shown=groups.filter(group=>items.some(item=>group.names.some(name=>name===item.name)));
   const listed=available.filter(item=>moduleGroups.some(group=>group.names.some(name=>name===item.name)));
   const shortcuts=(ids:string[])=>ids.flatMap(id=>listed.filter(item=>item.name===id)).slice(0,4);
@@ -107,11 +109,18 @@ export function PremiumModuleDirectory({language, navigate, preview, current, co
     <label className="rg-s35-directory-search"><Search size={18} aria-hidden="true"/>
       <input type="search" aria-label={en?'Search Premium modules':'Caută în modulele Premium'} placeholder={en?'Find a module…':'Găsește un modul…'} value={query} onChange={event=>updateView(event.target.value,groupId)}/>
     </label>
-    {!compact&&!terms.length&&<div className="rg-s35-directory-filters" role="group" aria-label={en?'Module categories':'Categorii de module'}>
-      <button type="button" aria-pressed={!groupId} onClick={()=>updateView(query,'')}>{en?'All':'Toate'}</button>
-      {moduleGroups.filter(group=>available.some(item=>group.names.some(name=>name===item.name))).map(group=>
-        <button key={group.id} type="button" aria-pressed={groupId===group.id} onClick={()=>updateView(query,group.id)}>{group[language]}</button>)}
-    </div>}
+    {!compact&&!terms.length&&<>
+      <label className="ac-directory-category-select">{en?'Category':'Categorie'}
+        <FilterSelect value={groupId} onChange={event=>updateView(query,event.target.value)}>
+          <option value="">{en?'All modules':'Toate modulele'}</option>
+          {categories.map(group=><option key={group.id} value={group.id}>{group[language]}</option>)}
+        </FilterSelect>
+      </label>
+      <div className="rg-s35-directory-filters" role="group" aria-label={en?'Module categories':'Categorii de module'}>
+        <button type="button" aria-pressed={!groupId} onClick={()=>updateView(query,'')}>{en?'All':'Toate'}</button>
+        {categories.map(group=><button key={group.id} type="button" aria-pressed={groupId===group.id} onClick={()=>updateView(query,group.id)}>{group[language]}</button>)}
+      </div>
+    </>}
     {!compact&&!terms.length&&!groupId&&<>
       {renderGroup(en?'Favourites':'Favorite',favourites)}
       {renderGroup(en?'Recently opened':'Accesate recent',recents)}
