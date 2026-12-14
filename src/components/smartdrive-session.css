@@ -295,12 +295,6 @@
 .sd-live-cockpit.rg-smartdrive-map[data-native-fullscreen=true] .sd-destination-settings {
  width:42px;height:42px;min-height:42px;flex:none;padding:8px;
 }
-.sd-live-cockpit.rg-smartdrive-map[data-native-fullscreen=true] .rg-navigation-audio {
- right:max(12px,env(safe-area-inset-right));width:42px;height:42px;border-radius:50%;
-}
-.sd-live-cockpit.rg-smartdrive-map[data-native-fullscreen=true][data-guiding=true] .rg-navigation-audio {
- top:calc(max(10px,env(safe-area-inset-top)) + 112px);
-}
 .sd-dock-grip {position:absolute;top:0;left:50%;transform:translateX(-50%);width:64px;height:22px;display:grid;place-items:center;padding:0;border:0;background:transparent;touch-action:none}
 .sd-dock-grip .sd-sheet-grip {margin:0;background:#9fbac5}
 .sd-live-cockpit.rg-smartdrive-map[data-android-apk=true] .sd-session-panel[data-compact=true] {
@@ -458,19 +452,6 @@
 .sd-live-cockpit .rg-map-fallback-note { color:#294653 }
 .sd-live-cockpit .rg-map-fallback[data-map-theme=night] .rg-map-fallback-note { background:#102b37;color:#e1eff3;border-color:#527281 }
 .sd-live-cockpit.rg-smartdrive-map:has([data-map-theme=night]) .sd-route-arrival strong { color:#e2f1f5 }
-.sd-live-cockpit.rg-smartdrive-map[data-guiding=true] { --sd-guidance-controls-top:max(126px,calc(env(safe-area-inset-top) + 118px)) }
-.sd-live-cockpit.rg-smartdrive-map[data-guiding=true][data-native-fullscreen] .rg-navigation-audio {
-  top:var(--sd-guidance-controls-top);inset-inline-end:max(12px,env(safe-area-inset-right));
-}
-.sd-live-cockpit.rg-smartdrive-map[data-guiding=true] .rg-map-modes {
-  top:calc(var(--sd-guidance-controls-top) + 58px);inset-inline-end:max(12px,env(safe-area-inset-right));flex-direction:column;
-}
-@media (max-height:450px) {
-  .sd-live-cockpit.rg-smartdrive-map[data-guiding=true] .rg-map-modes { flex-direction:row }
-}
-.sd-live-cockpit.rg-smartdrive-map[data-guiding=true] .rg-navigation-canvas :is(.leaflet-top.leaflet-right,.maplibregl-ctrl-top-right) {
-  top:max(12px,env(safe-area-inset-top));inset-inline-end:max(12px,env(safe-area-inset-right));
-}
 .sd-live-cockpit .rg-map-fallback .leaflet-container { isolation:isolate;z-index:0 }
 .sd-live-cockpit.rg-smartdrive-map[data-guiding=true] .sd-route-strip {
   background:#f7fbfc;color:#122c38;border:1px solid #cbdde4;border-radius:15px;
@@ -610,4 +591,19 @@
 }
 html:is([data-autocare-navigation-active=true], [data-autocare-smartdrive-screen=true]) .sf-backdrop[data-sheet] {
   z-index: 11010;
+}
+
+
+.ac-trip-notices { display: grid; gap: 6px; margin-block-start: 10px; }
+.ac-trip-notices:empty { display: none; }
+.ac-trip-notices > p {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #234655;
+  color: #eef7fa;
+  font-size: .82rem;
+}
+.sd-live-cockpit.rg-smartdrive-map:has([data-map-theme=night]) .sd-session-notices > p {
+  color: #e7f4f7;
 }

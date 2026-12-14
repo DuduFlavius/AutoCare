@@ -243,3 +243,14 @@
     font-size: .83rem;
   }
 }
+
+
+@media (max-width: 650px) {
+  .rg-s35-directory .rg-s35-directory-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding-block-end: 4px;
+  }
+  .rg-s35-directory .rg-s35-directory-filters button { flex: 0 0 auto; }
+}

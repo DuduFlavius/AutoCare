@@ -43,7 +43,7 @@ export default function SignatureTripCockpit({locale,visible,position,points,met
      <div><dt><Timer size={15}/>{t('Durată','Elapsed time')}</dt><dd>{driveDuration(seconds)}</dd></div>
     </dl>
     <div className="ac-403-instrument-actions">{controls}</div>
-    {messages}
+    <div className="ac-trip-notices">{messages}</div>
    </section>
    <div className="ac-403-trip-context">
     <dl className="ac-403-trip-readouts">
