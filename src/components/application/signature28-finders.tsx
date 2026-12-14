@@ -97,10 +97,9 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
     if(unifiedMap)cockpitBack.current?.focus({preventScroll:true});
   },[unifiedMap]);
   useEffect(()=>{
-    if (exploringMap) return;
     if(!fix){setGpsZone(null);return;}
-    if (gpsZone && !finderGpsMoved(gpsZone,fix)) return;
-    if (!manualZone) setCameraTarget(locationMapArea(fix,mapZoom[radius]));
+    if (gpsZone && (exploringMap || !finderGpsMoved(gpsZone,fix))) return;
+    if (!manualZone && !exploringMap) setCameraTarget(locationMapArea(fix,mapZoom[radius]));
     setGpsZone(fix);
   },[fix,gpsZone,manualZone,radius,exploringMap]);
   useEffect(()=>{
