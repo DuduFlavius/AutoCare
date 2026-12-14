@@ -600,11 +600,13 @@ html:is([data-autocare-navigation-active=true], [data-autocare-smartdrive-screen
   color: #e7f4f7;
 }
 
-/* Map attribution has a separate strip below the Android session dock. */
+/* Reserve room for attribution to wrap below the Android session dock. */
+.sd-live-cockpit.rg-smartdrive-map[data-android-apk=true][data-guiding=true] {
+  --sd-attribution-space: 48px;
+}
 .sd-live-cockpit.rg-smartdrive-map[data-android-apk=true][data-guiding=true] .sd-permanent-bottom {
-  --sd-attribution-space: 22px;
   inset-block-end: calc(env(safe-area-inset-bottom) + var(--sd-attribution-space));
 }
 .sd-live-cockpit.rg-smartdrive-map[data-android-apk=true][data-guiding=true] .rg-navigation-canvas :is(.ac-road-map-center, .rg-map-modes, .rg-navigation-speed) {
-  bottom: calc(var(--nav-bottom-height, 105px) + 32px + env(safe-area-inset-bottom));
+  bottom: calc(var(--nav-bottom-height, 105px) + 10px + var(--sd-attribution-space) + env(safe-area-inset-bottom));
 }
