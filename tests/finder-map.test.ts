@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {finderAccuracyPixels,finderGpsMoved,usableFinderFix,finderAreaMoved,finderResultCamera,groupFinderPins} from '../src/lib/finder-map';
+import {finderCameraPadding,finderAccuracyPixels,finderGpsMoved,usableFinderFix,finderAreaMoved,finderResultCamera,groupFinderPins} from '../src/lib/finder-map';
 import {parseAutoPoints,type AutoPoint} from '../src/lib/auto-points';
 
 test('Finder groups nearby results and keeps the selected location, origin and price markers available',()=>{
@@ -72,4 +72,12 @@ test('Finder follows meaningful movement and rejects noise and out-of-order posi
   assert.equal(finderGpsMoved(start,{...start,longitude:21.235,timestamp:2000,accuracy:500}),false);
   assert.ok(finderGpsMoved(start,{...start,longitude:21.235,timestamp:2000}));
   assert.equal(finderAccuracyPixels(45.75,14,20),finderAccuracyPixels(45.75,13,40));
+});
+
+
+test('Finder map controls leave usable space when fitting results in a short mobile sheet',()=>{
+  const short=finderCameraPadding(320,148);
+  assert.ok(short.top+short.bottom<148/2);
+  assert.ok(short.left+short.right<320/2);
+  assert.deepEqual(finderCameraPadding(1100,900),{left:32,right:32,top:170,bottom:90});
 });

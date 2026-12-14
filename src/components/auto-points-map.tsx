@@ -110,8 +110,33 @@ export default function AutoPointsMap({ preview, visible, ownerId, session,onExi
   const root=useRef<HTMLElement>(null);
   useLayoutEffect(()=>{
     if(!visible)return;
-    const resize=()=>{const node=root.current;if(!node)return;const viewport=window.visualViewport;const bottom=(viewport?.height??window.innerHeight)+(viewport?.offsetTop??0);const dock=document.querySelector('.rg-mobile-dock');const rect=dock?.getBoundingClientRect();const reserve=rect&&rect.height>0&&rect.top<bottom?bottom-rect.top:0;const mobile=window.matchMedia('(max-width:900px)').matches;node.style.height=mobile&&navigating?bottom+'px':Math.max(260,bottom-Math.max(0,node.getBoundingClientRect().top)-reserve-(mobile?0:12))+'px'};
-    resize();window.addEventListener('resize',resize);window.visualViewport?.addEventListener('resize',resize);return()=>{window.removeEventListener('resize',resize);window.visualViewport?.removeEventListener('resize',resize)};
+    const viewport=window.visualViewport;
+    const mobile=window.matchMedia('(max-width:900px)');
+    let frame:number|undefined;
+    const resize=()=>{
+      frame=undefined;
+      const node=root.current;
+      if(!node)return;
+      const bottom=(viewport?.height??window.innerHeight)+(viewport?.offsetTop??0);
+      if(mobile.matches&&navigating){
+        node.style.height=`${bottom}px`;
+        return;
+      }
+      const dock=document.querySelector('.rg-mobile-dock')?.getBoundingClientRect();
+      const available=dock&&dock.height>0?Math.min(bottom,dock.top):bottom;
+      node.style.height=`${Math.max(260,available-Math.max(0,node.getBoundingClientRect().top)-(mobile.matches?0:12))}px`;
+    };
+    const schedule=()=>{if(frame===undefined)frame=requestAnimationFrame(resize);};
+    resize();
+    window.addEventListener('resize',schedule);
+    viewport?.addEventListener('resize',schedule);
+    viewport?.addEventListener('scroll',schedule);
+    return()=>{
+      if(frame!==undefined)cancelAnimationFrame(frame);
+      window.removeEventListener('resize',schedule);
+      viewport?.removeEventListener('resize',schedule);
+      viewport?.removeEventListener('scroll',schedule);
+    };
   },[visible,navigating]);
   useEffect(()=>{const panel=bottomPanel.current;if(!panel)return;const resize=new ResizeObserver(()=>root.current?.style.setProperty('--nav-bottom-height',panel.getBoundingClientRect().height+'px'));resize.observe(panel);return()=>resize.disconnect()},[]);
   const destinationRevision = useRef(0);

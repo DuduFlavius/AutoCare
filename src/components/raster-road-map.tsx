@@ -1,5 +1,6 @@
 'use client';
 import { observeMapMarkerFocus } from '@/lib/map-marker-focus';
+import { finderCameraPadding } from '@/lib/finder-map';
 import type { SpeedRoad } from '@/lib/road-speed-limit';
 import { useEffect, useRef, useState } from 'react';
 import { Crosshair } from 'lucide-react';
@@ -24,6 +25,7 @@ export default function RasterRoadMap({
   cameraTarget,
   finder = false,
   onAreaChange,
+  onUserExplore,
   autoPoints,
   onAutoPoint,
   onLocate,
@@ -47,6 +49,7 @@ export default function RasterRoadMap({
   cameraTarget?: MapCameraTarget;
   finder?: boolean;
   onAreaChange?: (area: MapArea) => void;
+  onUserExplore?: () => void;
   autoPoints?: AutoPoint[];
   onAutoPoint?: (id: string) => void;
   onLocate?: () => void;
@@ -67,6 +70,8 @@ export default function RasterRoadMap({
     plannedOutline = useRef<Polyline | null>(null),
     latest = useRef(points);
   latest.current = points;
+  const exploreAction = useRef(onUserExplore);
+  exploreAction.current = onUserExplore;
   const publishedArea=useRef(onAreaChange);publishedArea.current=onAreaChange;
   const initial=useRef(initialArea);initial.current=initialArea;
   const tracking=useRef(active);tracking.current=active;
@@ -170,6 +175,7 @@ export default function RasterRoadMap({
         view.on('click', ({ latlng }) => destinationAction.current?.({ longitude: latlng.wrap().lng, latitude: latlng.lat }));
         setReady(true);
         view.on('dragstart', () => {
+          exploreAction.current?.();
           follow.current = false;
           setFollowing(false);
         });
@@ -321,7 +327,9 @@ export default function RasterRoadMap({
     const animate=finder&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if ('bounds' in cameraTarget) {
       const [[west,south],[east,north]]=cameraTarget.bounds;
-      view.fitBounds([[south,west],[north,east]],{paddingTopLeft:[32,170],paddingBottomRight:[32,90],
+      const size=view.getSize();
+      const padding=finderCameraPadding(size.x,size.y);
+      view.fitBounds([[south,west],[north,east]],{paddingTopLeft:[padding.left,padding.top],paddingBottomRight:[padding.right,padding.bottom],
         maxZoom:cameraTarget.maxZoom,animate});
     } else {
       view.setView([cameraTarget.latitude,cameraTarget.longitude],cameraTarget.zoom,{animate});

@@ -106,3 +106,8 @@ html body .app-shell main .ac-403-instruments :is(.ac-403-dial output, .rg-trip-
   gap: 4px;
   min-width: 0;
 }
+
+.ac-403-trip-state {display:flex;align-items:center;gap:6px;margin:3px 0 0;color:var(--ac403-muted);font-size:.82rem}
+.ac-403-trip-state::before {content:"";inline-size:.55rem;block-size:.55rem;flex:none;border-radius:50%;background:currentColor}
+.ac-403-trip-state[data-state=recording]::before {background:#238876}
+.ac-403-trip-state[data-state=paused]::before {background:#b27628}

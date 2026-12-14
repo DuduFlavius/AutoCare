@@ -172,3 +172,9 @@ html body .ac-workspace.ac-studio .rg-garage-page .rg-garage-archive { color:var
 .rg-vehicle-review div { padding:.7rem; border-radius:.7rem; color:#153743; background:#eef3f5; }
 .rg-vehicle-review dt { font-size:.8rem; }
 .rg-vehicle-review dd { margin:0; font-weight:700; overflow-wrap:anywhere; }
+
+.rg-garage-result-status {color:var(--color-muted);font-size:.875rem;padding:4px 2px}
+.rg-garage-result-status strong {margin-inline-start:.35em;color:var(--color-text);font-variant-numeric:tabular-nums}
+.rg-garage-no-results {display:grid;justify-items:start;gap:8px}
+.rg-garage-no-results p {margin:0}
+.rg-garage-no-results button {min-height:44px}

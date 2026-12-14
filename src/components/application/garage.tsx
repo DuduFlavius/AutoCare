@@ -112,6 +112,9 @@ export function ApplicationGarage({
           <button type="button" onClick={reset}>{t('Resetează filtrele','Reset filters')}</button>
           </div>
         </details>}
+        {(query.trim()||activeFilters>0)&&visible.length>0&&<div className="rg-garage-result-status" role="status">
+          <span>{t('Vehicule găsite','Matched vehicles')} <strong>{number.format(visible.length)}</strong></span>
+        </div>}
         <div className="rg-garage-vehicles">
           {visible.map(vehicle => {
             const primary = !vehicle.archived && primaryId === vehicle.id;
@@ -174,7 +177,15 @@ export function ApplicationGarage({
               </article>
             );
           })}
-          {!visible.length && data.vehicles.length > 0 && <p className="rg-garage-no-results" role="status">{t('Niciun vehicul nu corespunde filtrelor active.', 'No vehicles match the current filters.')}</p>}
+          {!visible.length&&data.vehicles.length>0&&<div className="rg-garage-no-results">
+            {query.trim()||activeFilters>0?<>
+              <p role="status">{t('Niciun vehicul nu corespunde filtrelor active.','No vehicles match the current filters.')}</p>
+              <button type="button" onClick={reset}>{t('Resetează filtrele','Reset filters')}</button>
+            </>:<>
+              <p role="status">{t('Toate vehiculele tale sunt arhivate.','All your vehicles are archived.')}</p>
+              <button type="button" onClick={()=>onShowArchived(true)}>{t('Arată vehiculele arhivate','Show archived vehicles')}</button>
+            </>}
+          </div>}
         </div>
       </section>
       <details className="rg-garage-numbers ac-garage-history">

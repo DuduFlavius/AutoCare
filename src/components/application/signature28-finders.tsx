@@ -51,6 +51,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
   const zoom=Math.floor(mapArea.zoom);
   const [cameraTarget,setCameraTarget]=useState<MapCameraTarget>();
   const fitNextZone=useRef<ChosenLocation|null>(null);
+  const [exploringMap,setExploringMap] = useState(false);
   const {fix,state:gpsState,requestLocation}=useFinderPosition(!!unified);
   const [manualZone,setManualZone]=useState<ChosenLocation|null>(null);
   const [gpsZone,setGpsZone]=useState<GPSFix|null>(null);
@@ -81,11 +82,12 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
     if(unifiedMap)cockpitBack.current?.focus({preventScroll:true});
   },[unifiedMap]);
   useEffect(()=>{
+    if (exploringMap) return;
     if(!fix){setGpsZone(null);return;}
-    if(gpsZone&&!finderGpsMoved(gpsZone,fix))return;
-    if(!manualZone)setCameraTarget(locationMapArea(fix,mapZoom[radius]));
+    if (gpsZone && !finderGpsMoved(gpsZone,fix)) return;
+    if (!manualZone) setCameraTarget(locationMapArea(fix,mapZoom[radius]));
     setGpsZone(fix);
-  },[fix,gpsZone,manualZone,radius]);
+  },[fix,gpsZone,manualZone,radius,exploringMap]);
   useEffect(()=>{
     if(!autoZone||manualZone)return;
     const controller=new AbortController();
@@ -229,9 +231,14 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
     }
   }
 
-  function openPoint(item:PricedStation){
+  function openPoint(item:PricedStation, fromList=false){
     setParkingDetails(false);
     selectPoint(item.id);
+    if (unified && fromList) {
+      exploreMap();
+      if(!origin||segmentMeters(origin,item)<40)setCameraTarget(locationMapArea(item,Math.max(14,mapArea.zoom)));
+      else setCameraTarget(finderResultCamera([origin,item])??locationMapArea(item,14));
+    }
     if(unified&&routeOrigin&&(routeOrigin.accuracy??0)<=500)void showRoute(item);
   }
 
@@ -291,6 +298,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
     setResolving(false);
 
     fitNextZone.current=zone;
+    setExploringMap(false);
     setManualZone(zone);
     setNameFilter('');
     setSavedOnly(false);
@@ -298,6 +306,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
   }
 
   function useMyLocation() {
+    setExploringMap(false);
     pickRequest.current?.abort();
     pickRequest.current=null;
     setPicking(false);
@@ -307,7 +316,25 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
     if(fix){
       setGpsZone(fix);
       setCameraTarget(locationMapArea(fix,mapZoom[radius]));
-    }else requestLocation();
+    } else {
+      setGpsZone(null);
+      requestLocation();
+    }
+  }
+
+  function exploreMap() {
+    setExploringMap(true);
+    fitNextZone.current = null;
+  }
+
+  function recenterMap() {
+    if (fix) {
+      setExploringMap(false);
+      if (!manualZone) setGpsZone(fix);
+      setCameraTarget(locationMapArea(fix,Math.max(14,mapArea.zoom)));
+    } else if (unified) useMyLocation();
+    else if (mode === 'parking' && spot) setCameraTarget(locationMapArea(spot,17));
+    else if (origin) setCameraTarget(locationMapArea(origin,mapZoom[radius]));
   }
 
   async function pickZone(point:Coordinate){
@@ -383,7 +410,7 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
       </div>;
   const map=<div className="ac-discovery-map ac-finder-map" id="finder-map">
           <RoadMapView finder={unifiedMap} points={emptyTrack} active={false} english={locale==='en-GB'}
-            initialArea={initialFinderArea} cameraTarget={cameraTarget} onAreaChange={setMapArea}
+            initialArea={initialFinderArea} cameraTarget={cameraTarget} onAreaChange={setMapArea} onUserExplore={unified ? exploreMap : undefined}
             onDestination={picking&&!inspection?zone=>void pickZone(zone):undefined}
             autoPoints={clustered} plannedRoute={point?previewRoute?.geometry.coordinates:undefined}
             onAutoPoint={id=>{
@@ -395,13 +422,13 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
               if(item)openPoint(item);
             }}/>
           {picking&&!inspection&&<span className="rg-finder-picking" role="status">{resolving?t('Se identifică zona…','Finding the area…'):t('Atinge harta pentru a alege zona','Tap the map to choose an area')}</span>}
-          {unified&&!picking&&!resolving&&!point&&!inspection&&status!=='loading'&&
+          {unified&&exploringMap&&!picking&&!resolving&&!point&&!inspection&&status!=='loading'&&
             finderAreaMoved(mapArea,origin??initialFinderArea,radius)&&
             <button type="button" className="rg-finder-search-here" onClick={()=>void pickZone({
               latitude:mapArea.latitude,longitude:mapArea.longitude,
             })}><Search size={16} aria-hidden="true"/>{t('Caută în această zonă','Search this area')}</button>}
           {(unified||origin||parking&&spot)&&<button className="rg-finder-recenter" type="button" aria-label={t('Recentrează harta','Recenter map')}
-            onClick={()=>fix?setCameraTarget(locationMapArea(fix,Math.max(14,mapArea.zoom))):unified?useMyLocation():parking&&spot?setCameraTarget(locationMapArea(spot,17)):origin&&setCameraTarget(locationMapArea(origin,mapZoom[radius]))}>
+            onClick={recenterMap}>
             <Crosshair size={19} aria-hidden="true"/>
           </button>}
         </div>;
@@ -495,12 +522,12 @@ export function AutomotiveFinder({mode,accountId,ledger,t,money,navigate,smartDr
       </section>}
           {status==='done'&&<div className="ac-discovery-list-tools">
             <label>{t('Filtrează după nume, adresă sau specializare','Filter by name, address or specialty')}
-              <input type="search" value={nameFilter} onChange={event=>{setNameFilter(event.target.value);selectPoint('');}}/></label>
+              <input type="search" placeholder={t('Caută în rezultate…','Search results…')} value={nameFilter} onChange={event=>{setNameFilter(event.target.value);selectPoint('');}}/></label>
             <button type="button" aria-pressed={savedOnly} onClick={()=>{setSavedOnly(!savedOnly);selectPoint('');}}><Star size={16}/> {t('Favorite','Favourites')}</button>
           </div>}
           <ul ref={listRef} className="ac-finder-results-list" aria-label={t('Locații găsite','Locations found')}>
             {visible.map(item=><li key={item.id} ref={item.id===selectedId?selectedRef:undefined}>
-              <button type="button" aria-pressed={item.id===selectedId} onClick={()=>openPoint(item)}>
+              <button type="button" aria-pressed={item.id===selectedId} onClick={()=>openPoint(item,true)}>
                 <span className="rg-finder-category-icon" data-category={mode}><ResultIcon size={18} aria-hidden="true"/></span>
                 <span className="ac-discovery-result-copy"><strong>{name(item)}</strong>
                   <small>{item.address??t('Adresă nepublicată','Address unavailable')} · {formattedDistance(item)}</small>

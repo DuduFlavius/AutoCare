@@ -1,5 +1,6 @@
 'use client';
 import { observeMapMarkerFocus } from '@/lib/map-marker-focus';
+import { finderCameraPadding } from '@/lib/finder-map';
 import type { SpeedRoad } from '@/lib/road-speed-limit';
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
@@ -31,6 +32,7 @@ export default function RoadMapView({
   initialArea,
   cameraTarget,
   onAreaChange,
+  onUserExplore,
   autoPoints,
   onAutoPoint,
   onLocate,
@@ -60,6 +62,7 @@ export default function RoadMapView({
   initialArea?: MapArea;
   cameraTarget?: MapCameraTarget;
   onAreaChange?: (area: MapArea) => void;
+  onUserExplore?: () => void;
   autoPoints?: AutoPoint[];
   onAutoPoint?: (id: string) => void;
   onLocate?: () => void;
@@ -98,6 +101,8 @@ export default function RoadMapView({
     slowFrames.current=0;
     try{localStorage.setItem('smartdrive-map-quality',value);}catch{/* Optional preference. */}
   };
+  const exploreAction = useRef(onUserExplore);
+  exploreAction.current = onUserExplore;
   const areaAction=useRef(onAreaChange);areaAction.current=onAreaChange;
   const areaRef=useRef(initialArea);areaRef.current=initialArea;
 
@@ -228,7 +233,10 @@ export default function RoadMapView({
             destinationAction.current?.({ longitude: lngLat.wrap().lng, latitude: lngLat.lat });
           });
           const suspendFollow=()=>{follow.current=false;setFollowing(false);};
-          view.on('dragstart',suspendFollow);
+          view.on('dragstart', () => {
+            suspendFollow();
+            exploreAction.current?.();
+          });
           view.on('rotatestart',event=>{if(event.originalEvent)suspendFollow();});
           view.on('pitchstart',event=>{if(event.originalEvent)suspendFollow();});
           view.on('zoomstart',event=>{if(event.originalEvent)suspendFollow();});
@@ -478,7 +486,9 @@ export default function RoadMapView({
     if(!view)return;
     const duration=finder&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?460:0;
     if ('bounds' in cameraTarget) {
-      view.fitBounds(cameraTarget.bounds,{padding:{top:170,left:32,right:32,bottom:90},maxZoom:cameraTarget.maxZoom,duration});
+      const canvas=view.getCanvas();
+      const padding=finderCameraPadding(canvas.clientWidth,canvas.clientHeight);
+      view.fitBounds(cameraTarget.bounds,{padding,maxZoom:cameraTarget.maxZoom,duration});
     } else {
       const center:[number,number]=[cameraTarget.longitude,cameraTarget.latitude];
       if(duration)view.easeTo({center,zoom:cameraTarget.zoom,duration});
@@ -601,7 +611,7 @@ export default function RoadMapView({
         <button type="button" onClick={()=>setLightSettings(false)}>{english?'Done':'Gata'}</button>
       </section>;
   if (failed) return <div className="rg-map-fallback" data-map-theme={daylight ? 'day' : 'night'}>
-    <RasterRoadMap finder={finder} points={points} mappedRoads={traceRoads} position={position} active={active} visible={visible} english={english} history={history} initialArea={initialArea} cameraTarget={cameraTarget} onAreaChange={onAreaChange} autoPoints={autoPoints} onAutoPoint={onAutoPoint} onLocate={onLocate} locating={locating} locationError={locationError} onDestination={onDestination} plannedRoute={plannedRoute} alternateRoutes={alternateRoutes} onSelectRoute={onSelectRoute} destination={destination} routeStart={routeStart}/>
+    <RasterRoadMap finder={finder} points={points} mappedRoads={traceRoads} position={position} active={active} visible={visible} english={english} history={history} initialArea={initialArea} cameraTarget={cameraTarget} onAreaChange={onAreaChange} onUserExplore={onUserExplore} autoPoints={autoPoints} onAutoPoint={onAutoPoint} onLocate={onLocate} locating={locating} locationError={locationError} onDestination={onDestination} plannedRoute={plannedRoute} alternateRoutes={alternateRoutes} onSelectRoute={onSelectRoute} destination={destination} routeStart={routeStart}/>
     {!history && <div className="rg-map-modes">{themeToggle}</div>}
     {finderAppearance || appearance}
     <div className="rg-map-fallback-note">

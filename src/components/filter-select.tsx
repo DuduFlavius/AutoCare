@@ -16,10 +16,11 @@ export function FilterSelect({children, ...props}: SelectHTMLAttributes<HTMLSele
   const positioned=Boolean(position);
   const [labelText,setLabelText]=useState(''),[invalid,setInvalid]=useState(false);
   useEffect(()=>{const label=native.current?.labels?.[0]?.cloneNode(true) as HTMLElement|undefined;if(!label)return;label.querySelectorAll('.ac-filter-select').forEach(node=>node.remove());setLabelText(label.textContent?.trim()||'');},[props.id,children]);
-  const [localValue,setLocalValue]=useState(String(props.defaultValue??''));
+  const [localValue,setLocalValue]=useState(props.defaultValue);
   useEffect(()=>{const form=native.current?.form;if(!form)return;const reset=()=>queueMicrotask(()=>setLocalValue(native.current?.value??''));form.addEventListener('reset',reset);return()=>form.removeEventListener('reset',reset);},[]);
   const options=Children.toArray(children).filter(isValidElement).map(child=>(child as ReactElement<{value?:string;children?:React.ReactNode;disabled?:boolean}>).props);
-  const selected=options.findIndex(option=>String(option.value??'')===String(props.value??localValue));
+  const value=props.value??localValue;
+  const selected=value===undefined?options.findIndex(option=>!option.disabled):options.findIndex(option=>String(option.value??'')===String(value));
   const searchable=options.length>8;
   const shown=relevantResults(options.map((option,index)=>({option,index})),query,({option})=>[String(option.children??'')]);
   const enabled=shown.filter(({option})=>!option.disabled).map(({index})=>index);
@@ -46,7 +47,11 @@ export function FilterSelect({children, ...props}: SelectHTMLAttributes<HTMLSele
     option?.focus({preventScroll:true});
     option?.scrollIntoView({block:'nearest'});
   },[open,active,positioned]);
-  function move(delta:number){const current=enabled.indexOf(active);setActive(enabled[(current+delta+enabled.length)%enabled.length]??0);}
+  function move(delta:number){
+    if(!enabled.length)return;
+    const current=enabled.indexOf(active);
+    setActive(current<0?enabled[delta>0?0:enabled.length-1]:enabled[(current+delta+enabled.length)%enabled.length]);
+  }
   return <span className="ac-filter-select">
     <select {...props} id={props.id?props.id+'-native':undefined} ref={native} hidden aria-hidden="true" tabIndex={-1} onInvalid={event=>{event.preventDefault();setInvalid(true);props.onInvalid?.(event);trigger.current?.focus();show();}}>{children}</select>
     <button ref={trigger} type="button" className="ac-filter-select-trigger" disabled={props.disabled} role="combobox" aria-label={props['aria-label']||labelText||undefined} aria-labelledby={props['aria-labelledby']} id={props.id} aria-required={props.required} aria-invalid={props['aria-invalid']??(invalid||undefined)} aria-describedby={props['aria-describedby']} aria-expanded={open} aria-haspopup="listbox" aria-controls={open?id:undefined} onClick={()=>open?close():show()} onKeyDown={event=>{if(['ArrowDown','ArrowUp','Home','End'].includes(event.key)){event.preventDefault();show();if(event.key==='Home')setActive(enabled[0]??0);if(event.key==='End')setActive(enabled.at(-1)??0);}}}><span>{options[selected]?.children??options[0]?.children}</span><ChevronDown size={17}/></button>
@@ -54,7 +59,10 @@ export function FilterSelect({children, ...props}: SelectHTMLAttributes<HTMLSele
       if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();return;}
       if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();move(event.key==='ArrowDown'?1:-1);}
       else if(event.key==='Home'||event.key==='End'){event.preventDefault();setActive(event.key==='Home'?enabled[0]:enabled[enabled.length-1]);}
-      else if(event.key==='Tab'&&!searchable)close();
+      else if(event.key==='Tab'){
+        if(event.shiftKey&&search.current&&event.target!==search.current){event.preventDefault();search.current.focus();}
+        else close();
+      }
       else if(event.key.length===1&&!event.ctrlKey&&!event.metaKey&&event.key!==' '){const next=[...enabled.filter(i=>i>active),...enabled.filter(i=>i<=active)].find(i=>normalizeSearch(String(options[i].children)).startsWith(normalizeSearch(event.key)));if(next!==undefined){event.preventDefault();setActive(next);}}
     }}>
       {searchable&&<label className="ac-filter-option-search"><Search size={16} aria-hidden="true"/><input ref={search} type="search" autoComplete="off"
@@ -65,8 +73,6 @@ export function FilterSelect({children, ...props}: SelectHTMLAttributes<HTMLSele
           if(event.key==='ArrowDown'){event.preventDefault();menu.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();}
           if(event.key==='Enter'){event.preventDefault();if(enabled.length)choose(enabled[0]);}
         }}/></label>}
-      <div id={id} role="listbox" aria-label={props['aria-label']||labelText} className="ac-filter-options" onBlur={event=>{
-        if(searchable&&event.relatedTarget instanceof Node&&!menu.current?.contains(event.relatedTarget)&&event.relatedTarget!==trigger.current)close(false);
-      }}>{shown.map(({option,index})=><button type="button" key={String(option.value??index)} role="option" aria-selected={index===selected} disabled={option.disabled} data-index={index} tabIndex={index===active?0:-1} onFocus={()=>setActive(index)} onClick={()=>choose(index)}><span>{option.children}</span>{index===selected&&<Check size={17}/>}</button>)}</div>{!shown.length&&<p role="status">{en?'No matching options.':'Nicio opțiune găsită.'}</p>}</div>,document.body)}
+      <div id={id} role="listbox" aria-label={props['aria-label']||labelText} aria-labelledby={props['aria-labelledby']} className="ac-filter-options">{shown.map(({option,index})=><button type="button" key={String(option.value??index)} role="option" aria-selected={index===selected} disabled={option.disabled} data-index={index} tabIndex={index===active?0:-1} onFocus={()=>setActive(index)} onClick={()=>choose(index)}><span>{option.children}</span>{index===selected&&<Check size={17}/>}</button>)}</div>{!shown.length&&<p role="status">{en?'No matching options.':'Nicio opțiune găsită.'}</p>}</div>,document.body)}
   </span>;
 }

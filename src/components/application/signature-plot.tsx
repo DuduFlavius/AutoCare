@@ -156,11 +156,13 @@ export function SignaturePlot({ points, title, format, empty, selectLabel, mode 
           : landmarks.map(i=><span key={points[i].key}>{points[i].label}</span>)}
       </div>
     </div>
-    {points.length>1&&<div className="rg-chart-controls">
+    {(points.length>1||!compact)&&<div className="rg-chart-controls">
+      {points.length>1&&<>
       <button type="button" disabled={index<=0} onClick={()=>select(index-1)} aria-label={en?'Previous point':'Punctul anterior'}><ChevronLeft size={17}/></button>
       <input className="rg-signature-chart-slider" type="range" min="0" max={points.length-1} value={index} aria-label={selectLabel}
         onFocus={()=>setInspecting(true)} onBlur={stopPointer} aria-valuetext={[item.label,pickedValue==='—'?empty:pickedValue,referenceLabel&&referenceLabel+' '+referenceValue].filter(Boolean).join(' · ')} onChange={event=>select(Number(event.target.value))}/>
       <button type="button" disabled={index>=points.length-1} onClick={()=>select(index+1)} aria-label={en?'Next point':'Punctul următor'}><ChevronRight size={17}/></button>
+      </>}
       {!compact&&<button type="button" aria-expanded={valuesOpen} aria-controls={valuesId} className="rg-chart-values-trigger" onClick={()=>setValuesOpen(!valuesOpen)}>
         <Table2 size={16}/> <span>{en?'Data':'Date'}</span>
       </button>}

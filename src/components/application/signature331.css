@@ -119,3 +119,9 @@ html body #workspace-main .ac-signature-drive-nav + div .ac-drive-live-content {
   html body #workspace-main .ac-standalone-premium .ac-finder-search {background:var(--surface-raised);color:var(--color-text)}
   html body #workspace-main .ac-standalone-premium .ac-discovery-result-icon {background:#25475a;color:#a6e4ee}
 }
+
+@media (max-width:380px) {
+  .ac-signature-current {flex-basis:100%;max-inline-size:none;justify-content:stretch}
+  .ac-signature-current .ac-filter-select {width:100%}
+  .ac-signature-current .ac-filter-select-trigger {width:100%;min-height:44px}
+}

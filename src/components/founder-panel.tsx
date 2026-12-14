@@ -143,6 +143,7 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
     [premiumFilter, setPremiumFilter] = useState(''),
     [selected, setSelected] = useState<User | null>(null),
     [detail, setDetail] = useState<Detail | null>(null),
+    [detailsLoading,setDetailsLoading] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
@@ -166,7 +167,11 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
   async function refresh() {
     setOverview(await api('overview'));
     if (userPane) await loadUsers();
-    if (selected) setDetail(await api('users/' + selected.id));
+    if (selected) {
+      const request=selectionRequest.current;
+      const next=await api('users/' + selected.id);
+      if(request===selectionRequest.current)setDetail(next);
+    }
   }
   useEffect(() => {
     setError('');
@@ -194,6 +199,7 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
   const feedbackDirty=useRef(false),feedbackSaving=useRef(false);
   async function navigate(t: string) {
     if(feedbackSaving.current||feedbackDirty.current&&!await requestConfirmation(locale==='en-GB'?'Discard unsaved feedback changes?':'Renunți la modificările nesalvate din feedback?'))return;
+    ++selectionRequest.current;
     setTab(t);
     setPage(1);
     setQ('');
@@ -202,6 +208,7 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
     setPremiumFilter('');
     setSelected(null);
     setDetail(null);
+    setDetailsLoading(false);
     setError('');
     setNotice('');
   }
@@ -209,6 +216,7 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
     const request=++selectionRequest.current;
     setDuration('1');
     setSelected(user);
+    setDetailsLoading(true);
     setDetail(null);
     setError('');
     try {
@@ -220,7 +228,9 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
         behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
       });
     } catch (e) {
-      setError((e as Error).message);
+      if(request===selectionRequest.current)setError((e as Error).message);
+    } finally {
+      if(request===selectionRequest.current)setDetailsLoading(false);
     }
   }
   const price = overview.pricing;
@@ -565,15 +575,17 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
                 )}
               </section>
               {selected && (
-                <section ref={detailsRef} className="card founder-user-details">
+                <section ref={detailsRef} className="card founder-user-details" aria-busy={detailsLoading}>
                   <div className="between">
                     <h2>{selected.name}</h2>
                     <button
-                      aria-label="Închide utilizatorul"
+                      aria-label={t('Închide detaliile utilizatorului','Close user details')}
                       className="close"
                       onClick={() => {
+                        ++selectionRequest.current;
                         setSelected(null);
                         setDetail(null);
+                        setDetailsLoading(false);
                       }}
                     >
                       ×
@@ -583,6 +595,7 @@ export default function FounderPanel({ initial, name, accountId }: { initial: Ov
                   <span className={'role-badge role-' + selected.role}>
                     {labels[selected.role]}
                   </span>
+                  {detailsLoading&&<p className="muted small" role="status">{t('Se încarcă detaliile…','Loading account details…')}</p>}
                   {detail && (
                     <div className="founder-access-summary">
                       <span className={'pill ' + (detail.access.active ? 'valid' : 'premium-free')}>

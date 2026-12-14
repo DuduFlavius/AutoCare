@@ -16,6 +16,15 @@ export function finderResultCamera(points: readonly Pick<AutoPoint,'latitude'|'l
   return {bounds,maxZoom:15};
 }
 
+export function finderCameraPadding(width:number,height:number) {
+  const side=Math.max(0,Math.min(32,Math.floor(width*.12)));
+  return {
+    left:side,right:side,
+    top:Math.max(0,Math.min(170,Math.floor(height*.22))),
+    bottom:Math.max(0,Math.min(90,Math.floor(height*.12))),
+  };
+}
+
 export function finderAreaMoved(view:MapArea, reference:Pick<MapArea,'latitude'|'longitude'>,radiusKm:number) {
   return segmentMeters(view,reference)>Math.max(240,radiusKm*180);
 }

@@ -16,15 +16,18 @@ export function useFinderPosition(enabled:boolean) {
     let live=true;
     let stop:ReturnType<typeof watchDeviceLocation>|undefined;
     let expiry:ReturnType<typeof setTimeout>|undefined;
+    let lastTimestamp = -Infinity;
+    let permissionCheck = 0;
 
     function start() {
-      if(!live||stop)return;
+      if(!live||stop||document.visibilityState!=='visible')return;
       setState('locating');
       stop=watchDeviceLocation(value=>{
         if(!live)return;
         const next=browserGPSFix(value);
-        if(!next||!usableFinderFix(next,Date.now()))return;
-        setFix(previous=>previous&&previous.timestamp>next.timestamp?previous:next);
+        if (!next || next.timestamp <= lastTimestamp || !usableFinderFix(next,Date.now())) return;
+        lastTimestamp = next.timestamp;
+        setFix(next);
         setState('ready');
         clearTimeout(expiry);
         expiry=setTimeout(()=>{setFix(null);setState('unavailable');},Math.max(0,next.timestamp+30000-Date.now()));
@@ -35,13 +38,27 @@ export function useFinderPosition(enabled:boolean) {
         setState(failure.code===1?'denied':'unavailable');
       });
     }
-    const check=()=>void deviceLocationPermission().then(permission=>{
-      if(!live)return;
-      if(permission==='granted')start();
-      else if(!stop) setState(permission==='denied'?'denied':'prompt');
-    });
+    function check() {
+      const revision = ++permissionCheck;
+      void deviceLocationPermission().then(permission => {
+        if (!live || revision !== permissionCheck || document.visibilityState !== 'visible') return;
+        if (permission === 'granted') start();
+        else if (permission === 'denied') {
+          stop?.();
+          stop = undefined;
+          clearTimeout(expiry);
+          setFix(null);
+          setState('denied');
+        } else if (!stop) setState('prompt');
+      });
+    }
     function recheck() {
-      if(document.visibilityState==='visible')check();
+      if (document.visibilityState === 'visible') check();
+      else {
+        ++permissionCheck;
+        stop?.();
+        stop = undefined;
+      }
     }
     if(request)start();
     else check();

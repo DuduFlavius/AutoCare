@@ -1,7 +1,7 @@
 'use client';
 import dynamic from 'next/dynamic';
 import {ArrowLeft, Gauge, History, LocateFixed, Map as MapIcon, Timer} from 'lucide-react';
-import {useState,type ReactNode} from 'react';
+import {useId,useState,type ReactNode} from 'react';
 import {driveDuration} from '@/lib/drive-display';
 import type {GPSFix} from '@/lib/gps-tracking';
 import type {GPSSignal} from '@/lib/gps-status';
@@ -16,6 +16,8 @@ export default function SignatureTripCockpit({locale,visible,position,points,met
  const en=locale.startsWith('en');
  const t=(ro:string,english:string)=>en?english:ro;
  const [mapOpen,setMapOpen]=useState(false);
+ const mapId=useId();
+ const tripState=paused?'paused':recording?'recording':'idle';
  const km=(n:number)=>n.toLocaleString(locale,{maximumFractionDigits:2});
  const currentSpeed=speed==null?null:Math.round(speed);
  const sweep=currentSpeed==null?0:Math.min(currentSpeed/160,1)*250;
@@ -23,7 +25,7 @@ export default function SignatureTripCockpit({locale,visible,position,points,met
  return <section className="ac-403 ac-403-tracker" aria-label="Trip Tracker">
   <header className="ac-403-tracker-heading">
    <button type="button" className="ac-403-icon-button" onClick={onBack} aria-label={t('Înapoi la SmartDrive','Back to SmartDrive')}><ArrowLeft size={22}/></button>
-   <div><small>AUTOCARE</small><h2>Trip Tracker</h2></div>
+   <div><h2>Trip Tracker</h2><p className="ac-403-trip-state" data-state={tripState} role="status">{paused?t('În pauză','Paused'):recording?t('Se înregistrează','Recording'):t('Pregătit de înregistrare','Ready to record')}</p></div>
    {onHistory&&<button type="button" className="ac-403-icon-button" onClick={onHistory} aria-label={t('Istoricul deplasărilor','Trip history')}><History size={22}/></button>}
   </header>
   <div className="ac-403-cockpit">
@@ -56,10 +58,9 @@ export default function SignatureTripCockpit({locale,visible,position,points,met
      </dl>{options}
     </details>
     <section className="ac-403-trip-map">
-     <button type="button" aria-expanded={mapOpen} aria-controls="ac-403-recorded-map" onClick={()=>setMapOpen(value=>!value)}><MapIcon size={19}/>{mapOpen?t('Restrânge harta','Collapse map'):t('Vezi traseul parcurs','Show recorded route')}</button>
-     <div id="ac-403-recorded-map" hidden={!mapOpen}>{mapOpen&&visible&&<RoadMap english={en} visible={visible} history points={points} active={false} position={position}/>}</div>
+     <button type="button" aria-expanded={mapOpen} aria-controls={mapId} onClick={()=>setMapOpen(value=>!value)}><MapIcon size={19}/>{mapOpen?t('Restrânge harta','Collapse map'):t('Vezi traseul parcurs','Show recorded route')}</button>
+     <div id={mapId} hidden={!mapOpen}>{mapOpen&&visible&&<RoadMap english={en} visible={visible} history points={points} active={false} position={position}/>}</div>
     </section>
-    {recording&&paused&&<p role="status">{t('Înregistrare pusă în pauză','Recording paused')}</p>}
    </div>
   </div>
  </section>;

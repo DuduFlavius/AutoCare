@@ -56,7 +56,7 @@ export function HomeExpenses({entries, today, money, onOpen, exchangeNote}: {
       <div className="rg-home-expense-summary">
         <div>
           <span>{t('Total în perioada aleasă', 'Total for selected period')}</span>
-          <strong>{current.known.length ? money(current.total) : '—'}</strong>
+          <strong aria-live="polite" aria-atomic="true">{current.known.length ? money(current.total) : '—'}</strong>
         </div>
         <div className="rg-home-expense-periods" role="group" aria-label={t('Perioada cheltuielilor', 'Expense period')}>
           {periods.map(([id, label]) => <button key={id} type="button" aria-pressed={period === id} onClick={() => setPicked(id)}>{label}</button>)}
