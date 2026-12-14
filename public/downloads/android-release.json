@@ -1,23 +1,37 @@
 {
-  "version": "1.7.5",
-  "versionCode": 26,
-  "url": "/downloads/AutoCare-1.7.5.apk",
-  "publishedAt": "2026-11-25",
+  "version": "1.7.6",
+  "versionCode": 27,
+  "url": "/downloads/AutoCare-1.7.6.apk",
+  "publishedAt": "2026-12-14",
   "minSdk": 24,
-  "sha256": "2465883b4d34580935e8c9a465b1f96a594069cdf45f2c74d7cf156112cce6b3",
+  "sha256": "0bba137f3d7da1f4a5baed99094f16668a996bc0ec6631e25f8ba43aa078b4fe",
   "changes": {
     "ro": [
-      "Actualizare Android din AutoCare cu descărcare internă și confirmare de instalare.",
-      "Căutare SmartDrive cu destinații favorite, istoric editabil și căutare vocală unde este disponibilă.",
-      "Previzualizare a traseului și indicații de navigație noi."
+      "Actualizare oficială pentru instalarea directă din AutoCare.",
+      "Îmbunătățiri SmartDrive GPS și Trip Tracker."
     ],
     "en": [
-      "Android updates download inside AutoCare and open the system installer.",
-      "SmartDrive search with favourites, editable history and voice input where available.",
-      "Updated route preview and navigation guidance."
+      "Official update for direct installation from AutoCare.",
+      "SmartDrive GPS and Trip Tracker improvements."
     ]
   },
   "previous": [
+    {
+      "version": "1.7.5",
+      "publishedAt": "2026-11-25",
+      "changes": {
+        "ro": [
+          "Actualizare Android din AutoCare cu descărcare internă și confirmare de instalare.",
+          "Căutare SmartDrive cu destinații favorite, istoric editabil și căutare vocală unde este disponibilă.",
+          "Previzualizare a traseului și indicații de navigație noi."
+        ],
+        "en": [
+          "Android updates download inside AutoCare and open the system installer.",
+          "SmartDrive search with favourites, editable history and voice input where available.",
+          "Updated route preview and navigation guidance."
+        ]
+      }
+    },
     {
       "version": "1.7.4",
       "publishedAt": "2026-11-25",
