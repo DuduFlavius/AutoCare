@@ -1113,7 +1113,7 @@ export default function Dashboard({ name: initialName, accountId, previewData, i
       <MobileNavigation menuOpen={racingMenu} onMenu={()=>setRacingMenu(true)} tab={tab} navigate={navigate} path={previewData?'/previzualizare':'/cont'} onAdd={()=>setLauncherOpen(true)}/>
       <main id="workspace-main" tabIndex={-1} aria-busy={busy||!data}
         className={
-          'main workspace-' +
+          (finderPage ? 'rg-finder-workspace ' : '') + 'main workspace-' +
           (tab === 'Dashboard'
             ? 'dashboard'
             : tab === 'Documente'

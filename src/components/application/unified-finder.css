@@ -359,7 +359,9 @@ html body #workspace-main .rg-finder-cockpit[data-unified=true] .rg-s35-atlas-la
   @keyframes finder-enter {from{opacity:0}to{opacity:1}}
 }
 
-html body .app-shell.ac-workspace.ac-studio.ac-reference-theme main.main#workspace-main:has(.rg-finder-cockpit) {
+html body .app-shell.ac-workspace.ac-studio.ac-reference-theme main.rg-finder-workspace#workspace-main:has(.rg-finder-cockpit) {
+  --app-sidebar:0px;
+  left:0!important;right:0!important;
   position:fixed!important;inset:0!important;z-index:90;
   width:100%!important;height:100dvh!important;max-width:none!important;
   min-height:0!important;margin:0!important;margin-inline:0!important;padding:0!important;overflow:hidden!important;
