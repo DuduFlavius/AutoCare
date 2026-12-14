@@ -1,0 +1,203 @@
+name: Native GPS builds
+
+on:
+  workflow_dispatch:
+    inputs:
+      distribution:
+        description: Android distribution
+        type: choice
+        options: [direct]
+        default: direct
+      signed_android_release:
+        description: Sign with the official key after approval
+        type: boolean
+        default: false
+      publish_android_update:
+        description: Must remain false for private verification
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-private-candidate-769ce186
+  cancel-in-progress: false
+
+env:
+  CANDIDATE_SHA: 769ce186984d96997558739d86b88d3cfb883722
+  BASELINE_APK_SHA: 2465883b4d34580935e8c9a465b1f96a594069cdf45f2c74d7cf156112cce6b3
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Validate owner, ref and immutable release inputs
+        env:
+          DISTRIBUTION: ${{ inputs.distribution }}
+          PUBLISH_ANDROID_UPDATE: ${{ inputs.publish_android_update }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == 'DuduFlavius/AutoCare' ]]
+          [[ "$GITHUB_EVENT_NAME" == 'workflow_dispatch' && "$GITHUB_REF" == 'refs/heads/main' ]]
+          [[ "$GITHUB_ACTOR" == "$GITHUB_REPOSITORY_OWNER" && "$GITHUB_TRIGGERING_ACTOR" == "$GITHUB_REPOSITORY_OWNER" ]]
+          [[ "$DISTRIBUTION" == direct && "$PUBLISH_ANDROID_UPDATE" == false ]]
+
+      - name: Verify signing review and branch restrictions
+        if: inputs.signed_android_release
+        run: |
+          set -euo pipefail
+          environment_url="$GITHUB_API_URL/repos/DuduFlavius/AutoCare/environments/android-release"
+          curl --fail --silent --show-error --max-time 20 \
+            -H 'Accept: application/vnd.github+json' \
+            "$environment_url" |
+            jq -e '.name == "android-release" and .can_admins_bypass == false
+              and .deployment_branch_policy.custom_branch_policies == true
+              and .deployment_branch_policy.protected_branches == false
+              and any(.protection_rules[]?; .type == "required_reviewers" and (.reviewers | length > 0))' >/dev/null ||
+            { echo '::error::android-release requires reviewers, no admin bypass, and selected branch rules.'; exit 1; }
+
+          curl --fail --silent --show-error --max-time 20 \
+            -H 'Accept: application/vnd.github+json' \
+            "$environment_url/deployment-branch-policies?per_page=100" |
+            jq -e '.total_count == 1 and (.branch_policies | length) == 1
+              and .branch_policies[0].name == "main" and .branch_policies[0].type == "branch"' >/dev/null ||
+            { echo '::error::Only the main branch may deploy to android-release; tags and other rules are prohibited.'; exit 1; }
+
+  android-release:
+    needs: preflight
+    if: inputs.signed_android_release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    environment: android-release
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+
+      - name: Verify the candidate and reference installer
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$CANDIDATE_SHA" ]]
+          printf '%s  %s\n' "$BASELINE_APK_SHA" public/downloads/AutoCare-1.7.5.apk | sha256sum --check
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/zipalign"
+
+      - name: Install the encryption tool
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age
+
+      - name: Verify owner-encrypted delivery before building
+        env:
+          OWNER_AGE_RECIPIENT: ${{ secrets.AUTOCARE_ANDROID_PRIVATE_AGE_RECIPIENT }}
+          PRIVATE_PUT_URL: ${{ secrets.AUTOCARE_ANDROID_PRIVATE_PUT_URL }}
+        run: |
+          set -euo pipefail
+          [[ "$OWNER_AGE_RECIPIENT" =~ ^age1[0-9a-z]{58}$ ]] ||
+            { echo '::error::The owner encryption recipient is missing or invalid.'; exit 1; }
+          age --encrypt --recipient "$OWNER_AGE_RECIPIENT" /dev/null >/dev/null
+
+          object_url="$(python3 - <<'PY'
+          import os
+          import re
+          from urllib.parse import parse_qs, urlsplit
+
+          url = urlsplit(os.environ["PRIVATE_PUT_URL"])
+          query = parse_qs(url.query)
+          expected_path = "/AutoCare-1.7.6-27-769ce186.apk.age"
+          if (
+              url.scheme != "https"
+              or not re.fullmatch(r"[a-z0-9][a-z0-9-]+\.s3\.[a-z0-9-]+\.amazonaws\.com", url.netloc)
+              or url.path != expected_path
+              or url.fragment
+              or query.get("X-Amz-Algorithm") != ["AWS4-HMAC-SHA256"]
+              or not re.fullmatch(r"[0-9a-f]{64}", query.get("X-Amz-Signature", [""])[0])
+              or not url.geturl().isascii()
+              or any(char.isspace() or char in '"\\' for char in url.geturl())
+          ):
+              raise SystemExit("A private S3 PUT URL for the encrypted candidate is required.")
+          print(url._replace(query="").geturl())
+          PY
+          )"
+          status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 "$object_url")"
+          [[ "$status" == 403 ]] ||
+            { echo '::error::The storage endpoint did not deny anonymous access.'; exit 1; }
+
+      - name: Build the pinned direct APK without the signing key
+        env:
+          AUTOCARE_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.AUTOCARE_GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$AUTOCARE_GOOGLE_SERVICES_JSON_BASE64" ]]; then
+            printf '%s' "$AUTOCARE_GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > mobile/android/app/google-services.json
+          else
+            cp mobile/firebase/google-services.production.json mobile/android/app/google-services.json
+          fi
+          unset AUTOCARE_GOOGLE_SERVICES_JSON_BASE64
+          node scripts/verify-android-firebase.mjs
+          npm ci --prefix mobile
+          (cd mobile && npx --no-install cap sync android)
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          (cd mobile/android && ./gradlew --no-daemon -PautocareDistribution=direct :app:assembleRelease)
+          test -f mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+
+      - name: Sign, compare certificates and verify APK metadata
+        env:
+          AUTOCARE_UPLOAD_KEYSTORE_BASE64: ${{ secrets.AUTOCARE_UPLOAD_KEYSTORE_BASE64 }}
+          AUTOCARE_UPLOAD_STORE_PASSWORD: ${{ secrets.AUTOCARE_UPLOAD_STORE_PASSWORD }}
+          AUTOCARE_UPLOAD_KEY_ALIAS: ${{ secrets.AUTOCARE_UPLOAD_KEY_ALIAS }}
+          AUTOCARE_UPLOAD_KEY_PASSWORD: ${{ secrets.AUTOCARE_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in AUTOCARE_UPLOAD_KEYSTORE_BASE64 AUTOCARE_UPLOAD_STORE_PASSWORD AUTOCARE_UPLOAD_KEY_ALIAS AUTOCARE_UPLOAD_KEY_PASSWORD; do
+            [[ -n "${!name}" ]] || { echo '::error::Official signing configuration is incomplete.'; exit 1; }
+          done
+          umask 077
+          signing_dir="$(mktemp -d "$RUNNER_TEMP/autocare-sign.XXXXXX")"
+          trap 'rm -rf -- "$signing_dir"' EXIT
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          candidate="$RUNNER_TEMP/AutoCare-1.7.6-27-769ce186.apk"
+          printf '%s' "$AUTOCARE_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$signing_dir/official.jks"
+          unset AUTOCARE_UPLOAD_KEYSTORE_BASE64
+
+          "$tools/zipalign" -P 16 -f 4 \
+            mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk "$signing_dir/aligned.apk"
+          "$tools/apksigner" sign --ks "$signing_dir/official.jks" \
+            --ks-key-alias "$AUTOCARE_UPLOAD_KEY_ALIAS" \
+            --ks-pass env:AUTOCARE_UPLOAD_STORE_PASSWORD --key-pass env:AUTOCARE_UPLOAD_KEY_PASSWORD \
+            --v4-signing-enabled false --out "$candidate" "$signing_dir/aligned.apk" >"$signing_dir/signer.log" 2>&1 ||
+            { echo '::error::The official key could not sign the APK.'; exit 1; }
+          unset AUTOCARE_UPLOAD_STORE_PASSWORD AUTOCARE_UPLOAD_KEY_ALIAS AUTOCARE_UPLOAD_KEY_PASSWORD
+          result="$(python3 scripts/check-direct-android-update.py "$candidate")"
+          jq -e '.versionCode == 27 and .version == "1.7.6"' <<<"$result" >/dev/null
+          "$tools/aapt" dump badging "$candidate" > "$signing_dir/manifest.txt"
+          grep -q "^targetSdkVersion:'36'$" "$signing_dir/manifest.txt"
+          printf 'APK verified: ro.autocare.garage 1.7.6 (27), target SDK 36, official 1.7.5 signer.\n'
+
+      - name: Encrypt and transfer to the owner
+        env:
+          OWNER_AGE_RECIPIENT: ${{ secrets.AUTOCARE_ANDROID_PRIVATE_AGE_RECIPIENT }}
+          PRIVATE_PUT_URL: ${{ secrets.AUTOCARE_ANDROID_PRIVATE_PUT_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          candidate="$RUNNER_TEMP/AutoCare-1.7.6-27-769ce186.apk"
+          trap 'rm -f -- "$candidate" "$candidate.age"' EXIT
+          age --encrypt --recipient "$OWNER_AGE_RECIPIENT" --output "$candidate.age" "$candidate"
+          apk_sha="$(sha256sum "$candidate" | cut -d ' ' -f 1)"
+          # Keep the upload URL out of command arguments and logs. No redirects are followed.
+          status="$(printf 'url = "%s"\n' "$PRIVATE_PUT_URL" | curl --config - --silent \
+            --upload-file "$candidate.age" --output /dev/null --write-out '%{http_code}' --max-time 180)"
+          [[ "$status" == 200 ]] || { echo '::error::Private transfer failed.'; exit 1; }
+          status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --max-time 20 "${PRIVATE_PUT_URL%%\?*}")"
+          [[ "$status" == 403 ]] ||
+            { echo '::error::Anonymous storage access was not denied after upload.'; exit 1; }
+          printf 'Verified APK SHA-256: %s\n' "$apk_sha" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove local release files
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/AutoCare-1.7.6-27-769ce186.apk" "$RUNNER_TEMP/AutoCare-1.7.6-27-769ce186.apk.age"
