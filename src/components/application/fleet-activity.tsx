@@ -38,7 +38,10 @@ export function FleetActivity({accountId,fleetId,view,t,money}:{
       <div><dt>{t('Cheltuieli înregistrate','Recorded expenses')}</dt><dd>{activity.expenseCount?money(activity.totalBani):'—'}</dd></div>
       <div><dt>{t('Curse GPS salvate','Saved GPS trips')}</dt><dd>{activity.tripCount}</dd></div>
       <div><dt>{t('Distanță în cursele salvate','Distance in saved trips')}</dt><dd>{activity.tripCount?distance(activity.totalMeters):'—'}</dd></div>
+      <div><dt>{t('Carburant alimentat','Fuel purchased')}</dt><dd>{activity.litresPurchased===null?'—':new Intl.NumberFormat(locale,{style:'unit',unit:'liter',maximumFractionDigits:2}).format(activity.litresPurchased)}</dd></div>
+      <div><dt>{t('Cost per km GPS salvat','Cost per saved GPS km')}</dt><dd>{activity.costPerGpsKmBani===null?'—':money(activity.costPerGpsKmBani)}</dd></div>
     </dl>
+    {activity.costPerGpsKmBani!==null&&<p className="micro">{t('Cheltuielile lunii împărțite la distanța din cursele GPS salvate în aceeași lună.','Monthly expenses divided by distance from saved GPS trips in the same month.')}</p>}
     {rows?.length?<ul className="ac-driver-list">{rows.map(row=>{
       const car=byId.get(row.vehicleId);
       const isExpense='amountBani' in row;

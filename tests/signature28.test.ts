@@ -11,6 +11,7 @@ import {askAutoAssistant} from '../src/lib/auto-assistant';
 import {batteryAnomaly,estimateMarket,fuelSaving,signatureEntry,type SignatureEntry} from '../src/lib/signature28';
 import {smoothUnmatchedPosition} from '../src/lib/gps-animation';
 import {autoPointQuery,parseAutoPoints} from '../src/lib/auto-points';
+import {writeFuelFill} from '../src/lib/fuel-log';
 import {localDate} from '../src/lib/config';
 import {encryptIncident,vaultKey} from '../src/lib/signature27-vault';
 
@@ -158,6 +159,57 @@ test('Business separates organisations, limits driver projections and enforces r
   assert.equal((await request(0,path+'business/'+id,'PUT',{fleet:{...fleet,drivers:[]},revision})).status,200);
   assert.equal((await request(1,path+'business/'+id)).status,404);
   assert.equal((await request(0,path+'business/'+id,'PUT',{fleet,revision})).status,409);
+});
+
+test('Business creates, reads and exports isolated synthetic fleets of 10, 50, 100 and 500 vehicles',async()=>{
+  const [owner,driver,foreign]=accounts;
+  const cars=Array.from({length:500},(_,index)=>({id:randomUUID(),userId:owner.id,brand:'QA make',model:'Synthetic',
+    year:2024,plate:'QA-LARGE-'+String(index+1).padStart(3,'0'),fuel:'Diesel'}));
+  await db().insert(schema.vehicles).values(cars);
+  const endpoint=path+'business';
+  for (const size of [10,50,100,500]) {
+    const vehicleIds=cars.slice(0,size).map(car=>car.id);
+    const fleet={name:'Scale QA '+size,vehicleIds,vehicleKinds:{[vehicleIds[0]]:'semitrailer'},drivers:[{email:driver.email,vehicleIds:[vehicleIds.at(-1)]}]};
+    const res=await request(0,endpoint,'POST',fleet);
+    assert.equal(res.status,201);
+    const {id}=await res.json();
+    const report=await (await request(0,endpoint+'/'+id)).json();
+    assert.equal(report.cars.length,size);
+    assert.equal(report.cars[0].kind,'semitrailer');
+    assert.equal(report.cars.at(-1).id,vehicleIds.at(-1));
+    const driverReport=await (await request(1,endpoint+'/'+id)).json();
+    assert.deepEqual(driverReport.cars.map((row:{id:string})=>row.id),[vehicleIds.at(-1)]);
+    assert.equal((await request(2,endpoint+'/'+id)).status,404);
+    assert.equal((await request(0,endpoint+'/'+id+'/csv')).status,200);
+  }
+  const ids=cars.map(car=>car.id);
+  assert.equal((await request(0,endpoint,'POST',{name:'Over capacity',vehicleIds:[...ids,owner.vehicle],drivers:[]})).status,400);
+  assert.equal((await request(0,endpoint,'POST',{name:'Outside scope',vehicleIds:[...ids.slice(0,-1),foreign.vehicle],drivers:[]})).status,404);
+});
+
+test('Business reports purchased fuel and monthly expenditure per saved GPS kilometre without inventing consumption',async()=>{
+  const [owner,,foreign]=accounts;
+  const date='2025-01-10';
+  const car=randomUUID();
+  await db().insert(schema.vehicles).values({id:car,userId:owner.id,brand:'QA',model:'Truck',plate:'QA-METRICS',year:2021,fuel:'Diesel'});
+  const fill={kind:'expense',title:'QA refuel',date,category:'Combustibil',amountBani:0,amountKnown:false};
+  await db().insert(schema.records).values([
+    {...fill,id:randomUUID(),userId:owner.id,vehicleId:car,parts:writeFuelFill('',{liters:37.5,full:false})},
+    {...fill,id:randomUUID(),userId:foreign.id,vehicleId:foreign.vehicle,parts:writeFuelFill('',{liters:1000,full:false})},
+    {...fill,id:randomUUID(),userId:owner.id,vehicleId:car,cancelled:true,parts:writeFuelFill('',{liters:13,full:false})},
+    {id:randomUUID(),userId:owner.id,vehicleId:car,kind:'expense',title:'QA expense',category:'Service',date,amountBani:60000},
+  ]);
+  await db().insert(schema.gpsTrips).values({id:randomUUID(),userId:owner.id,vehicleId:car,distanceMeters:200_000,
+    durationSeconds:14400,startedAt:new Date(date+'T09:00:00Z'),endedAt:new Date(date+'T13:00:00Z')});
+  const fleet=await (await request(0,path+'business','POST',{name:'Fuel and cost QA',vehicleIds:[car],drivers:[]})).json();
+  const endpoint=path+'business/'+fleet.id+'/activity';
+  const january=await (await request(0,endpoint+'?month=2025-01')).json();
+  assert.equal(january.litresPurchased,37.5);
+  assert.equal(january.costPerGpsKmBani,300);
+  assert.equal(january.expenseCount,1);
+  const february=await (await request(0,endpoint+'?month=2025-02')).json();
+  assert.equal(february.litresPurchased,null);
+  assert.equal(february.costPerGpsKmBani,null);
 });
 
 test('Finder preserves metadata and the camera eases small precise GPS moves',()=>{

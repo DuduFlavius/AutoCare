@@ -3,11 +3,13 @@
 import {useEffect, useState, type FormEvent} from 'react';
 import {Wallet,Route,Activity,Building2,CarFront,Download,FileCheck,MapPin,Pencil,Plus,RadioTower,Truck,Users} from 'lucide-react';
 import {SignatureActions,SignatureDialog} from '../signature-form';
+import {FleetVehicleList} from './fleet-vehicle-list';
 import {FleetActivity} from './fleet-activity';
 import {SignaturePlot} from './signature-plot';
 import type {fleetReport,FleetInput} from '@/lib/signature28-business';
 import {signatureRequest, ToolPanel, type SignatureData, type Translate} from './signature27-tools';
 
+const vehicleLimit = 500;
 type Fleet = {id:string;name:string;role:'owner'|'driver'};
 const blank = (): FleetInput => ({name:'',vehicleIds:[],drivers:[]});
 const toggle = (items:string[],id:string) => items.includes(id) ? items.filter(value=>value!==id) : [...items,id];
@@ -35,7 +37,7 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
   const [busy,setBusy] = useState(false);
   const [version,setVersion] = useState(0);
   const kindLabels = {car:t('Autoturism','Passenger car'),van:t('Autoutilitară','Van'),truck:t('Camion','Truck'),
-    trailer:t('Remorcă','Trailer'),other:t('Alt vehicul','Other vehicle')} as const;
+    trailer:t('Remorcă','Trailer'),semitrailer:t('Semiremorcă','Semitrailer'),other:t('Alt vehicul','Other vehicle')} as const;
   const cars = data.vehicles.filter(car=>!car.archived);
 
   useEffect(()=>{
@@ -88,6 +90,7 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
   }
 
   const costs=report?.cars.flatMap(car=>car.totalBani===null?[]:[{key:car.id,label:car.brand+' '+car.model,value:car.totalBani,detail:car.plate}])??[];
+  const topCosts=costs.filter(car=>car.value>0).sort((a,b)=>b.value-a.value||a.key.localeCompare(b.key)).slice(0,12);
   const documentCount=report?.cars.reduce((sum,car)=>sum+car.documents.length,0);
   return <ToolPanel id="signature28-business" title="AutoCare Business" icon={<Building2 size={20}/>}>
     <div className="ac-signature-business-grid">
@@ -122,8 +125,8 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
         {report.role==='owner'&&(fleetSection==='expenses'||fleetSection==='trips')&&
           <FleetActivity key={report.id} accountId={accountId} fleetId={report.id} view={fleetSection} t={t} money={money}/>}
         {fleetSection==='reports'&&<section aria-label={t('Costuri pe vehicul','Costs by vehicle')}>
-          {report.role==='owner'&&costs.length>0?<SignaturePlot title={t('Costuri pe vehicul','Costs by vehicle')} format={money} mode="bar"
-            accent="cost" points={costs} empty={t('Nu sunt costuri înregistrate.','No recorded costs.')} selectLabel={t('Alege vehiculul din grafic','Choose a vehicle in the chart')}/>:
+          {report.role==='owner'&&topCosts.length>0?<SignaturePlot title={t('Până la 12 vehicule cu cele mai mari cheltuieli','Up to 12 vehicles with the highest expenses')} format={money} mode="bar"
+            accent="cost" points={topCosts} empty={t('Nu sunt costuri înregistrate.','No recorded costs.')} selectLabel={t('Alege vehiculul din grafic','Choose a vehicle in the chart')}/>:
             <p>{t('Nu sunt costuri disponibile pentru accesul curent.','No costs are available for this access level.')}</p>}
         </section>}
         {fleetSection==='drivers'&&report.configuration&&<ul className="ac-driver-list">
@@ -135,16 +138,17 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
           <RadioTower size={20} aria-hidden="true"/>
           <p>{t('Telematica externă nu este configurată pentru această flotă. Datele live vor fi disponibile după conectarea și validarea unui furnizor.','External telematics is not configured for this fleet. Live data requires a connected, validated provider.')}</p>
         </div>}
-        {(fleetSection==='vehicles'||fleetSection==='documents')&&<ul className="ac-driver-list">
-          {report.cars.filter(car=>fleetSection==='vehicles'||car.documents.length>0).map(car=><li key={car.id}>
+        {(fleetSection==='vehicles'||fleetSection==='documents')&&<FleetVehicleList
+          key={report.id+fleetSection} t={t}
+          label={fleetSection==='vehicles'?t('Vehicule și remorci','Vehicles and trailers'):t('Documente și conformitate','Documents and compliance')}
+          empty={fleetSection==='vehicles'?t('Nu sunt vehicule vizibile.','No visible vehicles.'):t('Nu sunt termene disponibile.','No document deadlines.')}
+          vehicles={report.cars.filter(car=>fleetSection==='vehicles'||car.documents.length>0)} render={car=><>
             <div><strong>{car.brand} {car.model}</strong> · {car.plate}{car.kind&&<> · {kindLabels[car.kind]}</>}
               {car.documents.length>0&&<details open={fleetSection==='documents'?true:undefined}><summary>{t('Documente','Documents')} · {car.documents.length}</summary>
                 <ul>{car.documents.map((doc,index)=><li key={doc.title+doc.expiresAt+index}>{doc.title} · <time dateTime={doc.expiresAt}>{doc.expiresAt}</time></li>)}</ul>
               </details>}
             </div>{car.totalBani!==null&&fleetSection==='vehicles'&&<strong>{money(car.totalBani)}</strong>}
-          </li>)}
-          {(fleetSection==='vehicles'?!report.cars.length:!documentCount)&&<li>{fleetSection==='vehicles'?t('Nu sunt vehicule vizibile.','No visible vehicles.'):t('Nu sunt termene disponibile.','No document deadlines.')}</li>}
-        </ul>}
+        </>}/> }
       </section>:<section className="ac-signature-panel rg-fleet-overview">
         <h4>{selected?t('Rezumatul flotei','Fleet overview'):t('Flote și permisiuni','Fleets and permissions')}</h4>
         <p role="status">{selected&&status!=='unavailable'?t('Se încarcă flota…','Loading fleet…'):t('Șoferii văd numai vehiculele atribuite și termenele documentelor.','Drivers see only assigned vehicles and document deadlines.')}</p>
@@ -158,8 +162,11 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
       <label>{t('Numele flotei','Fleet name')}<input minLength={2} maxLength={100} required value={draft.name}
         onChange={event=>setDraft({...draft,name:event.target.value})}/></label>
       <fieldset><legend>{t('Vehicule în flotă','Fleet vehicles')}</legend>
-        {cars.map(car=><div key={car.id} className="ac-fleet-vehicle-choice">
-          <label><input type="checkbox" checked={draft.vehicleIds.includes(car.id)} onChange={()=>setDraft(value=>{
+        <p role="status">{draft.vehicleIds.length} {t('vehicule selectate','vehicles selected')}</p>
+        <FleetVehicleList vehicles={cars} t={t} label={t('Vehicule disponibile','Available vehicles')}
+          empty={t('Adaugă mai întâi un vehicul în garaj.','Add a vehicle to your garage first.')} render={car=><div className="ac-fleet-vehicle-choice">
+          <label><input type="checkbox" checked={draft.vehicleIds.includes(car.id)}
+            disabled={!draft.vehicleIds.includes(car.id)&&draft.vehicleIds.length>=vehicleLimit} onChange={()=>setDraft(value=>{
             const vehicleIds = toggle(value.vehicleIds,car.id);
             return {...value,vehicleIds,vehicleKinds:Object.fromEntries(Object.entries(value.vehicleKinds??{}).filter(([id])=>vehicleIds.includes(id))),
               drivers:value.drivers.map(driver=>({...driver,vehicleIds:driver.vehicleIds.filter(id=>vehicleIds.includes(id))}))};
@@ -178,15 +185,18 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
               {Object.entries(kindLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}
             </select>
           </label>}
-        </div>)}
+        </div>}/>
       </fieldset>
       {draft.drivers.map((driver,index)=><fieldset key={index}><legend>{t('Șofer','Driver')} {index+1}</legend>
         <label>{t('Emailul contului verificat','Verified account email')}<input type="email" required maxLength={254}
           value={driver.email} onChange={event=>changeDriver(index,value=>({...value,email:event.target.value}))}/></label>
-        {cars.filter(car=>draft.vehicleIds.includes(car.id)).map(car=><label key={car.id}>
-          <input type="checkbox" checked={driver.vehicleIds.includes(car.id)}
+        <p>{driver.vehicleIds.length} / 25 {t('vehicule alocate','assigned vehicles')}</p>
+        <FleetVehicleList vehicles={cars.filter(car=>draft.vehicleIds.includes(car.id))} t={t}
+          label={t('Alocări șofer','Driver assignments')} empty={t('Selectează vehiculele flotei.','Select fleet vehicles first.')}
+          render={car=><label><input type="checkbox" checked={driver.vehicleIds.includes(car.id)}
+            disabled={!driver.vehicleIds.includes(car.id)&&driver.vehicleIds.length>=25}
             onChange={()=>changeDriver(index,value=>({...value,vehicleIds:toggle(value.vehicleIds,car.id)}))}/> {car.brand} {car.model} · {car.plate}
-        </label>)}
+        </label>}/>
         <button type="button" onClick={()=>setDraft(value=>({...value,drivers:value.drivers.filter((_,at)=>at!==index)}))}>
           {t('Elimină accesul șoferului','Remove driver access')}</button>
       </fieldset>)}

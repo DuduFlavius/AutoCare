@@ -127,8 +127,8 @@ async function bounded(req: Request, max: number) {
   }
   return Buffer.concat(chunks);
 }
-async function body(req: Request) {
-  return JSON.parse(Buffer.from(await bounded(req, 65536)).toString('utf8'));
+async function body(req: Request, maxBytes = 65536) {
+  return JSON.parse(Buffer.from(await bounded(req, maxBytes)).toString('utf8'));
 }
 async function form(req: Request, maxBytes = 2200000) {
   const bytes = await bounded(req, maxBytes);
@@ -221,9 +221,9 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
         }
         if (!await svc.premium(uid)) return json({error:'PREMIUM_REQUIRED'},403);
         if (path.length === 2 && method === 'POST')
-          return json(await business.saveFleet(uid,business.fleetInput.parse(await body(req))),201);
+          return json(await business.saveFleet(uid,business.fleetInput.parse(await body(req, 98304))),201);
         if (path.length === 3 && method === 'PUT') {
-          const input = z.object({fleet:business.fleetInput,revision:z.number().int().positive()}).strict().parse(await body(req));
+          const input = z.object({fleet:business.fleetInput,revision:z.number().int().positive()}).strict().parse(await body(req, 98304));
           return json(await business.saveFleet(uid,input.fleet,{id:uuid.parse(path[2]),revision:input.revision}));
         }
         return json({error:'NOT_FOUND'},404);

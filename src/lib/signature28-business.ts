@@ -5,14 +5,17 @@ import {db} from './db';
 import {accountRestrictions, gpsTrips, records, settings, user, vehicles} from './schema';
 import {AppError} from './service';
 import {isFinancialEntry} from './finance-overview';
+import {readFuelFill} from './fuel-log';
 import {localDate} from './config';
 
 export const fleetMonth = z.string().regex(/^[2-9]\d{3}-(0[1-9]|1[0-2])$/);
 const prefix = 'signature28:fleet:';
-const ids = z.array(z.uuid()).min(1).max(25).refine(values => new Set(values).size === values.length);
-const fleetVehicleKind = z.enum(['car','van','truck','trailer','other']);
+export const fleetVehicleLimit = 500;
+const uniqueIds = (max:number) => z.array(z.uuid()).min(1).max(max).refine(values => new Set(values).size === values.length);
+const ids = uniqueIds(fleetVehicleLimit);
+const fleetVehicleKind = z.enum(['car','van','truck','trailer','semitrailer','other']);
 const vehicleKinds = z.record(z.uuid(),fleetVehicleKind);
-const driverInput = z.object({email:z.email().max(254).trim().toLowerCase(), vehicleIds:ids}).strict();
+const driverInput = z.object({email:z.email().max(254).trim().toLowerCase(), vehicleIds:uniqueIds(25)}).strict();
 export const fleetInput = z.object({
   name:z.string().trim().min(2).max(100), vehicleIds:ids, drivers:z.array(driverInput).max(15),
   vehicleKinds:vehicleKinds.optional(),
@@ -96,7 +99,8 @@ export async function saveFleet(uid:string, input:FleetInput, target?:{id:string
 export async function fleetReport(uid:string,id:string) {
   const {fleet,role,visibleIds} = await fleetAccess(uid,id);
   const cars = await db().select({id:vehicles.id,brand:vehicles.brand,model:vehicles.model,plate:vehicles.plate})
-    .from(vehicles).where(and(eq(vehicles.userId,fleet.owner),eq(vehicles.archived,false),inArray(vehicles.id,visibleIds)));
+    .from(vehicles).where(and(eq(vehicles.userId,fleet.owner),eq(vehicles.archived,false),inArray(vehicles.id,visibleIds)))
+    .orderBy(vehicles.plate,vehicles.id);
   const carIds = cars.map(car => car.id);
   const today = localDate(new Date(),'Europe/Bucharest');
   const rows = carIds.length ? await db().select({
@@ -141,7 +145,7 @@ export async function fleetActivity(uid:string,id:string,month?:string) {
   const cars = await db().select({id:vehicles.id,brand:vehicles.brand,model:vehicles.model,plate:vehicles.plate})
     .from(vehicles).where(and(eq(vehicles.userId,uid),eq(vehicles.archived,false),inArray(vehicles.id,fleet.vehicleIds)));
   const carIds = cars.map(car=>car.id);
-  if (!carIds.length) return {period,cars,expenses:[],trips:[],expenseCount:0,tripCount:0,totalBani:0,totalMeters:0};
+  if (!carIds.length) return {period,cars,expenses:[],trips:[],expenseCount:0,tripCount:0,totalBani:0,totalMeters:0,litresPurchased:null,costPerGpsKmBani:null};
 
   const localMidnight = (date:string) => sql<Date>`(${date}::date::timestamp at time zone 'Europe/Bucharest')`;
   const tripScope = and(eq(gpsTrips.userId,uid),inArray(gpsTrips.vehicleId,carIds),
@@ -152,7 +156,7 @@ export async function fleetActivity(uid:string,id:string,month?:string) {
       createdAt:records.createdAt,parts:records.parts,category:records.category,cancelled:records.cancelled,
       amountKnown:records.amountKnown,amountBani:records.amountBani,odometer:records.odometer})
       .from(records).where(and(eq(records.userId,uid),inArray(records.vehicleId,carIds),eq(records.cancelled,false),
-        eq(records.amountKnown,true),gte(records.date,start),lt(records.date,end)))
+        or(eq(records.amountKnown,true),and(eq(records.kind,'expense'),eq(records.category,'Combustibil'))),gte(records.date,start),lt(records.date,end)))
       .orderBy(desc(records.date),desc(records.createdAt),records.id),
     db().select({id:gpsTrips.id,vehicleId:gpsTrips.vehicleId,startedAt:gpsTrips.startedAt,
       distanceMeters:gpsTrips.distanceMeters,durationSeconds:gpsTrips.durationSeconds})
@@ -160,11 +164,17 @@ export async function fleetActivity(uid:string,id:string,month?:string) {
     db().select({count:sql<number>`count(*)`.mapWith(Number),meters:sql<number>`coalesce(sum(${gpsTrips.distanceMeters}),0)`.mapWith(Number)})
       .from(gpsTrips).where(tripScope),
   ]);
-  const known = recordRows.filter(row=>row.date && row.date<=today && isFinancialEntry(row,today));
+  const known = recordRows.filter(row=>row.date && row.date<=today && row.amountKnown && isFinancialEntry(row,today));
+  const fills = recordRows.flatMap(row=>{
+    const fill = row.kind==='expense' && row.category==='Combustibil' && row.date && row.date<=today ? readFuelFill(row.parts ?? '') : null;
+    return fill ? [fill.liters] : [];
+  });
+  const totalBani=known.reduce((sum,row)=>sum+row.amountBani,0);
   return {period,cars,trips,
     expenses:known.slice(0,50).map(({id,vehicleId,title,date,category,amountBani})=>({id,vehicleId,title,date,category,amountBani})),
     expenseCount:known.length,tripCount:tripTotals.count,totalMeters:tripTotals.meters,
-    totalBani:known.reduce((sum,row)=>sum+row.amountBani,0)};
+    totalBani,litresPurchased:fills.length?fills.reduce((sum,litres)=>sum+litres,0):null,
+    costPerGpsKmBani: known.length && tripTotals.meters>0 ? Math.round(totalBani/(tripTotals.meters/1000)) : null};
 }
 
 export async function ownedFleetAiSummary(uid:string,vehicleId:string) {

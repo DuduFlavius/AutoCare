@@ -21,7 +21,7 @@ import { matchingMonthlyCostPerKm, monthlyVehicleReport, previousReportMonth } f
 import { scheduleReminders, deliverReminders } from '../src/lib/reminders';
 import { formatDisplayMoney } from '../src/lib/exchange-rate';
 import {calculatePremiumSmartAlerts} from '../src/lib/premium-smart-alerts';
-import {historicalOilForecast} from '../src/lib/predict-history';
+import {completedMaintenance,historicalOilForecast,savedMaintenanceBudget} from '../src/lib/predict-history';
 import { forecastService } from '../src/lib/service-forecast';
 
 delete process.env.DATABASE_URL;
@@ -599,4 +599,19 @@ test('Tire Manager includes only completed work for the selected vehicle',()=>{
   const items=[row,{...row,id:'foreign',vehicleId:'other'},{...row,id:'scheduled',date:'2026-12-22'},
     {...row,id:'deleted',cancelled:true},{...row,id:'other-service',category:'Frâne'}];
   assert.deepEqual(tireMaintenanceHistory(items,'car','2026-12-08'),[row]);
+});
+
+
+test('Predict history distinguishes completed service and explicit zero from missing budgets',()=>{
+  const service={id:'done',kind:'service',category:'Service',title:'Inspection',date:'2025-01-10',expiresAt:null,
+    vehicleId:'car',odometer:45000,nextKm:null,parts:null,cancelled:false};
+  const items=[service,{...service,id:'planned',parts:'AutoCare · planned: 1'},
+    {...service,id:'completed-plan',parts:'AutoCare · completedBy: some-id'},
+    {...service,id:'other',vehicleId:'other'},{...service,id:'cancelled',cancelled:true},
+    {...service,id:'future',date:'2025-12-10'}];
+  assert.deepEqual(completedMaintenance(items,'car','2025-02-01').map(row=>row.id),['done']);
+  assert.equal(savedMaintenanceBudget(null),null);
+  assert.equal(savedMaintenanceBudget('AutoCare · budgetEstimat: '),null);
+  assert.equal(savedMaintenanceBudget('AutoCare · budgetEstimat: 0'),0);
+  assert.equal(savedMaintenanceBudget('AutoCare · budgetEstimat: 175,50'),17550);
 });

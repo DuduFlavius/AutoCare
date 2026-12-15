@@ -5,10 +5,20 @@ import {parseServiceDetails} from './service-details';
 
 type Reading = MaintenanceSource & {kind:string;cancelled:boolean;vehicleId:string};
 
+export function completedMaintenance<T extends Reading>(records:readonly T[],vehicleId:string,today:string) {
+  return records.filter(row=>row.vehicleId===vehicleId && row.kind==='service' && !row.cancelled &&
+    row.date && row.date<=today && !isPlannedService(row,today) && !parseServiceDetails(row.parts??'').completedBy);
+}
+
+export function savedMaintenanceBudget(parts:string|null) {
+  const value=parseServiceDetails(parts??'').budgetEstimat?.trim();
+  if (!value || !/^\d+(?:[.,]\d{1,2})?$/.test(value)) return null;
+  const bani=Math.round(Number(value.replace(',','.'))*100);
+  return Number.isSafeInteger(bani)?bani:null;
+}
+
 export function historicalOilForecast(records:Reading[],vehicleId:string,today:string) {
-  const oil=records.filter(row=>row.vehicleId===vehicleId && row.kind==='service' && !row.cancelled &&
-    row.date && row.date<=today && isOilMaintenance(row) && !isPlannedService(row,today) &&
-    !parseServiceDetails(row.parts??'').completedBy);
+  const oil=completedMaintenance(records,vehicleId,today).filter(isOilMaintenance);
   oil.sort((a,b)=>a.date!.localeCompare(b.date!)||((a.odometer??-1)-(b.odometer??-1)));
   const last=oil.at(-1);
   if (!last || !Number.isSafeInteger(last.odometer) || maintenanceTargets(last).some(target=>target.nextKm!==null||target.expiresAt)) return null;

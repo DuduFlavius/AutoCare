@@ -263,3 +263,49 @@
 .ac-incident-details label { display: grid; margin-block-start: .5rem; gap: .35rem; }
 .ac-fleet-vehicle-choice { display: grid; gap: .45rem; min-width: 0; padding-block: .4rem; }
 .ac-fleet-vehicle-choice select { max-width: 100%; }
+
+.ac-fleet-vehicle-list {
+  display: grid;
+  min-inline-size: 0;
+  gap: .75rem;
+  padding-block: .5rem;
+}
+
+.ac-fleet-search {
+  display: grid;
+  gap: .35rem;
+  inline-size: min(100%, 28rem);
+}
+
+.ac-fleet-search > span,
+.ac-fleet-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.ac-fleet-pagination {
+  justify-content: space-between;
+}
+
+.ac-fleet-vehicle-list .ac-driver-list > li {
+  overflow-wrap: anywhere;
+}
+
+.rg-predict-history {
+  display: grid;
+  gap: .75rem;
+  padding: clamp(.85rem, 3vw, 1.4rem);
+}
+
+.rg-predict-history .ac-driver-list > li {
+  border-inline-start: .2rem solid var(--primary, #147485);
+  padding-inline-start: .85rem;
+  overflow-wrap: anywhere;
+}
+
+.rg-predict-history li > div {
+  display: grid;
+  gap: .22rem;
+}

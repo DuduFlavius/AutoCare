@@ -4,13 +4,12 @@ import { predictEnabled } from '@/lib/premium-release-flags';
 import {FilterSelect} from '@/components/filter-select';
 
 import { useState } from 'react';
-import { CalendarClock, Gauge, Route, Wrench } from 'lucide-react';
+import { CalendarClock, Gauge, History, Route, Wrench } from 'lucide-react';
 import ServiceForecastCards from './service-forecast-cards';
 import {currentHomeMaintenance} from '@/lib/application-home';
-import {parseServiceDetails} from '@/lib/service-details';
 import {isPlannedService} from '@/lib/planned-service';
 import {localDate} from '@/lib/config';
-import {historicalOilForecast} from '@/lib/predict-history';
+import {completedMaintenance,historicalOilForecast,savedMaintenanceBudget} from '@/lib/predict-history';
 import { maintenanceTargets } from '@/lib/maintenance-schedule';
 import { useApplicationLanguage,useApplicationLocale } from './application-locale';
 import type { dashboard } from '@/lib/service';
@@ -35,6 +34,7 @@ export default function MaintenanceForecast({
   const locale=useApplicationLocale();
   const en = useApplicationLanguage() === 'en',
     [selected, setSelected] = useState('');
+  const [view,setView]=useState<'plan'|'history'>('plan');
   const cars = data.vehicles.filter((v) => !v.archived);
   const car = cars.find((v) => v.id === (vehicleId ?? selected)) || cars[0];
   if (!data.premium)
@@ -67,9 +67,12 @@ export default function MaintenanceForecast({
   const services=source.flatMap(record=>{
     const planned=predictive && isPlannedService(record,today);
     const targets=maintenanceTargets(planned?{...record,expiresAt:record.date,nextKm:null}:record);
-    const cost=Number(parseServiceDetails(record.parts??'').budgetEstimat);
-    return targets.map((target,index)=>({...target,budgetBani:predictive&&index===0&&Number.isFinite(cost)&&cost>=0 ? Math.round(cost*100):null}));
+    return targets.map((target,index)=>({...target,budgetBani:predictive&&index===0?savedMaintenanceBudget(record.parts):null}));
   });
+  const history=dashboard ? completedMaintenance(carRecords,car.id,today)
+    .sort((a,b)=>b.date!.localeCompare(a.date!)||a.id.localeCompare(b.id)) : [];
+  const costFormat=new Intl.NumberFormat(locale,{style:'currency',currency:'RON'});
+  const dateFormat=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeZone:'UTC'});
   const fromHistory=predictive ? historicalOilForecast(carRecords,car.id,today) : null;
   return (
     <section className="card ac-all-maintenance-forecast" data-workspace-ui>
@@ -107,7 +110,24 @@ export default function MaintenanceForecast({
           </FilterSelect>
         </label>
       )}
-      {services.length || fromHistory ? (
+      {dashboard&&<div className="ac-signature-actions" role="group" aria-label={en?'Predict workspace':'Secțiuni Predict'}>
+        <button type="button" aria-pressed={view==='plan'} onClick={()=>setView('plan')}>
+          <CalendarClock size={17} aria-hidden="true"/>{en?'Maintenance plan':'Plan de întreținere'}
+        </button>
+        <button type="button" aria-pressed={view==='history'} onClick={()=>setView('history')}>
+          <History size={17} aria-hidden="true"/>{en?'Service history':'Istoric intervenții'}
+        </button>
+      </div>}
+      {dashboard&&view==='history'?<section className="ac-signature-panel rg-predict-history" aria-label={en?'Completed services':'Intervenții efectuate'}>
+        <h4>{en?'Completed services':'Intervenții efectuate'}</h4>
+        {history.length?<ol className="ac-driver-list">{history.slice(0,20).map(record=><li key={record.id}>
+          <div><time dateTime={record.date!}>{dateFormat.format(new Date(record.date+'T12:00:00Z'))}</time>
+            <strong data-user-content>{record.title}</strong></div>
+          <div>{record.odometer!==null&&<span>{record.odometer.toLocaleString(locale)} km</span>}
+            {record.amountKnown&&<span>{costFormat.format(record.amountBani/100)}</span>}</div>
+        </li>)}</ol>:<p>{en?'No completed services for this vehicle.':'Nu există intervenții efectuate pentru acest vehicul.'}</p>}
+        {history.length>20&&<p className="micro">{en?'Showing the 20 most recent entries.':'Sunt afișate ultimele 20 de intervenții.'}</p>}
+      </section>:(services.length || fromHistory ? (
         <ServiceForecastCards
           vehicleId={car.id}
           currentKm={car.odometer}
@@ -123,8 +143,8 @@ export default function MaintenanceForecast({
             ? 'Add a next mileage, a kilometer interval or a calendar deadline when editing a service record.'
             : 'Completează următorul kilometraj, un interval în kilometri sau un termen calendaristic la editarea intervenției.'}
         </p>
-      )}
-      <p className="micro">
+      ))}
+      {view==='plan'&&<p className="micro">
         {en
           ? 'Intervals depend on the exact engine and maintenance schedule. For brakes and other wear parts, follow inspection results.'
           : 'Intervalele depind de motorul exact și de planul de service. Pentru frâne și alte piese de uzură, respectă rezultatul verificărilor.'}{' '}
@@ -135,7 +155,7 @@ export default function MaintenanceForecast({
         >
           {en ? 'Example: Ford service intervals' : 'Exemplu: intervalele de service Ford'}
         </a>
-      </p>
+      </p>}
     </section>
   );
 }
