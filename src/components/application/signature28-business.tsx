@@ -116,7 +116,7 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
           <div><dt><CarFront size={15}/> {t('Vehicule vizibile','Visible vehicles')}</dt><dd>{report.cars.length}</dd></div>
           <div><dt>{t('Termene documente','Document deadlines')}</dt><dd>{documentCount}</dd></div>
           {report.configuration&&<div><dt><Users size={15}/> {t('Șoferi','Drivers')}</dt><dd>{report.configuration.drivers.length}</dd></div>}
-          {report.role==='owner'&&<div><dt>{t('Cheltuieli flotă','Fleet costs')}</dt><dd>{money(costs.reduce((sum,car)=>sum+car.value,0))}</dd></div>}
+          {report.role==='owner'&&<div className="ac-fleet-kpi-cost"><dt>{t('Cheltuieli flotă','Fleet costs')}</dt><dd>{money(costs.reduce((sum,car)=>sum+car.value,0))}</dd></div>}
         </dl>
         <div className="ac-fleet-sections" role="group" aria-label={t('Zonele flotei','Fleet sections')}>
           {sections.filter(item=>!['drivers','expenses','trips'].includes(item.id)||report.role==='owner').map(({id,icon:Icon,label})=>

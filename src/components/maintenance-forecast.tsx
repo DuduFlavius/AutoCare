@@ -118,7 +118,7 @@ export default function MaintenanceForecast({
           <History size={17} aria-hidden="true"/>{en?'Service history':'Istoric intervenții'}
         </button>
       </div>}
-      {dashboard&&view==='history'?<section className="ac-signature-panel rg-predict-history" aria-label={en?'Completed services':'Intervenții efectuate'}>
+      {dashboard&&view==='history'?<section className="rg-predict-history" aria-label={en?'Completed services':'Intervenții efectuate'}>
         <h4>{en?'Completed services':'Intervenții efectuate'}</h4>
         {history.length?<ol className="ac-driver-list">{history.slice(0,20).map(record=><li key={record.id}>
           <div><time dateTime={record.date!}>{dateFormat.format(new Date(record.date+'T12:00:00Z'))}</time>
