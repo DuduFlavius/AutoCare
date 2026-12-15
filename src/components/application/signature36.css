@@ -251,3 +251,15 @@
   .ac-directory-category-select { display: grid; gap: 5px; font-size: .85rem; }
   .ac-directory-category-select .ac-filter-select-trigger { width: 100%; min-height: 44px; }
 }
+
+.ac-fleet-activity > label { display: grid; gap: .35rem; max-width: 20rem; margin-block: 1rem; }
+.ac-fleet-activity input[type="month"] { min-width: 0; min-height: 44px; }
+.ac-fleet-activity .ac-driver-list li { flex-wrap: wrap; }
+.ac-fleet-activity .ac-driver-list li > div { min-width: 0; overflow-wrap: anywhere; }
+.ac-fleet-activity .ac-driver-list p { margin-block: .2rem 0; }
+
+.ac-incident-details { display: grid; min-width: 0; padding: .65rem; border: 1px solid var(--s35-line); border-radius: .65rem; }
+.ac-incident-details summary { min-height: 36px; cursor: pointer; }
+.ac-incident-details label { display: grid; margin-block-start: .5rem; gap: .35rem; }
+.ac-fleet-vehicle-choice { display: grid; gap: .45rem; min-width: 0; padding-block: .4rem; }
+.ac-fleet-vehicle-choice select { max-width: 100%; }

@@ -1,21 +1,27 @@
-import {and, eq, inArray, or, sql} from 'drizzle-orm';
+import {and, desc, eq, gte, inArray, lt, or, sql} from 'drizzle-orm';
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {db} from './db';
-import {accountRestrictions, records, settings, user, vehicles} from './schema';
+import {accountRestrictions, gpsTrips, records, settings, user, vehicles} from './schema';
 import {AppError} from './service';
 import {isFinancialEntry} from './finance-overview';
 import {localDate} from './config';
 
+export const fleetMonth = z.string().regex(/^[2-9]\d{3}-(0[1-9]|1[0-2])$/);
 const prefix = 'signature28:fleet:';
 const ids = z.array(z.uuid()).min(1).max(25).refine(values => new Set(values).size === values.length);
+const fleetVehicleKind = z.enum(['car','van','truck','trailer','other']);
+const vehicleKinds = z.record(z.uuid(),fleetVehicleKind);
 const driverInput = z.object({email:z.email().max(254).trim().toLowerCase(), vehicleIds:ids}).strict();
 export const fleetInput = z.object({
   name:z.string().trim().min(2).max(100), vehicleIds:ids, drivers:z.array(driverInput).max(15),
+  vehicleKinds:vehicleKinds.optional(),
 }).strict().refine(value => new Set(value.drivers.map(row => row.email)).size === value.drivers.length &&
-  value.drivers.every(row => row.vehicleIds.every(id => value.vehicleIds.includes(id))));
+  value.drivers.every(row => row.vehicleIds.every(id => value.vehicleIds.includes(id))) &&
+  Object.keys(value.vehicleKinds ?? {}).every(id => value.vehicleIds.includes(id)));
 const fleetStored = z.object({
   name:z.string(), vehicleIds:ids, owner:z.string(), revision:z.number().int().positive(),
+  vehicleKinds:vehicleKinds.optional(),
   drivers:z.array(driverInput.extend({id:z.string()})),
 });
 export type FleetInput = z.infer<typeof fleetInput>;
@@ -55,7 +61,8 @@ export async function listFleets(uid:string) {
 }
 
 export async function saveFleet(uid:string, input:FleetInput, target?:{id:string; revision:number}) {
-  if (target && (await fleetAccess(uid,target.id)).role !== 'owner')
+  const previous = target ? await fleetAccess(uid,target.id) : null;
+  if (previous && previous.role !== 'owner')
     throw new AppError(403,'FLEET_OWNER_REQUIRED');
   const carRows = await db().select({id:vehicles.id}).from(vehicles).where(and(
     eq(vehicles.userId,uid),eq(vehicles.archived,false),inArray(vehicles.id,input.vehicleIds)));
@@ -67,7 +74,9 @@ export async function saveFleet(uid:string, input:FleetInput, target?:{id:string
     return {...driver,id:account.id};
   }));
   const id = target?.id ?? randomUUID();
-  const value = {...input,owner:uid,drivers:resolved,revision:(target?.revision ?? 0)+1};
+  const kinds = input.vehicleKinds ?? previous?.fleet.vehicleKinds ?? {};
+  const activeKinds = Object.fromEntries(Object.entries(kinds).filter(([id])=>input.vehicleIds.includes(id)));
+  const value = {...input,vehicleKinds:activeKinds,owner:uid,drivers:resolved,revision:(target?.revision ?? 0)+1};
   if (target) {
     const updated = await db().update(settings).set({value}).where(and(thisFleet(id),eq(ownerField,uid),
       sql`${settings.value}->>'revision' = ${String(target.revision)}`)).returning({key:settings.key});
@@ -110,11 +119,52 @@ export async function fleetReport(uid:string,id:string) {
       .map(row => ({title:row.title, expiresAt:row.expiresAt!})).sort((a,b) => a.expiresAt.localeCompare(b.expiresAt));
     const total = role === 'owner' ? carRows.filter(row => row.amountKnown && row.date && row.date <= today &&
       isFinancialEntry(row,today)).reduce((sum,row) => sum + row.amountBani,0) : null;
-    return {...car,documents,totalBani:total};
+    return {...car,kind:fleet.vehicleKinds?.[car.id] ?? null,documents,totalBani:total};
   });
   return {id,role,name:fleet.name,cars:report,configuration:role === 'owner' ? {
-    revision:fleet.revision,vehicleIds:fleet.vehicleIds,drivers:fleet.drivers.map(({email,vehicleIds}) => ({email,vehicleIds})),
+    revision:fleet.revision,vehicleIds:fleet.vehicleIds,vehicleKinds:fleet.vehicleKinds??{},drivers:fleet.drivers.map(({email,vehicleIds}) => ({email,vehicleIds})),
   } : null};
+}
+
+export async function fleetActivity(uid:string,id:string,month?:string) {
+  const {fleet,role} = await fleetAccess(uid,id);
+  if (role !== 'owner') throw new AppError(403,'FLEET_OWNER_REQUIRED');
+
+  const today = localDate(new Date(),'Europe/Bucharest');
+  const period = fleetMonth.parse(month ?? today.slice(0,7));
+  if (period > today.slice(0,7)) throw new AppError(400,'INVALID_FLEET_PERIOD');
+  const start = period + '-01';
+  const endDate = new Date(start + 'T00:00:00Z');
+  endDate.setUTCMonth(endDate.getUTCMonth()+1);
+  const end = endDate.toISOString().slice(0,10);
+
+  const cars = await db().select({id:vehicles.id,brand:vehicles.brand,model:vehicles.model,plate:vehicles.plate})
+    .from(vehicles).where(and(eq(vehicles.userId,uid),eq(vehicles.archived,false),inArray(vehicles.id,fleet.vehicleIds)));
+  const carIds = cars.map(car=>car.id);
+  if (!carIds.length) return {period,cars,expenses:[],trips:[],expenseCount:0,tripCount:0,totalBani:0,totalMeters:0};
+
+  const localMidnight = (date:string) => sql<Date>`(${date}::date::timestamp at time zone 'Europe/Bucharest')`;
+  const tripScope = and(eq(gpsTrips.userId,uid),inArray(gpsTrips.vehicleId,carIds),
+    gte(gpsTrips.startedAt,localMidnight(start)),lt(gpsTrips.startedAt,localMidnight(end)),
+    lt(gpsTrips.startedAt,new Date()));
+  const [recordRows, trips, [tripTotals]] = await Promise.all([
+    db().select({id:records.id,vehicleId:records.vehicleId,kind:records.kind,title:records.title,date:records.date,
+      createdAt:records.createdAt,parts:records.parts,category:records.category,cancelled:records.cancelled,
+      amountKnown:records.amountKnown,amountBani:records.amountBani,odometer:records.odometer})
+      .from(records).where(and(eq(records.userId,uid),inArray(records.vehicleId,carIds),eq(records.cancelled,false),
+        eq(records.amountKnown,true),gte(records.date,start),lt(records.date,end)))
+      .orderBy(desc(records.date),desc(records.createdAt),records.id),
+    db().select({id:gpsTrips.id,vehicleId:gpsTrips.vehicleId,startedAt:gpsTrips.startedAt,
+      distanceMeters:gpsTrips.distanceMeters,durationSeconds:gpsTrips.durationSeconds})
+      .from(gpsTrips).where(tripScope).orderBy(desc(gpsTrips.startedAt),gpsTrips.id).limit(50),
+    db().select({count:sql<number>`count(*)`.mapWith(Number),meters:sql<number>`coalesce(sum(${gpsTrips.distanceMeters}),0)`.mapWith(Number)})
+      .from(gpsTrips).where(tripScope),
+  ]);
+  const known = recordRows.filter(row=>row.date && row.date<=today && isFinancialEntry(row,today));
+  return {period,cars,trips,
+    expenses:known.slice(0,50).map(({id,vehicleId,title,date,category,amountBani})=>({id,vehicleId,title,date,category,amountBani})),
+    expenseCount:known.length,tripCount:tripTotals.count,totalMeters:tripTotals.meters,
+    totalBani:known.reduce((sum,row)=>sum+row.amountBani,0)};
 }
 
 export async function ownedFleetAiSummary(uid:string,vehicleId:string) {

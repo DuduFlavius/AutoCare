@@ -8,6 +8,9 @@ const photoSchema = z.object({
 export const incidentSchema = z.object({
   vehicleId: z.string().uuid().or(z.literal('')),
   occurredAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+  location: z.string().trim().max(250).optional(),
+  parties: z.string().trim().max(700).optional(),
+  insurance: z.string().trim().max(500).optional(),
   notes: z.string().trim().min(1).max(4000),
   photos: z.array(photoSchema).max(2),
 }).strict();

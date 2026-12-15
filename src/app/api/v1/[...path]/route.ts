@@ -207,6 +207,10 @@ async function handle(req: Request, ctx: { params: Promise<{ path: string[] }> }
         if (!signature30ServerEnabled('business')) return json({error:'NOT_FOUND'},404);
         if (path.length === 2 && method === 'GET') return json(await business.listFleets(uid));
         if (path.length === 3 && method === 'GET') return json(await business.fleetReport(uid,uuid.parse(path[2])));
+        if (path.length === 4 && path[3] === 'activity' && method === 'GET') {
+          const month = business.fleetMonth.optional().parse(new URL(req.url).searchParams.get('month') ?? undefined);
+          return json(await business.fleetActivity(uid,uuid.parse(path[2]),month));
+        }
         if (path.length === 4 && path[3] === 'csv' && method === 'GET') {
           const report = await business.fleetReport(uid,uuid.parse(path[2]));
           if (report.role !== 'owner') return json({error:'FLEET_OWNER_REQUIRED'},403);

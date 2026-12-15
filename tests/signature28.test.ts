@@ -103,9 +103,9 @@ test('Business separates organisations, limits driver projections and enforces r
   await db().insert(schema.vehicles).values({id:extra,userId:owner.id,brand:'Dacia',model:'Duster',plate:'QA-FLEET-2',year:2020,fuel:'Diesel'});
   await db().insert(schema.records).values({id:randomUUID(),userId:owner.id,vehicleId:owner.vehicle,
     date:today,kind:'expense',title:'QA fleet expense',category:'Carburant',amountBani:12345});
-  const fleet={name:'Local isolated fleet',vehicleIds:[owner.vehicle,extra],drivers:[{email:driver.email,vehicleIds:[extra]}]};
+  const fleet={name:'Local isolated fleet',vehicleIds:[owner.vehicle,extra],vehicleKinds:{[extra]:'van'},drivers:[{email:driver.email,vehicleIds:[extra]}]};
   assert.equal((await request(0,path+'business','POST',{...fleet,vehicleIds:[other.vehicle]})).status,400);
-  const denied=await request(0,path+'business','POST',{...fleet,vehicleIds:[other.vehicle],drivers:[]});
+  const denied=await request(0,path+'business','POST',{...fleet,vehicleIds:[other.vehicle],vehicleKinds:{},drivers:[]});
   assert.equal(denied.status,404);
   const res=await request(0,path+'business','POST',fleet);
   assert.equal(res.status,201);
@@ -115,9 +115,30 @@ test('Business separates organisations, limits driver projections and enforces r
   assert.equal(assigned.role,'driver');
   assert.deepEqual(assigned.cars.map((row:{id:string})=>row.id),[extra]);
   assert.equal(assigned.cars[0].totalBani,null);
+  assert.equal(assigned.cars[0].kind,'van');
+  assert.equal((await request(0,path+'business','POST',{...fleet,vehicleKinds:{[other.vehicle]:'truck'}})).status,400);
   assert.equal(assigned.configuration,null);
   assert.equal((await request(1,path+'business/'+id+'/csv')).status,403);
   assert.equal((await request(1,path+'business/'+id,'PUT',{fleet,revision})).status,403);
+  const activityPath=path+'business/'+id+'/activity';
+  const trip={userId:owner.id,distanceMeters:4200,durationSeconds:360,
+    startedAt:new Date('2025-03-09T10:00:00Z'),endedAt:new Date('2025-03-09T10:06:00Z')};
+  await db().insert(schema.gpsTrips).values([
+    {id:randomUUID(),vehicleId:extra,...trip},
+    {id:randomUUID(),vehicleId:other.vehicle,...trip,userId:other.id},
+    {id:randomUUID(),vehicleId:extra,...trip,distanceMeters:500,startedAt:new Date('2025-03-31T21:00:00Z'),
+      endedAt:new Date('2025-03-31T21:06:00Z')},
+  ]);
+  assert.equal((await request(1,activityPath+'?month=2025-03')).status,403);
+  assert.equal((await request(2,activityPath+'?month=2025-03')).status,404);
+  assert.equal((await request(0,activityPath+'?month=2025-13')).status,400);
+  const march=await (await request(0,activityPath+'?month=2025-03')).json();
+  assert.equal(march.tripCount,1);
+  assert.equal(march.totalMeters,4200);
+  assert.equal(march.trips[0].vehicleId,extra);
+  const current=await (await request(0,activityPath)).json();
+  assert.equal(current.totalBani,12345);
+  assert.equal(current.expenses[0].title,'QA fleet expense');
   await db().insert(schema.accountRestrictions).values({userId:owner.id,suspendedAt:new Date()});
   try {
     assert.equal((await request(1,path+'business/'+id)).status,404);

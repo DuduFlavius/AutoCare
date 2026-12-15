@@ -28,6 +28,7 @@ export function IncidentTools({data, accountId, t, cloudEnabled = true, onPasspo
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [step,setStep]=useState(0);
+  const [exporting,setExporting]=useState(false);
   const [cloudVersion,setCloudVersion]=useState(0);
   const [backup,setBackup]=useState<{savedAt:string|null;bytes:number}|null|undefined>();
   const [backupError,setBackupError]=useState(false);
@@ -91,6 +92,19 @@ export function IncidentTools({data, accountId, t, cloudEnabled = true, onPasspo
     }
   }
 
+  async function exportPdf() {
+    if (!parsed.success || exporting) return;
+    setExporting(true);
+    setLocalStatus('');
+    try {
+      const {incidentReport}=await import('@/lib/incident-report');
+      const car=data.vehicles.find(item=>item.id===parsed.data.vehicleId);
+      const bytes=await incidentReport(parsed.data,car?[car.brand,car.model,car.plate].join(' '):'',t('ro','en')==='en'?'en':'ro');
+      downloadFile(new File([new Uint8Array(bytes)],'AutoCare-Accident-'+parsed.data.occurredAt.slice(0,10)+'.pdf',{type:'application/pdf'}));
+    } catch {setLocalStatus('export');}
+    finally {setExporting(false);}
+  }
+
   async function cloud(action: 'backup' | 'restore' | 'delete') {
     setStatus('');
     setBusy(true);
@@ -120,6 +134,7 @@ export function IncidentTools({data, accountId, t, cloudEnabled = true, onPasspo
     saved: t('Dosar salvat pe acest dispozitiv.', 'Draft saved on this device.'),
     storage: t('Stocarea locală este indisponibilă.', 'Local storage is unavailable.'),
     photo: t('Alege o fotografie JPEG sau PNG de maximum 700 KB.', 'Choose a JPEG or PNG photo up to 700 KB.'),
+    export: t('Dosarul PDF nu a putut fi generat. Verifică fotografiile și încearcă din nou.','The PDF could not be generated. Check your photos and try again.'),
     share: t('Distribuirea nu a reușit.', 'Sharing failed.'),
   };
   return <>
@@ -146,6 +161,12 @@ export function IncidentTools({data, accountId, t, cloudEnabled = true, onPasspo
           <CarSelect cars={data.vehicles} value={incident.vehicleId} change={vehicleId=>setIncident(value=>({...value,vehicleId}))} t={t}/>
           <label>{t('Data și ora locală','Local date and time')}<input type="datetime-local" value={incident.occurredAt} onChange={event=>setIncident({...incident,occurredAt:event.target.value})}/></label>
         </div>
+        <label>{t('Locul incidentului','Location')}<input maxLength={250} value={incident.location??''} onChange={event=>setIncident({...incident,location:event.target.value})}/></label>
+        <details className="ac-incident-details">
+          <summary>{t('Persoane, vehicule și asigurări','People, vehicles and insurance')}</summary>
+          <label>{t('Persoane și vehicule implicate','People and vehicles involved')}<textarea rows={3} maxLength={700} value={incident.parties??''} onChange={event=>setIncident({...incident,parties:event.target.value})}/></label>
+          <label>{t('Asigurător și poliță','Insurer and policy')}<input maxLength={500} value={incident.insurance??''} onChange={event=>setIncident({...incident,insurance:event.target.value})}/></label>
+        </details>
         <label>{t('Note private','Private notes')}<textarea rows={4} maxLength={4000} value={incident.notes} onChange={event=>setIncident({...incident,notes:event.target.value})}/></label>
       </>}
       {step===2&&<>
@@ -165,6 +186,7 @@ export function IncidentTools({data, accountId, t, cloudEnabled = true, onPasspo
         <div className={styles.actions}>
           <button type="button" className="button primary" disabled={!parsed.success} onClick={save}>{t('Salvează pe dispozitiv','Save on this device')}</button>
           <button type="button" className="button" disabled={!parsed.success} onClick={share}>{t('Distribuie dosarul','Share incident file')}</button>
+          <button type="button" className="button" disabled={!parsed.success||exporting} onClick={exportPdf}>{exporting?t('Se pregătește PDF-ul…','Preparing PDF…'):t('Descarcă PDF','Download PDF')}</button>
           {onPassport&&<button type="button" disabled={!ownActiveVehicle} onClick={()=>onPassport(incident.vehicleId)}>{t('Deschide pașaportul vehiculului','Open vehicle passport')}</button>}
           <ActionMenu label={t('Opțiuni dosar','Incident file options')}>
             <button type="button" onClick={async()=>{

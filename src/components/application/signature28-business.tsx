@@ -1,8 +1,9 @@
 'use client';
 
 import {useEffect, useState, type FormEvent} from 'react';
-import {Activity,Building2,CarFront,Download,FileCheck,MapPin,Pencil,Plus,RadioTower,Truck,Users} from 'lucide-react';
+import {Wallet,Route,Activity,Building2,CarFront,Download,FileCheck,MapPin,Pencil,Plus,RadioTower,Truck,Users} from 'lucide-react';
 import {SignatureActions,SignatureDialog} from '../signature-form';
+import {FleetActivity} from './fleet-activity';
 import {SignaturePlot} from './signature-plot';
 import type {fleetReport,FleetInput} from '@/lib/signature28-business';
 import {signatureRequest, ToolPanel, type SignatureData, type Translate} from './signature27-tools';
@@ -26,11 +27,15 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
     {id:'vehicles',icon:Truck,label:t('Vehicule și remorci','Vehicles and trailers')},
     {id:'drivers',icon:Users,label:t('Șoferi și alocări','Drivers and assignments')},
     {id:'devices',icon:RadioTower,label:t('Dispozitive și telematică','Devices and telematics')},
+    {id:'expenses',icon:Wallet,label:t('Cheltuieli','Expenses')},
+    {id:'trips',icon:Route,label:t('Curse GPS salvate','Saved GPS trips')},
     {id:'reports',icon:Activity,label:t('Rapoarte și performanță','Reports and performance')},
     {id:'documents',icon:FileCheck,label:t('Documente și conformitate','Documents and compliance')},
   ];
   const [busy,setBusy] = useState(false);
   const [version,setVersion] = useState(0);
+  const kindLabels = {car:t('Autoturism','Passenger car'),van:t('Autoutilitară','Van'),truck:t('Camion','Truck'),
+    trailer:t('Remorcă','Trailer'),other:t('Alt vehicul','Other vehicle')} as const;
   const cars = data.vehicles.filter(car=>!car.archived);
 
   useEffect(()=>{
@@ -51,7 +56,7 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
     signatureRequest<Awaited<ReturnType<typeof fleetReport>>>(accountId,path+'/'+selected,{signal:controller.signal}).then(result=>{
       if (controller.signal.aborted) return;
       setReport(result);
-      if (result.configuration) setDraft({name:result.name,vehicleIds:result.configuration.vehicleIds,drivers:result.configuration.drivers});
+      if (result.configuration) setDraft({name:result.name,vehicleIds:result.configuration.vehicleIds,vehicleKinds:result.configuration.vehicleKinds,drivers:result.configuration.drivers});
     }).catch(()=>{
       if (!controller.signal.aborted) {
         setReport(null);
@@ -111,9 +116,11 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
           {report.role==='owner'&&<div><dt>{t('Cheltuieli flotă','Fleet costs')}</dt><dd>{money(costs.reduce((sum,car)=>sum+car.value,0))}</dd></div>}
         </dl>
         <div className="ac-fleet-sections" role="group" aria-label={t('Zonele flotei','Fleet sections')}>
-          {sections.filter(item=>item.id!=='drivers'||report.configuration).map(({id,icon:Icon,label})=>
+          {sections.filter(item=>!['drivers','expenses','trips'].includes(item.id)||report.role==='owner').map(({id,icon:Icon,label})=>
             <button type="button" key={id} aria-pressed={fleetSection===id} onClick={()=>setFleetSection(id)}><Icon size={18}/>{label}</button>)}
         </div>
+        {report.role==='owner'&&(fleetSection==='expenses'||fleetSection==='trips')&&
+          <FleetActivity key={report.id} accountId={accountId} fleetId={report.id} view={fleetSection} t={t} money={money}/>}
         {fleetSection==='reports'&&<section aria-label={t('Costuri pe vehicul','Costs by vehicle')}>
           {report.role==='owner'&&costs.length>0?<SignaturePlot title={t('Costuri pe vehicul','Costs by vehicle')} format={money} mode="bar"
             accent="cost" points={costs} empty={t('Nu sunt costuri înregistrate.','No recorded costs.')} selectLabel={t('Alege vehiculul din grafic','Choose a vehicle in the chart')}/>:
@@ -130,7 +137,7 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
         </div>}
         {(fleetSection==='vehicles'||fleetSection==='documents')&&<ul className="ac-driver-list">
           {report.cars.filter(car=>fleetSection==='vehicles'||car.documents.length>0).map(car=><li key={car.id}>
-            <div><strong>{car.brand} {car.model}</strong> · {car.plate}
+            <div><strong>{car.brand} {car.model}</strong> · {car.plate}{car.kind&&<> · {kindLabels[car.kind]}</>}
               {car.documents.length>0&&<details open={fleetSection==='documents'?true:undefined}><summary>{t('Documente','Documents')} · {car.documents.length}</summary>
                 <ul>{car.documents.map((doc,index)=><li key={doc.title+doc.expiresAt+index}>{doc.title} · <time dateTime={doc.expiresAt}>{doc.expiresAt}</time></li>)}</ul>
               </details>}
@@ -151,10 +158,27 @@ export function BusinessWorkspace({data,accountId,t,money}:{data:SignatureData;a
       <label>{t('Numele flotei','Fleet name')}<input minLength={2} maxLength={100} required value={draft.name}
         onChange={event=>setDraft({...draft,name:event.target.value})}/></label>
       <fieldset><legend>{t('Vehicule în flotă','Fleet vehicles')}</legend>
-        {cars.map(car=><label key={car.id}><input type="checkbox" checked={draft.vehicleIds.includes(car.id)} onChange={()=>setDraft(value=>{
-          const vehicleIds = toggle(value.vehicleIds,car.id);
-          return {...value,vehicleIds,drivers:value.drivers.map(driver=>({...driver,vehicleIds:driver.vehicleIds.filter(id=>vehicleIds.includes(id))}))};
-        })}/> {car.brand} {car.model} · {car.plate}</label>)}
+        {cars.map(car=><div key={car.id} className="ac-fleet-vehicle-choice">
+          <label><input type="checkbox" checked={draft.vehicleIds.includes(car.id)} onChange={()=>setDraft(value=>{
+            const vehicleIds = toggle(value.vehicleIds,car.id);
+            return {...value,vehicleIds,vehicleKinds:Object.fromEntries(Object.entries(value.vehicleKinds??{}).filter(([id])=>vehicleIds.includes(id))),
+              drivers:value.drivers.map(driver=>({...driver,vehicleIds:driver.vehicleIds.filter(id=>vehicleIds.includes(id))}))};
+          })}/> {car.brand} {car.model} · {car.plate}</label>
+          {draft.vehicleIds.includes(car.id)&&<label>{t('Categorie în flotă','Fleet category')}
+            <select value={draft.vehicleKinds?.[car.id]??''} onChange={event=>{
+              const kind=event.target.value as keyof typeof kindLabels|'';
+              setDraft(value=>{
+                const next={...value.vehicleKinds};
+                if (kind) next[car.id]=kind;
+                else delete next[car.id];
+                return {...value,vehicleKinds:next};
+              });
+            }}>
+              <option value="">{t('Neclasificat','Unclassified')}</option>
+              {Object.entries(kindLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>}
+        </div>)}
       </fieldset>
       {draft.drivers.map((driver,index)=><fieldset key={index}><legend>{t('Șofer','Driver')} {index+1}</legend>
         <label>{t('Emailul contului verificat','Verified account email')}<input type="email" required maxLength={254}

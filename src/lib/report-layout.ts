@@ -14,13 +14,15 @@ export const A4 = { width:595.28, height:841.89, margin:42 };
 const width = A4.width - A4.margin * 2;
 type Labels = { title:string; subtitle:string; generated:string; period:string; edition:string; en:boolean; cover?:boolean };
 
+const decodeAsset = (value:string) => Uint8Array.from(atob(value),char=>char.charCodeAt(0));
+
 export async function reportLayout(labels: Labels) {
   const document = await PDFDocument.create();
   document.registerFontkit(fontkit);
   const [regular,bold,logo] = await Promise.all([
-    document.embedFont(Buffer.from(assets.regular,'base64'),{subset:true}),
-    document.embedFont(Buffer.from(assets.bold,'base64'),{subset:true}),
-    document.embedPng(Buffer.from(reportBrandLogo,'base64')),
+    document.embedFont(decodeAsset(assets.regular),{subset:true}),
+    document.embedFont(decodeAsset(assets.bold),{subset:true}),
+    document.embedPng(decodeAsset(reportBrandLogo)),
   ]);
   document.setTitle('AutoCare Premium - ' + labels.title);
   document.setAuthor('AutoCare');
@@ -162,7 +164,15 @@ export async function reportLayout(labels: Labels) {
     draw(x,y,width,page);
     y-=height;
   }
-  function finish(){
+  async function photo(bytes:Uint8Array,mime:'image/jpeg'|'image/png') {
+    const image=await (mime==='image/png'?document.embedPng(bytes):document.embedJpg(bytes));
+    const scale=Math.min(1,width/image.width,480/image.height);
+    const dimensions=image.scale(scale);
+    graphic(dimensions.height+12,(left,top,_width,sheet)=>sheet.drawImage(image,{
+      x:left,y:top-dimensions.height,...dimensions,
+    }));
+  }
+  function saveBytes(){
     const sheets=document.getPages();
     for(const [i,sheet] of sheets.entries()){
       page=sheet;line(x,45,x+width,45);
@@ -170,9 +180,9 @@ export async function reportLayout(labels: Labels) {
       const number=(i+1)+' / '+sheets.length;
       text(number,x+width-measure(number,8),29,8,false,reportMuted);
     }
-    return document.save().then(bytes=>Buffer.from(bytes));
+    return document.save();
   }
   newPage(true);
-  return { text,measure,line,rectangle,paragraph,section,metrics,table,graphic,finish };
+  return { text,measure,line,rectangle,paragraph,section,metrics,table,graphic,photo,saveBytes,finish:()=>saveBytes().then(bytes=>Buffer.from(bytes)) };
 }
 export type ReportLayout = Awaited<ReturnType<typeof reportLayout>>;
